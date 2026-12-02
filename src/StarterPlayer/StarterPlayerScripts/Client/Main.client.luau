@@ -1,0 +1,2 @@
+--!strict
+-- Client entry point (ready for upcoming UI and client controllers)

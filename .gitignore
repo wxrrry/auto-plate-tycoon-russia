@@ -1,0 +1,10 @@
+# Roblox Studio lock & temp files
+*.rbxl.lock
+*.rbxlx.lock
+
+# Archived legacy code from before rewrite
+_legacy_src/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
