@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auto Plate Tycoon Russia — Контент-план и Задачи</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #131822;
+      --surface-hover: #1a2130;
+      --border: #242d3d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #3b82f6;
+      --accent-glow: rgba(59, 130, 246, 0.25);
+      --green: #10b981;
+      --amber: #f59e0b;
+      --purple: #8b5cf6;
+      --red: #ef4444;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header */
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 14, 20, 0.85);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+
+    .plate-badge {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 2px solid #0f172a;
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-family: "Courier New", monospace;
+      font-weight: 800;
+      font-size: 0.85rem;
+      letter-spacing: 0.5px;
+      box-shadow: 0 0 0 1px #cbd5e1;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 20px;
+      font-size: 0.9rem;
+    }
+
+    .nav-links a { color: var(--muted); font-weight: 500; }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+    /* Hero */
+    .hero {
+      padding: 56px 0 40px;
+      border-bottom: 1px solid var(--border);
+      background: radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.12), transparent 60%);
+    }
+
+    .hero h1 {
+      font-size: clamp(1.8rem, 4vw, 2.75rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+
+    .hero p {
+      color: var(--muted);
+      max-width: 720px;
+      font-size: 1.05rem;
+      margin-bottom: 24px;
+    }
+
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .stat-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .stat-pill strong { color: var(--text); }
+
+    /* Sections */
+    section { padding: 48px 0; }
+    .section-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .section-sub {
+      color: var(--muted);
+      margin-bottom: 28px;
+      font-size: 0.95rem;
+    }
+
+    /* Content Plan */
+    .plan-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 16px;
+    }
+
+    .plan-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      transition: border-color 0.2s;
+    }
+
+    .plan-card:hover { border-color: var(--accent); }
+
+    .plan-phase {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .plan-card h3 {
+      font-size: 1.1rem;
+      margin-bottom: 8px;
+    }
+
+    .plan-card ul {
+      list-style: none;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .plan-card li {
+      padding: 4px 0;
+      padding-left: 16px;
+      position: relative;
+    }
+
+    .plan-card li::before {
+      content: "→";
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .filter-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+
+    .filter-btn:hover { color: var(--text); border-color: #3b475e; }
+    .filter-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      box-shadow: 0 0 16px var(--accent-glow);
+    }
+
+    .search-input {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      min-width: 240px;
+      outline: none;
+    }
+
+    .search-input:focus { border-color: var(--accent); }
+
+    /* Tasks Grid */
+    .tasks-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 18px;
+    }
+
+    .task-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    .task-card:hover {
+      transform: translateY(-2px);
+      border-color: #364359;
+    }
+
+    .task-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .task-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      text-transform: uppercase;
+    }
+
+    .badge-current { background: rgba(16, 185, 129, 0.15); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.3); }
+    .badge-future { background: rgba(139, 92, 246, 0.15); color: var(--purple); border: 1px solid rgba(139, 92, 246, 0.3); }
+
+    .task-desc {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .task-tech {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tech-tag {
+      font-size: 0.75rem;
+      background: #0d1117;
+      border: 1px solid var(--border);
+      color: #9fb1c8;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .checklist {
+      list-style: none;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .checklist li {
+      padding: 3px 0;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .checklist li::before {
+      content: "□";
+      color: var(--accent);
+      font-weight: bold;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="brand">
+        <span class="plate-badge">А777АА 77</span>
+        <span>Auto Plate Tycoon Russia</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#content-plan">Контент-план</a>
+        <a href="#tasks">Задачи разработчикам</a>
+        <a href="https://github.com/wxrrry/auto-plate-tycoon-russia" target="_blank" rel="noreferrer">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <h1>Дорожная карта и ТЗ для команды</h1>
+        <p>
+          Единый портал проекта <strong>Auto Plate Tycoon Russia</strong> (Roblox / Luau / Rojo).
+          Здесь собраны этапы контент-плана, архитектура модулей и подробные задачи для разработчиков.
+        </p>
+        <div class="stats">
+          <div class="stat-pill">Текущих задач: <strong>9</strong></div>
+          <div class="stat-pill">На будущее: <strong>2</strong></div>
+          <div class="stat-pill">Стек: <strong>Luau · Rojo · DataStore</strong></div>
+          <div class="stat-pill">Репозиторий: <strong>wxrrry/auto-plate-tycoon-russia</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="content-plan">
+      <div class="container">
+        <h2 class="section-title">Контент-план</h2>
+        <p class="section-sub">Поэтапный план запуска и развития игры от базового цикла до клановых войн.</p>
+        <div class="plan-grid">
+          <div class="plan-card">
+            <div class="plan-phase">Этап 1 · Core Loop</div>
+            <h3>Базовая механика</h3>
+            <ul>
+              <li>Система выбивания номеров</li>
+              <li>Базовые интерфейсы (HUD, уведомления)</li>
+              <li>Гараж в интерфейсе</li>
+            </ul>
+          </div>
+          <div class="plan-card">
+            <div class="plan-phase">Этап 2 · Экономика</div>
+            <h3>Прогрессия и магазин</h3>
+            <ul>
+              <li>Внутриигровой магазин</li>
+              <li>Система прокачки и уровней</li>
+              <li>Топ игроков (Leaderboards)</li>
+            </ul>
+          </div>
+          <div class="plan-card">
+            <div class="plan-phase">Этап 3 · Социум и Монетизация</div>
+            <h3>Торги и профили</h3>
+            <ul>
+              <li>Торги и аукцион между игроками</li>
+              <li>Донат-магазин (Robux)</li>
+              <li>Профили и ачивки</li>
+            </ul>
+          </div>
+          <div class="plan-card">
+            <div class="plan-phase">Этап 4 · На будущее</div>
+            <h3>Спецсерии и кланы</h3>
+            <ul>
+              <li>Номера полиции, такси, администрации, военные</li>
+              <li>Кланы, клановый рейтинг и бонусы</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tasks">
+      <div class="container">
+        <h2 class="section-title">Задачи для разработчиков</h2>
+        <p class="section-sub">Фильтруйте задачи по статусу или ищите нужный модуль.</p>
+
+        <div class="controls">
+          <div class="filter-group">
+            <button class="filter-btn active" data-filter="all">Все (11)</button>
+            <button class="filter-btn" data-filter="current">Текущие (9)</button>
+            <button class="filter-btn" data-filter="future">На будущее (2)</button>
+          </div>
+          <input type="text" id="searchInput" class="search-input" placeholder="Поиск по задачам..." />
+        </div>
+
+        <div class="tasks-grid" id="tasksGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      Auto Plate Tycoon Russia · <a href="https://github.com/wxrrry/auto-plate-tycoon-russia" target="_blank" rel="noreferrer">github.com/wxrrry/auto-plate-tycoon-russia</a>
+    </div>
+  </footer>
+
+  <script>
+    const tasks = [
+      {
+        title: "Система выбивания номеров",
+        status: "current",
+        desc: "Серверная генерация российских госномеров (буквы, цифры, регион), расчёт редкости (обычные, зеркалки, три одинаковые, блатные серии) и анимация выпадения.",
+        tech: ["Server/Services", "Shared/RNG", "RemoteFunction"],
+        items: [
+          "Таблица весов и редкостей номеров в Shared",
+          "Серверная валидация крутки и защита от дюпа",
+          "Сохранение выбитых номеров в профиль игрока"
+        ]
+      },
+      {
+        title: "Интерфейсы (UI/UX)",
+        status: "current",
+        desc: "Единая дизайн-система: главный HUD (баланс, уровень, кнопки меню), модальные окна, всплывающие уведомления и адаптация под ПК и мобильные экраны.",
+        tech: ["StarterPlayerScripts/Client", "UI", "TweenService"],
+        items: [
+          "Компоненты кнопок, окон и карточек номеров",
+          "Анимации открытия/закрытия меню",
+          "Адаптивная вёрстка под разные разрешения"
+        ]
+      },
+      {
+        title: "Магазин",
+        status: "current",
+        desc: "Внутриигровой магазин за мягкую валюту: покупка попыток/кейсов выбивания, бустеров удачи, дополнительных слотов гаража и автомобилей.",
+        tech: ["Server/Services", "Client/UI", "Economy"],
+        items: [
+          "Каталог товаров и цен в Shared конфиге",
+          "Серверная проверка баланса и выдача товара",
+          "Интерфейс магазина с категориями"
+        ]
+      },
+      {
+        title: "Торги и аукцион",
+        status: "current",
+        desc: "Безопасный обмен и продажа номеров между игроками: выставление лотов, ставки с таймером, эскроу-механизм на сервере.",
+        tech: ["Server/Services", "Escrow", "DataStore"],
+        items: [
+          "Атомарная передача номера и валюты на сервере",
+          "Список активных лотов с фильтрами и поиском",
+          "Защита от эксплойтов и отмены ставок в последний момент"
+        ]
+      },
+      {
+        title: "Донат-магазин",
+        status: "current",
+        desc: "Монетизация через Robux: Gamepasses (VIP, x2 удача, авто-крутка) и Developer Products (паки валюты, эксклюзивные кейсы).",
+        tech: ["MarketplaceService", "ProcessReceipt", "Server"],
+        items: [
+          "Надёжный обработчик ProcessReceipt с защитой от дублей",
+          "Проверка Gamepass при входе игрока",
+          "Витрина донат-магазина в UI"
+        ]
+      },
+      {
+        title: "Гараж в интерфейсе",
+        status: "current",
+        desc: "Управление коллекцией автомобилей и номеров: просмотр характеристик, установка и снятие номеров на авто, сортировка по редкости.",
+        tech: ["Client/UI", "Inventory", "Shared"],
+        items: [
+          "Сетка машин и список свободных номеров",
+          "Привязка номера к конкретному авто на сервере",
+          "Поиск и фильтрация по редкости/региону"
+        ]
+      },
+      {
+        title: "Топ игроков",
+        status: "current",
+        desc: "Глобальные и серверные таблицы лидеров: по балансу, стоимости коллекции номеров, уровню и количеству редких серий.",
+        tech: ["OrderedDataStore", "Server", "UI"],
+        items: [
+          "Периодическое обновление OrderedDataStore",
+          "Кэширование топа на сервере (без превышения лимитов)",
+          "Окно рейтинга с позицией текущего игрока"
+        ]
+      },
+      {
+        title: "Система прокачки",
+        status: "current",
+        desc: "Начисление опыта (XP) за выбивание номеров и сделки, повышение уровня игрока и дерево улучшений (шанс дропа, скидки, слоты).",
+        tech: ["Server/Services", "Shared/Config", "Progression"],
+        items: [
+          "Формула опыта и таблица уровней",
+          "Покупка и применение перманентных улучшений",
+          "Шкала прогресса в HUD"
+        ]
+      },
+      {
+        title: "Профили и ачивки",
+        status: "current",
+        desc: "Публичная карточка игрока (статистика, любимый номер, дата регистрации) и система достижений с наградами.",
+        tech: ["DataStore", "Achievements", "Client/UI"],
+        items: [
+          "Трекер условий достижений на сервере",
+          "Выдача наград (валюта, титулы, бейджи)",
+          "Просмотр своего и чужого профиля"
+        ]
+      },
+      {
+        title: "Спецномера (Полиция, Такси, Администрация, Военные и т.п.)",
+        status: "future",
+        desc: "Особые категории номеров с уникальной цветовой схемой (синие МВД, жёлтые Такси, чёрные Военные, АМР/ЕКХ), баффами и получением через ивенты/фракции.",
+        tech: ["Future", "SpecialPlates", "UI"],
+        items: [
+          "Визуальные шаблоны спецномеров",
+          "Уникальные бонусы и статус для владельцев",
+          "Механика получения (ивенты, квесты, аукционы)"
+        ]
+      },
+      {
+        title: "Кланы",
+        status: "future",
+        desc: "Создание и управление кланами, общий клановый банк, пассивные бонусы для участников, клановый рейтинг и битвы за редкие серии.",
+        tech: ["Future", "Clans", "MessagingService"],
+        items: [
+          "Роли в клане (лидер, офицер, участник)",
+          "Клановая казна и прокачка",
+          "Межсерверная синхронизация и клановый топ"
+        ]
+      }
+    ];
+
+    const grid = document.getElementById("tasksGrid");
+    const searchInput = document.getElementById("searchInput");
+    const filterBtns = document.querySelectorAll(".filter-btn");
+    let currentFilter = "all";
+
+    function render() {
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = tasks.filter(t => {
+        const matchStatus = currentFilter === "all" || t.status === currentFilter;
+        const matchQuery =
+          !q ||
+          t.title.toLowerCase().includes(q) ||
+          t.desc.toLowerCase().includes(q) ||
+          t.tech.some(tag => tag.toLowerCase().includes(q));
+        return matchStatus && matchQuery;
+      });
+
+      grid.innerHTML = filtered
+        .map(
+          t => `
+        <article class="task-card">
+          <div class="task-header">
+            <h3 class="task-title">${t.title}</h3>
+            <span class="badge ${t.status === "current" ? "badge-current" : "badge-future"}">
+              ${t.status === "current" ? "Текущее" : "На будущее"}
+            </span>
+          </div>
+          <p class="task-desc">${t.desc}</p>
+          <div class="task-tech">
+            ${t.tech.map(tag => `<span class="tech-tag">${tag}</span>`).join("")}
+          </div>
+          <ul class="checklist">
+            ${t.items.map(item => `<li>${item}</li>`).join("")}
+          </ul>
+        </article>
+      `
+        )
+        .join("");
+    }
+
+    filterBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        filterBtns.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.filter;
+        render();
+      });
+    });
+
+    searchInput.addEventListener("input", render);
+    render();
+  </script>
+</body>
+</html>
