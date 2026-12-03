@@ -256,6 +256,38 @@ local function buildWalls(model: Model, origin: Vector3)
 		Material = Enum.Material.Brick,
 		Parent = model,
 	})
+
+	-- Front brick pilasters & lower concrete plinth trim for facade depth
+	for _, sideSign in { -1, 1 } do
+		BuildUtils.createPart({
+			Name = if sideSign < 0 then "CornerPilasterLeft" else "CornerPilasterRight",
+			Size = Vector3.new(0.9, FRONT_HEIGHT, 0.16),
+			Position = origin + Vector3.new(sideSign * (halfW - 0.55), SLAB_TOP_Y + FRONT_HEIGHT / 2, frontZ + WALL_THICKNESS / 2 + 0.06),
+			Color = TRIM_BRICK_COLOR,
+			Material = Enum.Material.Brick,
+			Parent = model,
+		})
+		BuildUtils.createPart({
+			Name = if sideSign < 0 then "FrontPlinthLeft" else "FrontPlinthRight",
+			Size = Vector3.new(pillarWidth + 0.1, 1.1, 0.18),
+			Position = origin + Vector3.new(sideSign * (DOOR_WIDTH / 2 + pillarWidth / 2), SLAB_TOP_Y + 0.55, frontZ + WALL_THICKNESS / 2 + 0.06),
+			Color = Color3.fromRGB(108, 106, 102),
+			Material = Enum.Material.Concrete,
+			Parent = model,
+		})
+	end
+
+	-- Vertical metal downspout pipe (водосточная труба) on the front-left corner
+	BuildUtils.createVerticalCylinder(
+		"DownspoutPipe",
+		0.22,
+		FRONT_HEIGHT - 0.6,
+		origin + Vector3.new(-halfW + 0.35, SLAB_TOP_Y + (FRONT_HEIGHT - 0.6) / 2, frontZ + WALL_THICKNESS / 2 + 0.25),
+		Color3.fromRGB(92, 96, 102),
+		Enum.Material.Metal,
+		model,
+		false
+	)
 end
 
 local function buildRoof(model: Model, origin: Vector3)
@@ -273,7 +305,7 @@ local function buildRoof(model: Model, origin: Vector3)
 		Size = Vector3.new(OUTER_WIDTH + 1.2, 0.45, roofDepth),
 		CFrame = roofCFrame,
 		Color = ROOF_COLOR,
-		Material = Enum.Material.Slate,
+		Material = Enum.Material.CorrugatedMetal,
 		Parent = model,
 	})
 
@@ -375,7 +407,7 @@ local function buildSwingingGates(model: Model, origin: Vector3, gateColor: Colo
 			Size = Vector3.new(leafWidth, leafHeight, 0.2),
 			CFrame = closedPivot * CFrame.new(offsetToCenter, 0, 0),
 			Color = gateColor,
-			Material = Enum.Material.Metal,
+			Material = Enum.Material.CorrugatedMetal,
 			Parent = leafModel,
 		})
 
@@ -671,10 +703,10 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 	-- Air compressor (компрессор) next to workbench
 	local compX = -3.8
 	local compZ = -OUTER_DEPTH / 2 + WALL_THICKNESS + 1.5
-	BuildUtils.createPart({
+	BuildUtils.createCylinder({
 		Name = "CompressorTank",
-		Size = Vector3.new(1.5, 1.5, 2.6),
-		Position = origin + Vector3.new(compX, SLAB_TOP_Y + 1.05, compZ),
+		Size = Vector3.new(2.6, 1.5, 1.5),
+		CFrame = CFrame.new(origin + Vector3.new(compX, SLAB_TOP_Y + 1.05, compZ)) * CFrame.Angles(0, math.pi / 2, 0),
 		Color = Color3.fromRGB(46, 98, 152),
 		Material = Enum.Material.Metal,
 		Parent = model,
@@ -732,22 +764,24 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 	end
 
 	-- Red fire extinguisher (огнетушитель) near front-right entrance pillar
-	BuildUtils.createPart({
-		Name = "FireExtinguisherBody",
-		Size = Vector3.new(0.65, 1.7, 0.65),
-		Position = origin + Vector3.new(OUTER_WIDTH / 2 - WALL_THICKNESS - 0.6, SLAB_TOP_Y + 3.2, OUTER_DEPTH / 2 - WALL_THICKNESS - 0.45),
-		Color = Color3.fromRGB(186, 36, 34),
-		Material = Enum.Material.Metal,
-		Parent = model,
-	})
-	BuildUtils.createPart({
-		Name = "FireExtinguisherNozzle",
-		Size = Vector3.new(0.2, 0.35, 0.2),
-		Position = origin + Vector3.new(OUTER_WIDTH / 2 - WALL_THICKNESS - 0.6, SLAB_TOP_Y + 4.2, OUTER_DEPTH / 2 - WALL_THICKNESS - 0.45),
-		Color = DARK_STEEL_COLOR,
-		Material = Enum.Material.Metal,
-		Parent = model,
-	})
+	BuildUtils.createVerticalCylinder(
+		"FireExtinguisherBody",
+		0.34,
+		1.7,
+		origin + Vector3.new(OUTER_WIDTH / 2 - WALL_THICKNESS - 0.6, SLAB_TOP_Y + 3.2, OUTER_DEPTH / 2 - WALL_THICKNESS - 0.45),
+		Color3.fromRGB(186, 36, 34),
+		Enum.Material.Metal,
+		model
+	)
+	BuildUtils.createVerticalCylinder(
+		"FireExtinguisherNozzle",
+		0.11,
+		0.35,
+		origin + Vector3.new(OUTER_WIDTH / 2 - WALL_THICKNESS - 0.6, SLAB_TOP_Y + 4.2, OUTER_DEPTH / 2 - WALL_THICKNESS - 0.45),
+		DARK_STEEL_COLOR,
+		Enum.Material.Metal,
+		model
+	)
 
 	-- Safety poster on left inner wall near front entrance
 	local poster = BuildUtils.createPart({
@@ -1011,26 +1045,28 @@ local function buildBasement(model: Model, origin: Vector3)
 
 	-- Stacked spare tires in basement corner
 	for i = 1, 4 do
-		BuildUtils.createPart({
-			Name = string.format("BasementTire_%d", i),
-			Size = Vector3.new(2.2, 0.65, 2.2),
-			Position = origin + Vector3.new(7.4, floorY + 0.33 + (i - 1) * 0.65, -10.5),
-			Color = Color3.fromRGB(34, 34, 36),
-			Material = Enum.Material.Rubber,
-			Parent = basementFolder,
-		})
+		BuildUtils.createVerticalCylinder(
+			string.format("BasementTire_%d", i),
+			1.15,
+			0.65,
+			origin + Vector3.new(7.4, floorY + 0.33 + (i - 1) * 0.65, -10.5),
+			Color3.fromRGB(34, 34, 36),
+			Enum.Material.Rubber,
+			basementFolder
+		)
 	end
 
 	-- Metal oil barrels
 	for idx, zOff in { 8.5, 11.0 } do
-		BuildUtils.createPart({
-			Name = string.format("BasementBarrel_%d", idx),
-			Size = Vector3.new(1.8, 2.8, 1.8),
-			Position = origin + Vector3.new(-8.2, floorY + 1.4, zOff),
-			Color = if idx == 1 then Color3.fromRGB(52, 88, 128) else Color3.fromRGB(142, 62, 52),
-			Material = Enum.Material.Metal,
-			Parent = basementFolder,
-		})
+		BuildUtils.createVerticalCylinder(
+			string.format("BasementBarrel_%d", idx),
+			0.92,
+			2.8,
+			origin + Vector3.new(-8.2, floorY + 1.4, zOff),
+			if idx == 1 then Color3.fromRGB(52, 88, 128) else Color3.fromRGB(142, 62, 52),
+			Enum.Material.CorrugatedMetal,
+			basementFolder
+		)
 	end
 
 	-- Cozy rug (ковёр) in front of the sofa
@@ -1115,14 +1151,15 @@ local function buildBasement(model: Model, origin: Vector3)
 		Color3.fromRGB(156, 48, 86),
 	}
 	for i = 1, 8 do
-		BuildUtils.createPart({
-			Name = string.format("PreserveJar_%d", i),
-			Size = Vector3.new(0.48, 0.72, 0.48),
-			Position = origin + Vector3.new(cellarRackX - 2.6 + (i - 1) * 0.75, floorY + 2.8 + 0.45, cellarRackZ),
-			Color = jarColors[((i - 1) % #jarColors) + 1],
-			Material = Enum.Material.Glass,
-			Parent = basementFolder,
-		})
+		BuildUtils.createVerticalCylinder(
+			string.format("PreserveJar_%d", i),
+			0.25,
+			0.72,
+			origin + Vector3.new(cellarRackX - 2.6 + (i - 1) * 0.75, floorY + 2.8 + 0.45, cellarRackZ),
+			jarColors[((i - 1) % #jarColors) + 1],
+			Enum.Material.Glass,
+			basementFolder
+		)
 	end
 
 	-- Workshop drill/lathe bench along left wall

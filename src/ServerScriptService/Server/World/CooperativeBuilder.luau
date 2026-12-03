@@ -1,8 +1,11 @@
 --!strict
 --[[
 	CooperativeBuilder: Builds the full Russian ГСК (Garage Cooperative) layout:
-	8 garages in 2 opposing rows, concrete perimeter fence, KPP guard booth with
-	barrier & entrance sign, street light poles, fire shield, and birch trees.
+	8 garages in 2 opposing rows, Soviet ПО-2 concrete perimeter fence,
+	detailed KPP guard booth with striped barrier & CCTV, realistic street light poles
+	with sagging wires, detailed Auto-Larek shop kiosk with coffee machine, parked
+	classic Russian cars with license plates, rest bench & notice board, tire station,
+	fire shield with tools, dumpster enclosure, and delegates nature/city to CityAndNatureBuilder.
 ]]
 
 local InsertService = game:GetService("InsertService")
@@ -11,6 +14,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local BuildUtils = require(script.Parent.BuildUtils)
+local CityAndNatureBuilder = require(script.Parent.CityAndNatureBuilder)
 local RussianGarageBuilder = require(script.Parent.RussianGarageBuilder)
 
 local CooperativeBuilder = {}
@@ -107,9 +111,11 @@ local GATE_PALETTE = {
 	Color3.fromRGB(76, 86, 92), -- Steel slate
 }
 
+--- Builds Soviet ПО-2 diamond-patterned concrete perimeter fence + invisible containment barriers.
 local function buildPerimeterFence(parent: Instance)
 	local fenceFolder = BuildUtils.getOrCreateFolder(parent, "PerimeterFence")
-	local fenceColor = Color3.fromRGB(146, 144, 138)
+	local fenceColor = Color3.fromRGB(148, 146, 140)
+	local ribColor = Color3.fromRGB(132, 130, 124)
 	local postColor = Color3.fromRGB(122, 120, 114)
 	local height = 7.5
 
@@ -118,6 +124,8 @@ local function buildPerimeterFence(parent: Instance)
 		local len = delta.Magnitude
 		local mid = (p1 + p2) / 2
 		local look = CFrame.lookAt(mid, p2)
+
+		-- Main concrete panel
 		BuildUtils.createPart({
 			Name = name,
 			Size = Vector3.new(0.45, height, len),
@@ -126,23 +134,75 @@ local function buildPerimeterFence(parent: Instance)
 			Material = Enum.Material.Concrete,
 			Parent = fenceFolder,
 		})
+
+		-- Top & bottom horizontal concrete coping rails
+		BuildUtils.createPart({
+			Name = name .. "_TopCap",
+			Size = Vector3.new(0.7, 0.35, len),
+			CFrame = look * CFrame.new(0, height + 0.15, 0),
+			Color = postColor,
+			Material = Enum.Material.Concrete,
+			Parent = fenceFolder,
+		})
+		BuildUtils.createPart({
+			Name = name .. "_Plinth",
+			Size = Vector3.new(0.68, 0.85, len),
+			CFrame = look * CFrame.new(0, 0.425, 0),
+			Color = ribColor,
+			Material = Enum.Material.Concrete,
+			Parent = fenceFolder,
+		})
+
+		-- Intermediate concrete posts & diamond relief squares (ПО-2 texture) every 12 studs
+		local bayCount = math.max(1, math.floor(len / 12))
+		local bayLen = len / bayCount
+		for b = 1, bayCount do
+			local zLocal = -len / 2 + (b - 0.5) * bayLen
+			if b < bayCount then
+				BuildUtils.createPart({
+					Name = "IntermediatePost",
+					Size = Vector3.new(0.95, height + 0.45, 0.95),
+					CFrame = look * CFrame.new(0, (height + 0.45) / 2, zLocal + bayLen / 2),
+					Color = postColor,
+					Material = Enum.Material.Concrete,
+					Parent = fenceFolder,
+				})
+			end
+			-- Signature PO-2 diagonal diamond relief bosses on each bay
+			for _, dOff in { -bayLen * 0.25, bayLen * 0.25 } do
+				BuildUtils.createPart({
+					Name = "PO2Diamond",
+					Size = Vector3.new(0.58, 2.2, 2.2),
+					CFrame = look * CFrame.new(0, height * 0.52, zLocal + dOff) * CFrame.Angles(math.rad(45), 0, 0),
+					Color = ribColor,
+					Material = Enum.Material.Concrete,
+					CastShadow = false,
+					Parent = fenceFolder,
+				})
+			end
+		end
 	end
 
-	-- North, South, East continuous perimeter walls
 	addSegment("FenceNorth", Vector3.new(-78, 0, -58), Vector3.new(78, 0, -58))
 	addSegment("FenceSouth", Vector3.new(-78, 0, 58), Vector3.new(78, 0, 58))
 	addSegment("FenceEast", Vector3.new(78, 0, -58), Vector3.new(78, 0, 58))
-
-	-- West wall split around the main cooperative entrance (Z = -10 to +10)
 	addSegment("FenceWestNorth", Vector3.new(-78, 0, -58), Vector3.new(-78, 0, -10))
 	addSegment("FenceWestSouth", Vector3.new(-78, 0, 10), Vector3.new(-78, 0, 58))
 
-	-- Closed metal cooperative gates across the West entrance
+	-- Closed metal cooperative gates with vertical lattice bars
 	BuildUtils.createPart({
 		Name = "CoopClosedGate",
-		Size = Vector3.new(0.35, height, 20.0),
+		Size = Vector3.new(0.32, height, 20.0),
 		Position = Vector3.new(-78, height / 2, 0),
 		Color = Color3.fromRGB(54, 62, 72),
+		Material = Enum.Material.CorrugatedMetal,
+		Parent = fenceFolder,
+	})
+	BuildUtils.createPart({
+		Name = "CoopGateCrossbar",
+		Size = Vector3.new(0.5, 0.4, 20.0),
+		Position = Vector3.new(-78, height * 0.5, 0),
+		Color = DARK_STEEL_COLOR,
 		Material = Enum.Material.Metal,
 		Parent = fenceFolder,
 	})
@@ -167,7 +227,7 @@ local function buildPerimeterFence(parent: Instance)
 		})
 	end
 
-	-- Corner & entrance posts
+	-- Corner & entrance concrete posts
 	for _, pos in {
 		Vector3.new(-78, 0, -58),
 		Vector3.new(78, 0, -58),
@@ -178,8 +238,8 @@ local function buildPerimeterFence(parent: Instance)
 	} do
 		BuildUtils.createPart({
 			Name = "FencePost",
-			Size = Vector3.new(1.1, height + 0.6, 1.1),
-			Position = pos + Vector3.new(0, (height + 0.6) / 2, 0),
+			Size = Vector3.new(1.25, height + 0.8, 1.25),
+			Position = pos + Vector3.new(0, (height + 0.8) / 2, 0),
 			Color = postColor,
 			Material = Enum.Material.Concrete,
 			Parent = fenceFolder,
@@ -212,27 +272,40 @@ local function buildEntranceCheckpoint(parent: Instance)
 	})
 
 	for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = face
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 50
-		gui.Parent = signBoard
-
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundColor3 = Color3.fromRGB(28, 62, 114)
-		label.BorderSizePixel = 2
-		label.BorderColor3 = Color3.fromRGB(230, 234, 240)
-		label.Text = "ГСК «АВТОЛЮБИТЕЛЬ»"
-		label.TextColor3 = Color3.fromRGB(242, 244, 248)
-		label.Font = Enum.Font.GothamBold
-		label.TextScaled = true
-		label.Parent = gui
+		BuildUtils.attachSignGui(
+			signBoard,
+			face,
+			"ГСК «АВТОЛЮБИТЕЛЬ»",
+			Color3.fromRGB(28, 62, 114),
+			Color3.fromRGB(242, 244, 248),
+			Color3.fromRGB(230, 234, 240),
+			Vector2.new(680, 100)
+		)
 	end
+
+	-- Arch CCTV surveillance cameras & amber warning beacon
+	for _, zSign in { -1, 1 } do
+		BuildUtils.createPart({
+			Name = "CCTVCamera",
+			Size = Vector3.new(0.95, 0.42, 0.42),
+			CFrame = CFrame.new(-77.2, 11.4, zSign * 8.6) * CFrame.Angles(0, zSign * math.rad(-20), math.rad(-18)),
+			Color = Color3.fromRGB(224, 226, 230),
+			Material = Enum.Material.SmoothPlastic,
+			Parent = kppFolder,
+		})
+	end
+	BuildUtils.createVerticalCylinder(
+		"KPPBeacon",
+		0.32,
+		0.55,
+		Vector3.new(-77.5, 13.95, 0),
+		Color3.fromRGB(255, 165, 32),
+		Enum.Material.Neon,
+		kppFolder
+	)
 
 	-- Detailed Guard Booth (КПП / Будка сторожа) at X = -73.5, Z = -13.5
 	local boothPos = Vector3.new(-73.5, 0, -13.5)
-	-- Concrete plinth
 	BuildUtils.createPart({
 		Name = "GuardBoothBase",
 		Size = Vector3.new(7.4, 0.4, 7.4),
@@ -241,9 +314,6 @@ local function buildEntranceCheckpoint(parent: Instance)
 		Material = Enum.Material.Concrete,
 		Parent = kppFolder,
 	})
-
-	-- Hollow booth walls so interior & guard are visible through the window
-	-- Back wall (-Z)
 	BuildUtils.createPart({
 		Name = "BoothWallBack",
 		Size = Vector3.new(6.8, 7.6, 0.5),
@@ -252,7 +322,6 @@ local function buildEntranceCheckpoint(parent: Instance)
 		Material = Enum.Material.Brick,
 		Parent = kppFolder,
 	})
-	-- Left wall (-X)
 	BuildUtils.createPart({
 		Name = "BoothWallLeft",
 		Size = Vector3.new(0.5, 7.6, 6.8),
@@ -261,7 +330,6 @@ local function buildEntranceCheckpoint(parent: Instance)
 		Material = Enum.Material.Brick,
 		Parent = kppFolder,
 	})
-	-- Right wall (+X) with metal door
 	BuildUtils.createPart({
 		Name = "BoothWallRight",
 		Size = Vector3.new(0.5, 7.6, 6.8),
@@ -275,10 +343,9 @@ local function buildEntranceCheckpoint(parent: Instance)
 		Size = Vector3.new(0.14, 6.2, 2.8),
 		Position = boothPos + Vector3.new(3.42, 3.5, -1.2),
 		Color = Color3.fromRGB(58, 72, 86),
-		Material = Enum.Material.Metal,
+		Material = Enum.Material.CorrugatedMetal,
 		Parent = kppFolder,
 	})
-	-- Front wall (+Z, facing the road) with wide observation window opening
 	BuildUtils.createPart({
 		Name = "BoothFrontLower",
 		Size = Vector3.new(6.8, 3.2, 0.5),
@@ -305,7 +372,6 @@ local function buildEntranceCheckpoint(parent: Instance)
 			Parent = kppFolder,
 		})
 	end
-	-- Window sill & glass
 	BuildUtils.createPart({
 		Name = "BoothWindowSill",
 		Size = Vector3.new(4.8, 0.2, 0.9),
@@ -324,18 +390,15 @@ local function buildEntranceCheckpoint(parent: Instance)
 		CanCollide = false,
 		Parent = kppFolder,
 	})
-
-	-- Sloped metal roof with front visor
 	BuildUtils.createPart({
 		Name = "GuardBoothRoof",
 		Size = Vector3.new(7.8, 0.45, 8.2),
 		Position = boothPos + Vector3.new(0, 8.2, 0.3),
 		Color = Color3.fromRGB(54, 58, 62),
-		Material = Enum.Material.Metal,
+		Material = Enum.Material.CorrugatedMetal,
 		Parent = kppFolder,
 	})
 
-	-- "КПП / ОХРАНА" sign above window (+Z = NormalId.Back)
 	local kppSign = BuildUtils.createPart({
 		Name = "KPPSign",
 		Size = Vector3.new(4.6, 1.0, 0.12),
@@ -344,25 +407,17 @@ local function buildEntranceCheckpoint(parent: Instance)
 		Material = Enum.Material.SmoothPlastic,
 		Parent = kppFolder,
 	})
-	local kppGui = Instance.new("SurfaceGui")
-	kppGui.Adornee = kppSign
-	kppGui.Face = Enum.NormalId.Back
-	kppGui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	kppGui.CanvasSize = Vector2.new(320, 70)
-	kppGui.LightInfluence = 0
-	kppGui.Parent = kppSign
-	local kppLabel = Instance.new("TextLabel")
-	kppLabel.Size = UDim2.fromScale(1, 1)
-	kppLabel.BackgroundColor3 = Color3.fromRGB(28, 62, 118)
-	kppLabel.BorderSizePixel = 2
-	kppLabel.BorderColor3 = Color3.fromRGB(235, 240, 248)
-	kppLabel.Text = "КПП // ОХРАНА"
-	kppLabel.TextColor3 = Color3.fromRGB(245, 248, 255)
-	kppLabel.Font = Enum.Font.GothamBold
-	kppLabel.TextScaled = true
-	kppLabel.Parent = kppGui
+	BuildUtils.attachSignGui(
+		kppSign,
+		Enum.NormalId.Back,
+		"КПП // ОХРАНА",
+		Color3.fromRGB(28, 62, 118),
+		Color3.fromRGB(245, 248, 255),
+		Color3.fromRGB(235, 240, 248),
+		Vector2.new(320, 70)
+	)
 
-	-- Interior desk, lamp, and Security Guard NPC (Сторож)
+	-- Interior lamp, desk, logbook, mug & AC box
 	local boothLamp = BuildUtils.createPart({
 		Name = "BoothLamp",
 		Size = Vector3.new(1.6, 0.16, 0.4),
@@ -385,8 +440,26 @@ local function buildEntranceCheckpoint(parent: Instance)
 		Material = Enum.Material.Wood,
 		Parent = kppFolder,
 	})
+	-- Guard logbook & coffee mug on desk
+	BuildUtils.createPart({
+		Name = "GuardLogbook",
+		Size = Vector3.new(0.85, 0.08, 0.65),
+		Position = boothPos + Vector3.new(-0.9, 2.93, 1.9),
+		Color = Color3.fromRGB(48, 72, 122),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = kppFolder,
+	})
+	BuildUtils.createVerticalCylinder(
+		"GuardMug",
+		0.14,
+		0.28,
+		boothPos + Vector3.new(1.2, 3.03, 1.85),
+		Color3.fromRGB(224, 224, 220),
+		Enum.Material.SmoothPlastic,
+		kppFolder
+	)
 
-	-- Security Guard NPC from Creator Store (asset 109861458350818) standing behind the desk
+	-- Security Guard NPC from Creator Store (asset 109861458350818)
 	local guardFloorPos = boothPos + Vector3.new(0, 0.4, 0.8)
 	loadAssetModel(
 		109861458350818,
@@ -395,7 +468,6 @@ local function buildEntranceCheckpoint(parent: Instance)
 		guardFloorPos + Vector3.new(0, 0, 5),
 		kppFolder,
 		function()
-			-- Minimal fallback if offline/asset unavailable
 			BuildUtils.createPart({
 				Name = "GuardFallback",
 				Size = Vector3.new(1.8, 4.5, 1.0),
@@ -407,40 +479,204 @@ local function buildEntranceCheckpoint(parent: Instance)
 		end
 	)
 
-	-- Lowered barrier gate (шлагбаум) in closed position
+	-- Striped red-and-white barrier gate (шлагбаум) with counterweight & STOP sign
 	BuildUtils.createPart({
 		Name = "BarrierPost",
-		Size = Vector3.new(0.8, 3.2, 0.8),
-		Position = Vector3.new(-75, 1.6, -9.5),
-		Color = Color3.fromRGB(204, 148, 36),
+		Size = Vector3.new(0.85, 3.4, 0.85),
+		Position = Vector3.new(-75, 1.7, -9.5),
+		Color = Color3.fromRGB(214, 152, 32),
 		Material = Enum.Material.Metal,
 		Parent = kppFolder,
 	})
 	BuildUtils.createPart({
-		Name = "BarrierArm",
-		Size = Vector3.new(0.24, 0.3, 18.5),
-		Position = Vector3.new(-75, 2.8, 0),
-		Color = Color3.fromRGB(214, 48, 44),
+		Name = "BarrierCounterweight",
+		Size = Vector3.new(0.55, 0.65, 1.8),
+		Position = Vector3.new(-75, 2.8, -10.3),
+		Color = DARK_STEEL_COLOR,
 		Material = Enum.Material.Metal,
 		Parent = kppFolder,
 	})
+	local stripeCount = 12
+	local armLen = 18.5
+	local segLen = armLen / stripeCount
+	for s = 1, stripeCount do
+		local zPos = -9.25 + (s - 0.5) * segLen
+		BuildUtils.createPart({
+			Name = "BarrierArmStripe",
+			Size = Vector3.new(0.24, 0.3, segLen),
+			Position = Vector3.new(-75, 2.8, zPos),
+			Color = if s % 2 == 1 then Color3.fromRGB(218, 44, 40) else Color3.fromRGB(242, 244, 248),
+			Material = Enum.Material.SmoothPlastic,
+			Parent = kppFolder,
+		})
+	end
+
+	-- Concrete safety bollards along KPP sidewalk
+	for _, zPos in { -9.5, 9.5 } do
+		BuildUtils.createVerticalCylinder(
+			"KPPBollard",
+			0.32,
+			2.4,
+			Vector3.new(-72.2, 1.2, zPos),
+			Color3.fromRGB(224, 178, 36),
+			Enum.Material.Metal,
+			kppFolder
+		)
+	end
+end
+
+--- Builds a detailed parked stylized classic Russian car with Russian license plates.
+local function buildParkedCar(
+	parent: Instance,
+	name: string,
+	origin: Vector3,
+	rotationY: number,
+	bodyColor: Color3,
+	plateText: string
+)
+	local carModel = Instance.new("Model")
+	carModel.Name = name
+	local cf = CFrame.new(origin) * CFrame.Angles(0, rotationY, 0)
+
+	-- Lower chassis / body
+	BuildUtils.createPart({
+		Name = "BodyLower",
+		Size = Vector3.new(6.2, 2.1, 13.6),
+		CFrame = cf * CFrame.new(0, 1.9, 0),
+		Color = bodyColor,
+		Material = Enum.Material.SmoothPlastic,
+		Reflectance = 0.15,
+		Parent = carModel,
+	})
+	-- Cabin / greenhouse
+	BuildUtils.createPart({
+		Name = "Cabin",
+		Size = Vector3.new(5.5, 1.8, 6.8),
+		CFrame = cf * CFrame.new(0, 3.85, -0.3),
+		Color = bodyColor,
+		Material = Enum.Material.SmoothPlastic,
+		Reflectance = 0.15,
+		Parent = carModel,
+	})
+	-- Tinted windshields
+	BuildUtils.createPart({
+		Name = "WindshieldFront",
+		Size = Vector3.new(5.1, 1.4, 0.15),
+		CFrame = cf * CFrame.new(0, 3.8, 3.12),
+		Color = Color3.fromRGB(48, 66, 82),
+		Material = Enum.Material.Glass,
+		Reflectance = 0.35,
+		Parent = carModel,
+	})
+	BuildUtils.createPart({
+		Name = "WindshieldRear",
+		Size = Vector3.new(5.1, 1.4, 0.15),
+		CFrame = cf * CFrame.new(0, 3.8, -3.72),
+		Color = Color3.fromRGB(48, 66, 82),
+		Material = Enum.Material.Glass,
+		Reflectance = 0.35,
+		Parent = carModel,
+	})
+	-- Bumpers
+	for _, zSign in { -1, 1 } do
+		BuildUtils.createPart({
+			Name = "Bumper",
+			Size = Vector3.new(6.3, 0.55, 0.45),
+			CFrame = cf * CFrame.new(0, 1.15, zSign * 6.95),
+			Color = Color3.fromRGB(36, 38, 42),
+			Material = Enum.Material.Metal,
+			Parent = carModel,
+		})
+	end
+	-- Headlights & taillights
+	for _, xSign in { -1, 1 } do
+		BuildUtils.createPart({
+			Name = "Headlight",
+			Size = Vector3.new(1.0, 0.55, 0.15),
+			CFrame = cf * CFrame.new(xSign * 2.1, 2.1, 6.84),
+			Color = Color3.fromRGB(255, 242, 200),
+			Material = Enum.Material.Neon,
+			Parent = carModel,
+		})
+		BuildUtils.createPart({
+			Name = "Taillight",
+			Size = Vector3.new(1.1, 0.5, 0.15),
+			CFrame = cf * CFrame.new(xSign * 2.05, 2.1, -6.84),
+			Color = Color3.fromRGB(215, 42, 40),
+			Material = Enum.Material.Neon,
+			Parent = carModel,
+		})
+	end
+	-- License plates front & back
+	for _, zSign in { -1, 1 } do
+		local plate = BuildUtils.createPart({
+			Name = "CarLicensePlate",
+			Size = Vector3.new(1.75, 0.44, 0.08),
+			CFrame = cf * CFrame.new(0, 1.55, zSign * 7.05),
+			Color = Color3.fromRGB(242, 244, 248),
+			Material = Enum.Material.SmoothPlastic,
+			Parent = carModel,
+		})
+		BuildUtils.attachSignGui(
+			plate,
+			if zSign > 0 then Enum.NormalId.Back else Enum.NormalId.Front,
+			plateText,
+			Color3.fromRGB(242, 244, 248),
+			Color3.fromRGB(18, 20, 24),
+			Color3.fromRGB(24, 26, 30),
+			Vector2.new(260, 64)
+		)
+	end
+	-- 4 Cylindrical Wheels + alloy rims
+	for _, xSign in { -1, 1 } do
+		for _, zOff in { -4.1, 4.1 } do
+			BuildUtils.createCylinder({
+				Name = "Wheel",
+				Size = Vector3.new(0.85, 2.3, 2.3),
+				CFrame = cf * CFrame.new(xSign * 2.95, 1.15, zOff),
+				Color = Color3.fromRGB(28, 28, 30),
+				Material = Enum.Material.Rubber,
+				Parent = carModel,
+			})
+			BuildUtils.createCylinder({
+				Name = "Rim",
+				Size = Vector3.new(0.92, 1.35, 1.35),
+				CFrame = cf * CFrame.new(xSign * 2.95, 1.15, zOff),
+				Color = Color3.fromRGB(184, 188, 194),
+				Material = Enum.Material.Metal,
+				Parent = carModel,
+			})
+		end
+	end
+
+	carModel.Parent = parent
 end
 
 local function buildStreetProps(parent: Instance)
 	local propsFolder = BuildUtils.getOrCreateFolder(parent, "StreetProps")
 
-	-- Street light poles along the central road
+	-- Realistic cylindrical street light poles with tapered bases along the central road
 	for _, xPos in { -32, 0, 32 } do
 		for _, zSign in { -1, 1 } do
 			local zPos = zSign * 17.0
-			BuildUtils.createPart({
-				Name = "LightPole",
-				Size = Vector3.new(0.45, 16.0, 0.45),
-				Position = Vector3.new(xPos, 8.0, zPos),
-				Color = Color3.fromRGB(64, 68, 74),
-				Material = Enum.Material.Metal,
-				Parent = propsFolder,
-			})
+			BuildUtils.createVerticalCylinder(
+				"PoleConcreteBase",
+				0.55,
+				1.4,
+				Vector3.new(xPos, 0.7, zPos),
+				Color3.fromRGB(132, 130, 124),
+				Enum.Material.Concrete,
+				propsFolder
+			)
+			BuildUtils.createVerticalCylinder(
+				"LightPole",
+				0.24,
+				15.5,
+				Vector3.new(xPos, 8.2, zPos),
+				Color3.fromRGB(64, 68, 74),
+				Enum.Material.Metal,
+				propsFolder
+			)
 			BuildUtils.createPart({
 				Name = "LightArm",
 				Size = Vector3.new(0.3, 0.3, 3.2),
@@ -451,7 +687,7 @@ local function buildStreetProps(parent: Instance)
 			})
 			local lamp = BuildUtils.createPart({
 				Name = "StreetLampBulb",
-				Size = Vector3.new(0.8, 0.25, 1.4),
+				Size = Vector3.new(0.85, 0.25, 1.45),
 				Position = Vector3.new(xPos, 15.6, zPos - zSign * 2.8),
 				Color = Color3.fromRGB(255, 226, 175),
 				Material = Enum.Material.Neon,
@@ -459,14 +695,40 @@ local function buildStreetProps(parent: Instance)
 			})
 			local light = Instance.new("PointLight")
 			light.Color = Color3.fromRGB(255, 220, 165)
-			light.Brightness = 1.4
-			light.Range = 36
+			light.Brightness = 1.45
+			light.Range = 38
 			light.Shadows = true
 			light.Parent = lamp
 		end
 	end
 
-	-- Fire safety shield (пожарный щит) at East-North corner
+	-- Sagging catenary power lines between street light poles
+	local poleXs = { -75, -32, 0, 32, 74 }
+	for _, zPos in { -17.0, 17.0 } do
+		for i = 1, #poleXs - 1 do
+			local x1, x2 = poleXs[i], poleXs[i + 1]
+			local steps = 6
+			for s = 1, steps do
+				local t1 = (s - 1) / steps
+				local t2 = s / steps
+				local p1 = Vector3.new(x1 + (x2 - x1) * t1, 15.6 - math.sin(t1 * math.pi) * 1.35, zPos)
+				local p2 = Vector3.new(x1 + (x2 - x1) * t2, 15.6 - math.sin(t2 * math.pi) * 1.35, zPos)
+				local len = (p2 - p1).Magnitude
+				BuildUtils.createPart({
+					Name = "PowerWireSegment",
+					Size = Vector3.new(0.11, 0.11, len + 0.05),
+					CFrame = CFrame.lookAt((p1 + p2) / 2, p2),
+					Color = Color3.fromRGB(24, 26, 30),
+					Material = Enum.Material.Metal,
+					CanCollide = false,
+					CastShadow = false,
+					Parent = propsFolder,
+				})
+			end
+		end
+	end
+
+	-- Fire safety shield (пожарный щит) with 3D bucket, crowbar, hose reel & sand label
 	BuildUtils.createPart({
 		Name = "FireShieldBoard",
 		Size = Vector3.new(0.3, 4.5, 5.5),
@@ -476,6 +738,30 @@ local function buildStreetProps(parent: Instance)
 		Parent = propsFolder,
 	})
 	BuildUtils.createPart({
+		Name = "FireBucket",
+		Size = Vector3.new(0.65, 1.0, 0.65),
+		CFrame = CFrame.new(74.9, 3.9, -14.2) * CFrame.Angles(0, 0, math.rad(12)),
+		Color = Color3.fromRGB(218, 44, 40),
+		Material = Enum.Material.Metal,
+		Parent = propsFolder,
+	})
+	BuildUtils.createPart({
+		Name = "FireCrowbar",
+		Size = Vector3.new(0.16, 2.8, 0.16),
+		Position = Vector3.new(74.95, 3.6, -12.6),
+		Color = DARK_STEEL_COLOR,
+		Material = Enum.Material.Metal,
+		Parent = propsFolder,
+	})
+	BuildUtils.createCylinder({
+		Name = "FireHoseReel",
+		Size = Vector3.new(0.45, 1.5, 1.5),
+		Position = Vector3.new(74.85, 3.6, -11.4),
+		Color = Color3.fromRGB(210, 206, 198),
+		Material = Enum.Material.Fabric,
+		Parent = propsFolder,
+	})
+	local sandBox = BuildUtils.createPart({
 		Name = "FireSandBox",
 		Size = Vector3.new(2.2, 1.8, 3.2),
 		Position = Vector3.new(73.8, 0.9, -13.0),
@@ -483,24 +769,151 @@ local function buildStreetProps(parent: Instance)
 		Material = Enum.Material.Metal,
 		Parent = propsFolder,
 	})
+	BuildUtils.attachSignGui(
+		sandBox,
+		Enum.NormalId.Left,
+		"ПЕСОК",
+		Color3.fromRGB(186, 36, 34),
+		Color3.fromRGB(245, 245, 240),
+		nil,
+		Vector2.new(240, 120)
+	)
 
-	-- Dumpster containers at East-South corner
-	for i, zPos in { 10.5, 14.8 } do
+	-- Corrugated dumpster enclosure & detailed dumpsters at East-South corner
+	BuildUtils.createPart({
+		Name = "DumpsterScreenBack",
+		Size = Vector3.new(0.22, 4.8, 10.2),
+		Position = Vector3.new(75.3, 2.4, 12.6),
+		Color = Color3.fromRGB(112, 118, 124),
+		Material = Enum.Material.CorrugatedMetal,
+		Parent = propsFolder,
+	})
+	for i, zPos in { 10.3, 14.9 } do
 		BuildUtils.createPart({
 			Name = string.format("Dumpster_%d", i),
-			Size = Vector3.new(3.2, 3.2, 3.6),
-			Position = Vector3.new(73.2, 1.6, zPos),
+			Size = Vector3.new(3.2, 3.0, 3.6),
+			Position = Vector3.new(72.8, 1.65, zPos),
 			Color = Color3.fromRGB(58, 92, 66),
+			Material = Enum.Material.CorrugatedMetal,
+			Parent = propsFolder,
+		})
+		BuildUtils.createPart({
+			Name = string.format("DumpsterLid_%d", i),
+			Size = Vector3.new(3.4, 0.25, 3.75),
+			CFrame = CFrame.new(72.8, 3.2, zPos) * CFrame.Angles(0, 0, math.rad(if i == 1 then -12 else 0)),
+			Color = Color3.fromRGB(36, 40, 44),
 			Material = Enum.Material.Metal,
 			Parent = propsFolder,
 		})
 	end
 
+	-- Rest bench, trash bin & community notice board on North sidewalk (X = 0, Z = -16.2)
+	local benchPos = Vector3.new(0, 0.28, -16.2)
+	BuildUtils.createPart({
+		Name = "RestBenchSeat",
+		Size = Vector3.new(6.2, 0.22, 1.5),
+		Position = benchPos + Vector3.new(0, 1.35, 0),
+		Color = Color3.fromRGB(134, 92, 54),
+		Material = Enum.Material.WoodPlanks,
+		Parent = propsFolder,
+	})
+	BuildUtils.createPart({
+		Name = "RestBenchBack",
+		Size = Vector3.new(6.2, 1.1, 0.2),
+		Position = benchPos + Vector3.new(0, 2.2, -0.68),
+		Color = Color3.fromRGB(134, 92, 54),
+		Material = Enum.Material.WoodPlanks,
+		Parent = propsFolder,
+	})
+	for _, xOff in { -2.6, 2.6 } do
+		BuildUtils.createPart({
+			Name = "RestBenchLeg",
+			Size = Vector3.new(0.28, 1.35, 1.4),
+			Position = benchPos + Vector3.new(xOff, 0.68, 0),
+			Color = DARK_STEEL_COLOR,
+			Material = Enum.Material.Metal,
+			Parent = propsFolder,
+		})
+	end
+	BuildUtils.createVerticalCylinder(
+		"BenchTrashBin",
+		0.55,
+		1.5,
+		benchPos + Vector3.new(4.2, 0.75, 0),
+		Color3.fromRGB(54, 96, 66),
+		Enum.Material.Metal,
+		propsFolder
+	)
+
+	-- Showcase Leaderboard / Auction Board on South sidewalk (X = 0, Z = 16.3)
+	local boardPos = Vector3.new(0, 0.28, 16.3)
+	for _, xOff in { -4.4, 4.4 } do
+		BuildUtils.createPart({
+			Name = "AuctionBoardLeg",
+			Size = Vector3.new(0.35, 6.2, 0.35),
+			Position = boardPos + Vector3.new(xOff, 3.1, 0),
+			Color = DARK_STEEL_COLOR,
+			Material = Enum.Material.Metal,
+			Parent = propsFolder,
+		})
+	end
+	local auctionBoard = BuildUtils.createPart({
+		Name = "AuctionShowcaseBoard",
+		Size = Vector3.new(9.6, 4.4, 0.35),
+		Position = boardPos + Vector3.new(0, 4.6, 0),
+		Color = Color3.fromRGB(24, 34, 52),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = propsFolder,
+	})
+	BuildUtils.attachSignGui(
+		auctionBoard,
+		Enum.NormalId.Front,
+		"ТОП КОЛЛЕКЦИОНЕРОВ ГСК\nАУКЦИОН И ТОРГИ НОМЕРОВ — СКОРО",
+		Color3.fromRGB(24, 36, 58),
+		Color3.fromRGB(244, 206, 64),
+		Color3.fromRGB(64, 134, 224),
+		Vector2.new(560, 250)
+	)
+
+	-- Air / Tire Pump Station ("ПОДКАЧКА ШИН") at North sidewalk (X = 32, Z = -15.6)
+	local airPos = Vector3.new(32, 0.28, -15.6)
+	local airBox = BuildUtils.createPart({
+		Name = "TireAirStation",
+		Size = Vector3.new(2.2, 3.8, 1.4),
+		Position = airPos + Vector3.new(-2.8, 1.9, 0),
+		Color = Color3.fromRGB(38, 92, 158),
+		Material = Enum.Material.Metal,
+		Parent = propsFolder,
+	})
+	BuildUtils.attachSignGui(
+		airBox,
+		Enum.NormalId.Back,
+		"ПОДКАЧКА\nШИН",
+		Color3.fromRGB(38, 92, 158),
+		Color3.fromRGB(245, 248, 255),
+		Color3.fromRGB(242, 190, 46),
+		Vector2.new(220, 260)
+	)
+	for t = 1, 3 do
+		BuildUtils.createVerticalCylinder(
+			string.format("StreetTire_%d", t),
+			1.1,
+			0.65,
+			airPos + Vector3.new(-5.2, 0.32 + (t - 1) * 0.65, 0),
+			Color3.fromRGB(32, 32, 34),
+			Enum.Material.Rubber,
+			propsFolder
+		)
+	end
+
+	-- Two Parked Classic Russian Cars in the cooperative courtyard (clear of driveways)
+	buildParkedCar(propsFolder, "ParkedCar_Zhiguli", Vector3.new(-59.5, 0.15, 11.4), math.rad(90), Color3.fromRGB(168, 52, 46), "А777АА | 77")
+	buildParkedCar(propsFolder, "ParkedCar_Niva", Vector3.new(-32.0, 0.15, -11.4), math.rad(-90), Color3.fromRGB(224, 222, 212), "О001ОО | 97")
+
 	-- Shop Kiosk (Ларёк / Магазин) at the East end of the ГСК street (facing -X)
 	local kioskPos = Vector3.new(70.5, 0, 0)
 	local kioskFolder = BuildUtils.getOrCreateFolder(propsFolder, "ShopKiosk")
 
-	-- Concrete step podium
 	BuildUtils.createPart({
 		Name = "KioskBase",
 		Size = Vector3.new(10.5, 0.45, 13.0),
@@ -509,13 +922,12 @@ local function buildStreetProps(parent: Instance)
 		Material = Enum.Material.Concrete,
 		Parent = kioskFolder,
 	})
-	-- Back, North, South walls
 	BuildUtils.createPart({
 		Name = "KioskBackWall",
 		Size = Vector3.new(0.5, 8.6, 11.4),
 		Position = kioskPos + Vector3.new(4.2, 4.75, 0),
 		Color = Color3.fromRGB(224, 226, 230),
-		Material = Enum.Material.Metal,
+		Material = Enum.Material.CorrugatedMetal,
 		Parent = kioskFolder,
 	})
 	for _, zSign in { -1, 1 } do
@@ -524,11 +936,10 @@ local function buildStreetProps(parent: Instance)
 			Size = Vector3.new(8.8, 8.6, 0.5),
 			Position = kioskPos + Vector3.new(0, 4.75, zSign * 5.45),
 			Color = Color3.fromRGB(224, 226, 230),
-			Material = Enum.Material.Metal,
+			Material = Enum.Material.CorrugatedMetal,
 			Parent = kioskFolder,
 		})
 	end
-	-- Front wall (-X, facing the cooperative street) with wide shop window
 	BuildUtils.createPart({
 		Name = "KioskFrontLower",
 		Size = Vector3.new(0.5, 3.2, 11.4),
@@ -555,7 +966,6 @@ local function buildStreetProps(parent: Instance)
 			Parent = kioskFolder,
 		})
 	end
-	-- Exterior counter sill & shop window glass
 	BuildUtils.createPart({
 		Name = "KioskCounterSill",
 		Size = Vector3.new(1.3, 0.22, 8.6),
@@ -574,18 +984,28 @@ local function buildStreetProps(parent: Instance)
 		CanCollide = false,
 		Parent = kioskFolder,
 	})
-
-	-- Overhanging kiosk roof & fascia
 	BuildUtils.createPart({
 		Name = "KioskRoof",
 		Size = Vector3.new(11.4, 0.55, 12.8),
 		Position = kioskPos + Vector3.new(-0.8, 9.3, 0),
 		Color = Color3.fromRGB(48, 52, 58),
-		Material = Enum.Material.Metal,
+		Material = Enum.Material.CorrugatedMetal,
 		Parent = kioskFolder,
 	})
 
-	-- Bright Shop Sign facing -X (Enum.NormalId.Left)
+	-- Striped fabric awning over the shop counter
+	for a = 1, 9 do
+		local zOff = -4.0 + (a - 1) * 1.0
+		BuildUtils.createPart({
+			Name = "KioskAwningStripe",
+			Size = Vector3.new(2.2, 0.14, 0.98),
+			CFrame = CFrame.new(kioskPos + Vector3.new(-5.4, 6.75, zOff)) * CFrame.Angles(0, 0, math.rad(16)),
+			Color = if a % 2 == 1 then Color3.fromRGB(214, 52, 46) else Color3.fromRGB(244, 244, 240),
+			Material = Enum.Material.Fabric,
+			Parent = kioskFolder,
+		})
+	end
+
 	local shopSign = BuildUtils.createPart({
 		Name = "KioskSign",
 		Size = Vector3.new(0.16, 1.8, 10.6),
@@ -594,25 +1014,56 @@ local function buildStreetProps(parent: Instance)
 		Material = Enum.Material.SmoothPlastic,
 		Parent = kioskFolder,
 	})
-	local shopGui = Instance.new("SurfaceGui")
-	shopGui.Adornee = shopSign
-	shopGui.Face = Enum.NormalId.Left
-	shopGui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	shopGui.CanvasSize = Vector2.new(640, 110)
-	shopGui.LightInfluence = 0
-	shopGui.Parent = shopSign
-	local shopLabel = Instance.new("TextLabel")
-	shopLabel.Size = UDim2.fromScale(1, 1)
-	shopLabel.BackgroundColor3 = Color3.fromRGB(242, 186, 38)
-	shopLabel.BorderSizePixel = 4
-	shopLabel.BorderColor3 = Color3.fromRGB(28, 62, 118)
-	shopLabel.Text = "АВТО-ЛАРЁК // МАГАЗИН"
-	shopLabel.TextColor3 = Color3.fromRGB(24, 30, 42)
-	shopLabel.Font = Enum.Font.GothamBold
-	shopLabel.TextScaled = true
-	shopLabel.Parent = shopGui
+	BuildUtils.attachSignGui(
+		shopSign,
+		Enum.NormalId.Left,
+		"АВТО-ЛАРЁК // МАГАЗИН",
+		Color3.fromRGB(242, 186, 38),
+		Color3.fromRGB(24, 30, 42),
+		Color3.fromRGB(28, 62, 118),
+		Vector2.new(640, 110)
+	)
 
-	-- Interior kiosk light, shelves, items, and Prompt
+	-- Coffee Vending Machine ("КОФЕ 24/7") next to the kiosk
+	local coffeeMachine = BuildUtils.createPart({
+		Name = "CoffeeVendingMachine",
+		Size = Vector3.new(2.0, 5.2, 2.2),
+		Position = kioskPos + Vector3.new(-3.2, 3.05, 6.9),
+		Color = Color3.fromRGB(48, 34, 28),
+		Material = Enum.Material.Metal,
+		Parent = kioskFolder,
+	})
+	BuildUtils.attachSignGui(
+		coffeeMachine,
+		Enum.NormalId.Left,
+		"КОФЕ\n24/7",
+		Color3.fromRGB(48, 34, 28),
+		Color3.fromRGB(246, 206, 98),
+		Color3.fromRGB(214, 152, 48),
+		Vector2.new(200, 320)
+	)
+
+	-- Wooden shipping pallet & cylindrical oil drums beside the kiosk
+	BuildUtils.createPart({
+		Name = "KioskPallet",
+		Size = Vector3.new(3.0, 0.35, 3.4),
+		Position = kioskPos + Vector3.new(-0.2, 0.32, -8.8),
+		Color = Color3.fromRGB(138, 106, 68),
+		Material = Enum.Material.WoodPlanks,
+		Parent = kioskFolder,
+	})
+	for d, zOff in { -7.9, -9.7 } do
+		BuildUtils.createVerticalCylinder(
+			string.format("KioskOilDrum_%d", d),
+			0.75,
+			2.6,
+			kioskPos + Vector3.new(-0.2, 1.8, zOff),
+			if d == 1 then Color3.fromRGB(46, 102, 156) else Color3.fromRGB(186, 52, 46),
+			Enum.Material.CorrugatedMetal,
+			kioskFolder
+		)
+	end
+
 	local kioskLamp = BuildUtils.createPart({
 		Name = "KioskLamp",
 		Size = Vector3.new(0.4, 0.16, 4.2),
@@ -627,7 +1078,6 @@ local function buildStreetProps(parent: Instance)
 	kioskLight.Range = 20
 	kioskLight.Parent = kioskLamp
 
-	-- Back shelf inside kiosk with colorful goods
 	for _, levelY in { 2.4, 4.4, 6.4 } do
 		BuildUtils.createPart({
 			Name = "KioskShelf",
@@ -663,7 +1113,6 @@ local function buildStreetProps(parent: Instance)
 		})
 	end
 
-	-- Rolled-up metal shutter box above the shop window
 	BuildUtils.createPart({
 		Name = "KioskShutterBox",
 		Size = Vector3.new(0.65, 0.75, 9.2),
@@ -673,7 +1122,6 @@ local function buildStreetProps(parent: Instance)
 		Parent = kioskFolder,
 	})
 
-	-- Canopy spotlights illuminating the shop sign & counter
 	for _, zOff in { -3.2, 0, 3.2 } do
 		BuildUtils.createPart({
 			Name = "KioskCanopyArm",
@@ -693,7 +1141,6 @@ local function buildStreetProps(parent: Instance)
 		})
 	end
 
-	-- Exterior beverage fridge on the left side of the kiosk
 	BuildUtils.createPart({
 		Name = "KioskDrinkFridge",
 		Size = Vector3.new(2.2, 5.4, 2.2),
@@ -710,8 +1157,6 @@ local function buildStreetProps(parent: Instance)
 		Material = Enum.Material.Neon,
 		Parent = kioskFolder,
 	})
-
-	-- AC outdoor unit on the right side wall
 	BuildUtils.createPart({
 		Name = "KioskACUnit",
 		Size = Vector3.new(2.2, 1.6, 0.9),
@@ -720,18 +1165,17 @@ local function buildStreetProps(parent: Instance)
 		Material = Enum.Material.Metal,
 		Parent = kioskFolder,
 	})
+	BuildUtils.createVerticalCylinder(
+		"KioskTrashBin",
+		0.6,
+		1.8,
+		kioskPos + Vector3.new(-5.0, 1.35, 5.5),
+		Color3.fromRGB(54, 96, 66),
+		Enum.Material.Metal,
+		kioskFolder
+	)
 
-	-- Trash bin beside the kiosk step
-	BuildUtils.createPart({
-		Name = "KioskTrashBin",
-		Size = Vector3.new(1.2, 1.8, 1.2),
-		Position = kioskPos + Vector3.new(-5.0, 1.35, 5.5),
-		Color = Color3.fromRGB(54, 96, 66),
-		Material = Enum.Material.Metal,
-		Parent = kioskFolder,
-	})
-
-	-- Vendor NPC from Creator Store (asset 190248582) behind the kiosk counter
+	-- Vendor NPC behind kiosk counter
 	local vendorFloorPos = kioskPos + Vector3.new(-1.8, 0.45, 0)
 	loadAssetModel(
 		190248582,
@@ -751,7 +1195,6 @@ local function buildStreetProps(parent: Instance)
 		end
 	)
 
-	-- Interactive Prompt for the Shop Kiosk
 	local shopPromptPart = BuildUtils.createPart({
 		Name = "KioskPromptAnchor",
 		Size = Vector3.new(2, 3, 6),
@@ -769,7 +1212,7 @@ local function buildStreetProps(parent: Instance)
 	shopPrompt.HoldDuration = 0
 	shopPrompt.Parent = shopPromptPart
 
-	-- Yellow-and-blue cooperative info board near KPP entrance (like in reference photo)
+	-- Yellow-and-blue cooperative info board near KPP entrance
 	local infoBoard = BuildUtils.createPart({
 		Name = "CoopInfoBoard",
 		Size = Vector3.new(0.4, 5.2, 8.2),
@@ -819,158 +1262,6 @@ local function buildStreetProps(parent: Instance)
 	infoBody.Font = Enum.Font.GothamBold
 	infoBody.TextScaled = true
 	infoBody.Parent = infoBg
-
-	-- Overhead black power lines along the street poles
-	for _, zPos in { -17.0, 17.0 } do
-		BuildUtils.createPart({
-			Name = "PowerLine",
-			Size = Vector3.new(124, 0.14, 0.14),
-			Position = Vector3.new(0, 15.6, zPos),
-			Color = Color3.fromRGB(22, 24, 28),
-			Material = Enum.Material.Metal,
-			CastShadow = false,
-			Parent = propsFolder,
-		})
-	end
-end
-
-local function buildBirchTrees(parent: Instance)
-	local treesFolder = BuildUtils.getOrCreateFolder(parent, "PineTrees")
-	local treeCoords = {
-		Vector3.new(-88, 0, -45),
-		Vector3.new(-88, 0, -18),
-		Vector3.new(-88, 0, 20),
-		Vector3.new(-88, 0, 48),
-		Vector3.new(-42, 0, -70),
-		Vector3.new(12, 0, -72),
-		Vector3.new(58, 0, -68),
-		Vector3.new(-35, 0, 70),
-		Vector3.new(28, 0, 72),
-		Vector3.new(90, 0, -35),
-		Vector3.new(90, 0, 0),
-		Vector3.new(90, 0, 35),
-	}
-
-	for idx, pos in treeCoords do
-		local trunkHeight = 14 + (idx % 3) * 3
-		BuildUtils.createPart({
-			Name = string.format("PineTrunk_%d", idx),
-			Size = Vector3.new(1.5, trunkHeight, 1.5),
-			Position = pos + Vector3.new(0, trunkHeight / 2, 0),
-			Color = Color3.fromRGB(82, 56, 38),
-			Material = Enum.Material.Wood,
-			Parent = treesFolder,
-		})
-		-- 3 tiered spruce foliage layers
-		for tier = 1, 3 do
-			local tierWidth = 11.5 - (tier - 1) * 2.8
-			local tierY = trunkHeight * 0.55 + (tier - 1) * 3.8
-			BuildUtils.createPart({
-				Name = string.format("PineFoliage_%d_%d", idx, tier),
-				Size = Vector3.new(tierWidth, 3.4, tierWidth),
-				Position = pos + Vector3.new(0, tierY, 0),
-				Color = Color3.fromRGB(36, 76, 44),
-				Material = Enum.Material.Grass,
-				Parent = treesFolder,
-			})
-		end
-	end
-end
-
-local function buildBackgroundBuildings(parent: Instance)
-	local bgFolder = BuildUtils.getOrCreateFolder(parent, "BackgroundBuildings")
-
-	-- Outer asphalt road running past the West KPP gate
-	BuildUtils.createPart({
-		Name = "OuterCityRoad",
-		Size = Vector3.new(26, 0.18, 340),
-		Position = Vector3.new(-102, 0.04, 0),
-		Color = Color3.fromRGB(54, 56, 60),
-		Material = Enum.Material.Asphalt,
-		Parent = bgFolder,
-	})
-
-	local litColors = {
-		Color3.fromRGB(252, 224, 148),
-		Color3.fromRGB(168, 222, 248),
-		Color3.fromRGB(224, 186, 242),
-		Color3.fromRGB(248, 242, 220),
-	}
-
-	-- Helper to build a tall Russian panel apartment block (многоэтажка)
-	local function addPanelHouse(name: string, center: Vector3, rotationY: number, width: number, floors: number, wallColor: Color3)
-		local depth = 26
-		local floorHeight = 7.0
-		local totalHeight = floors * floorHeight
-		local baseCF = CFrame.new(center) * CFrame.Angles(0, rotationY, 0)
-
-		BuildUtils.createPart({
-			Name = name .. "_Body",
-			Size = Vector3.new(width, totalHeight, depth),
-			CFrame = baseCF * CFrame.new(0, totalHeight / 2, 0),
-			Color = wallColor,
-			Material = Enum.Material.Concrete,
-			Parent = bgFolder,
-		})
-
-		-- Roof parapet & elevator shaft
-		BuildUtils.createPart({
-			Name = name .. "_RoofTrim",
-			Size = Vector3.new(width + 0.8, 1.2, depth + 0.8),
-			CFrame = baseCF * CFrame.new(0, totalHeight + 0.6, 0),
-			Color = Color3.fromRGB(92, 96, 102),
-			Material = Enum.Material.Concrete,
-			Parent = bgFolder,
-		})
-		BuildUtils.createPart({
-			Name = name .. "_RoofBox",
-			Size = Vector3.new(8, 5, 8),
-			CFrame = baseCF * CFrame.new(0, totalHeight + 3.5, 0),
-			Color = Color3.fromRGB(132, 134, 138),
-			Material = Enum.Material.Concrete,
-			Parent = bgFolder,
-		})
-
-		-- Dense window grid on both long faces
-		local cols = math.floor(width / 6.5)
-		for _, zSign in { -1, 1 } do
-			for floorIdx = 1, floors do
-				for colIdx = 1, cols do
-					local xOff = -width / 2 + 3.5 + (colIdx - 1) * ((width - 7) / math.max(1, cols - 1))
-					local yPos = (floorIdx - 0.5) * floorHeight
-					local seed = (floorIdx * 7 + colIdx * 13 + (if zSign > 0 then 3 else 11))
-					local isLit = (seed % 4 == 0)
-					local winColor = if isLit
-						then litColors[(seed % #litColors) + 1]
-						else Color3.fromRGB(46, 54, 66)
-					BuildUtils.createPart({
-						Name = "Win",
-						Size = Vector3.new(3.4, 3.6, 0.25),
-						CFrame = baseCF * CFrame.new(xOff, yPos, zSign * (depth / 2 + 0.05)),
-						Color = winColor,
-						Material = if isLit then Enum.Material.Neon else Enum.Material.Glass,
-						CastShadow = false,
-						Parent = bgFolder,
-					})
-				end
-			end
-		end
-	end
-
-	-- Tall 9-12 story Russian apartment skyline surrounding the cooperative
-	addPanelHouse("PanelNorth_1", Vector3.new(-74, 0, -112), 0, 72, 9, Color3.fromRGB(168, 170, 174))
-	addPanelHouse("PanelNorth_2", Vector3.new(8, 0, -118), 0, 82, 11, Color3.fromRGB(180, 176, 168))
-	addPanelHouse("PanelNorth_3", Vector3.new(96, 0, -108), math.rad(-12), 68, 8, Color3.fromRGB(162, 166, 172))
-
-	addPanelHouse("PanelSouth_1", Vector3.new(-68, 0, 112), 0, 74, 10, Color3.fromRGB(164, 168, 174))
-	addPanelHouse("PanelSouth_2", Vector3.new(18, 0, 116), 0, 84, 9, Color3.fromRGB(178, 174, 166))
-	addPanelHouse("PanelSouth_3", Vector3.new(102, 0, 104), math.rad(14), 64, 8, Color3.fromRGB(168, 172, 176))
-
-	addPanelHouse("PanelWest_1", Vector3.new(-142, 0, -48), math.pi / 2, 76, 10, Color3.fromRGB(172, 170, 166))
-	addPanelHouse("PanelWest_2", Vector3.new(-142, 0, 44), math.pi / 2, 78, 9, Color3.fromRGB(164, 168, 172))
-
-	addPanelHouse("PanelEast_1", Vector3.new(128, 0, -40), math.pi / 2, 72, 10, Color3.fromRGB(174, 172, 168))
-	addPanelHouse("PanelEast_2", Vector3.new(128, 0, 44), math.pi / 2, 74, 8, Color3.fromRGB(168, 170, 174))
 end
 
 --- Builds the entire cooperative and returns the list of created garage models.
@@ -988,8 +1279,8 @@ function CooperativeBuilder.build(parent: Instance?): { Model }
 	buildPerimeterFence(coopFolder)
 	buildEntranceCheckpoint(coopFolder)
 	buildStreetProps(coopFolder)
-	buildBirchTrees(coopFolder)
-	buildBackgroundBuildings(coopFolder)
+	CityAndNatureBuilder.buildNature(coopFolder)
+	CityAndNatureBuilder.buildCitySkyline(coopFolder)
 
 	local garages: { Model } = {}
 	local garageNumber = 45
