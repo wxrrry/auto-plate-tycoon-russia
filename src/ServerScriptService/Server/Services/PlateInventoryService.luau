@@ -1,0 +1,619 @@
+--!strict
+--[[
+	PlateInventoryService: Server-authoritative license plate collection management,
+	manual plate selling (atomic credit + removal), plate locking, and garage slot
+	placement/removal for PlateStorageSlots and WallPlateMounts.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local TypesFolder = Shared:WaitForChild("Types")
+local ConfigFolder = Shared:WaitForChild("Config")
+local NetFolder = Shared:WaitForChild("Net")
+
+local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
+local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
+local RemotesSchema = require(NetFolder:WaitForChild("RemotesSchema") :: ModuleScript)
+
+local ServerFolder = script.Parent.Parent
+local NetServerFolder = ServerFolder:WaitForChild("Net")
+local ServicesFolder = ServerFolder:WaitForChild("Services")
+
+local RemoteRegistry = require(NetServerFolder:WaitForChild("RemoteRegistry") :: ModuleScript)
+local RateLimiter = require(NetServerFolder:WaitForChild("RateLimiter") :: ModuleScript)
+local InputValidator = require(NetServerFolder:WaitForChild("InputValidator") :: ModuleScript)
+
+local PlayerDataService = require(ServicesFolder:WaitForChild("PlayerDataService") :: ModuleScript)
+local EconomyService = require(ServicesFolder:WaitForChild("EconomyService") :: ModuleScript)
+local GarageOwnershipService = require(ServicesFolder:WaitForChild("GarageOwnershipService") :: ModuleScript)
+local ProfileSchema = require(ServicesFolder:WaitForChild("ProfileSchema") :: ModuleScript)
+
+export type PlayerProfile = GameTypes.PlayerProfile
+export type PlateRecord = GameTypes.PlateRecord
+export type SlotKind = GameTypes.SlotKind
+
+export type SellEstimateResult = {
+	ok: boolean,
+	error: string?,
+	plateId: string?,
+	sellPrice: number?,
+	rarity: string?,
+	canSell: boolean?,
+	blockReason: string?,
+}
+
+export type SellPlateResult = {
+	ok: boolean,
+	error: string?,
+	requestId: string?,
+	soldPlateId: string?,
+	creditedAmount: number?,
+	newBalance: number?,
+}
+
+export type PlacementResult = {
+	ok: boolean,
+	error: string?,
+	requestId: string?,
+	plate: PlateRecord?,
+	slotKind: SlotKind?,
+	slotIndex: number?,
+}
+
+export type LockPlateResult = {
+	ok: boolean,
+	error: string?,
+	requestId: string?,
+	plate: PlateRecord?,
+}
+
+type PlacementListener = (player: Player, slotKind: SlotKind, slotIndex: number, plate: PlateRecord?) -> ()
+
+local MAX_COMPUTER_DISTANCE_STUDS = 22
+
+local PlateInventoryService = {}
+
+local actionLimiter = RateLimiter.new(6, 2.0)
+local activePlayerOps: { [Player]: boolean } = {}
+local lockedPlateOps: { [Player]: { [string]: boolean } } = {}
+local requestDedup = InputValidator.createRequestDeduplicator(32)
+local placementListeners: { PlacementListener } = {}
+local started = false
+
+local function acquirePlateOpLock(player: Player, plateId: string): boolean
+	if activePlayerOps[player] then
+		return false
+	end
+	local playerPlateLocks = lockedPlateOps[player]
+	if not playerPlateLocks then
+		playerPlateLocks = {}
+		lockedPlateOps[player] = playerPlateLocks
+	end
+	if playerPlateLocks[plateId] then
+		return false
+	end
+	activePlayerOps[player] = true
+	playerPlateLocks[plateId] = true
+	return true
+end
+
+local function releasePlateOpLock(player: Player, plateId: string)
+	activePlayerOps[player] = nil
+	local playerPlateLocks = lockedPlateOps[player]
+	if playerPlateLocks then
+		playerPlateLocks[plateId] = nil
+	end
+end
+
+local function emitPlacementChanged(player: Player, slotKind: SlotKind, slotIndex: number, plate: PlateRecord?)
+	local plateCopy = if plate then ProfileSchema.deepClone(plate) else nil
+	for _, listener in table.clone(placementListeners) do
+		task.spawn(function()
+			local ok, err = pcall(listener, player, slotKind, slotIndex, plateCopy)
+			if not ok then
+				warn(`[PlateInventoryService] onPlacementChanged listener error: {err}`)
+			end
+		end)
+	end
+end
+
+local function findPlateIndex(plates: { PlateRecord }, plateId: string): (number?, PlateRecord?)
+	for idx, plate in plates do
+		if plate.id == plateId then
+			return idx, plate
+		end
+	end
+	return nil, nil
+end
+
+local function findPlateInPlacementMaps(profile: PlayerProfile, plateId: string): (SlotKind?, number?)
+	for slotKey, storedId in profile.garageRackPlacements do
+		if storedId == plateId then
+			return "Rack", tonumber(slotKey)
+		end
+	end
+	for slotKey, storedId in profile.wallPlacements do
+		if storedId == plateId then
+			return "Wall", tonumber(slotKey)
+		end
+	end
+	return nil, nil
+end
+
+local function isPlatePlaced(profile: PlayerProfile, plate: PlateRecord): boolean
+	if plate.placement ~= nil then
+		return true
+	end
+	local mapKind, _ = findPlateInPlacementMaps(profile, plate.id)
+	return mapKind ~= nil
+end
+
+--- Returns a deep-cloned array of all plates owned by `player`, or nil if profile is not ready.
+function PlateInventoryService.getPlates(player: Player): { PlateRecord }?
+	local snapshot = PlayerDataService.getProfileSnapshot(player)
+	if not snapshot then
+		return nil
+	end
+	return snapshot.plates
+end
+
+--- Returns a deep-cloned PlateRecord by `plateId` for `player`, or nil if not found.
+function PlateInventoryService.getPlateById(player: Player, plateId: string): PlateRecord?
+	local plates = PlateInventoryService.getPlates(player)
+	if not plates then
+		return nil
+	end
+	local _, plate = findPlateIndex(plates, plateId)
+	return plate
+end
+
+--- Computes the estimated/authoritative sell price and sellability for `plateId`.
+function PlateInventoryService.getSellEstimate(player: Player, plateId: string): SellEstimateResult
+	local validId = InputValidator.sanitizeRequestId(plateId, 48)
+	if not validId then
+		return { ok = false, error = "InvalidPlateId" }
+	end
+
+	local snapshot = PlayerDataService.getProfileSnapshot(player)
+	if not snapshot then
+		return { ok = false, error = "ProfileNotReady" }
+	end
+
+	local _, plate = findPlateIndex(snapshot.plates, validId)
+	if not plate then
+		return { ok = false, error = "PlateNotFound" }
+	end
+
+	local sellPrice, evaluatedRarity = EconomyService.getPlateSellPriceForRecord(plate, snapshot.upgrades.autoSell, false)
+	if not sellPrice then
+		return { ok = false, error = "InvalidSellPrice" }
+	end
+
+	local canSell = true
+	local blockReason: string? = nil
+	if isPlatePlaced(snapshot, plate) then
+		canSell = false
+		blockReason = "PlateIsPlacedInGarage"
+	elseif plate.locked == true then
+		canSell = false
+		blockReason = "PlateIsLocked"
+	end
+
+	return {
+		ok = true,
+		plateId = validId,
+		sellPrice = sellPrice,
+		rarity = evaluatedRarity,
+		canSell = canSell,
+		blockReason = blockReason,
+	}
+end
+
+--- Atomically sells `plateId` from `player`'s collection and credits the authoritative sell price.
+--- Rejects locked plates, placed plates, missing plates, or concurrent operations.
+function PlateInventoryService.sellPlate(player: Player, plateId: string): SellPlateResult
+	local validId = InputValidator.sanitizeRequestId(plateId, 48)
+	if not validId then
+		return { ok = false, error = "InvalidPlateId" }
+	end
+
+	if not PlayerDataService.isProfileReady(player) then
+		return { ok = false, error = "ProfileNotReady" }
+	end
+
+	if not acquirePlateOpLock(player, validId) then
+		return { ok = false, error = "OperationInProgress" }
+	end
+
+	local creditedAmount: number? = nil
+	local newBalance: number? = nil
+
+	local ok, reason = PlayerDataService.updateProfile(player, function(profile: PlayerProfile): (boolean, string?)
+		local plateIdx, plate = findPlateIndex(profile.plates, validId)
+		if not plateIdx or not plate then
+			return false, "PlateNotFound"
+		end
+
+		if isPlatePlaced(profile, plate) then
+			return false, "PlateIsPlacedInGarage"
+		end
+
+		if plate.locked == true then
+			return false, "PlateIsLocked"
+		end
+
+		local creditOk, credited, creditErr = EconomyService.applySaleCreditToProfile(profile, plate, false)
+		if not creditOk or not credited then
+			return false, creditErr or "SaleCreditFailed"
+		end
+
+		table.remove(profile.plates, plateIdx)
+		creditedAmount = credited
+		newBalance = profile.balance
+		return true, nil
+	end)
+
+	releasePlateOpLock(player, validId)
+
+	if not ok then
+		return { ok = false, error = reason or "SellFailed" }
+	end
+
+	return {
+		ok = true,
+		soldPlateId = validId,
+		creditedAmount = creditedAmount,
+		newBalance = newBalance,
+	}
+end
+
+--- Places `plateId` onto a free garage Rack (1..150) or Wall (1..6) slot.
+--- If `slotKind == "Rack"` and `slotIndex == nil`, selects the first free rack slot.
+function PlateInventoryService.placePlate(
+	player: Player,
+	plateId: string,
+	slotKind: SlotKind,
+	slotIndex: number?
+): PlacementResult
+	local validId = InputValidator.sanitizeRequestId(plateId, 48)
+	if not validId then
+		return { ok = false, error = "InvalidPlateId" }
+	end
+	if slotKind ~= "Rack" and slotKind ~= "Wall" then
+		return { ok = false, error = "InvalidSlotKind" }
+	end
+
+	local maxSlots = if slotKind == "Rack" then ProfileConfig.MAX_RACK_SLOTS else ProfileConfig.MAX_WALL_SLOTS
+	local validatedSlot: number? = nil
+	if slotIndex ~= nil then
+		validatedSlot = InputValidator.sanitizeInt(slotIndex, 1, maxSlots)
+		if not validatedSlot then
+			return { ok = false, error = "InvalidSlotIndex" }
+		end
+	elseif slotKind == "Wall" then
+		return { ok = false, error = "SlotIndexRequired" }
+	end
+
+	if not PlayerDataService.isProfileReady(player) then
+		return { ok = false, error = "ProfileNotReady" }
+	end
+
+	if not acquirePlateOpLock(player, validId) then
+		return { ok = false, error = "OperationInProgress" }
+	end
+
+	local chosenSlot: number? = nil
+	local placedPlate: PlateRecord? = nil
+
+	local ok, reason = PlayerDataService.updateProfile(player, function(profile: PlayerProfile): (boolean, string?)
+		local _, plate = findPlateIndex(profile.plates, validId)
+		if not plate then
+			return false, "PlateNotFound"
+		end
+
+		if isPlatePlaced(profile, plate) then
+			return false, "PlateAlreadyPlaced"
+		end
+
+		local targetMap = if slotKind == "Rack" then profile.garageRackPlacements else profile.wallPlacements
+		local resolvedSlot = validatedSlot
+
+		if resolvedSlot == nil then
+			for i = 1, maxSlots do
+				if targetMap[tostring(i)] == nil then
+					resolvedSlot = i
+					break
+				end
+			end
+			if resolvedSlot == nil then
+				return false, "NoFreeRackSlot"
+			end
+		else
+			if targetMap[tostring(resolvedSlot)] ~= nil then
+				return false, "SlotOccupied"
+			end
+		end
+
+		local finalSlot = resolvedSlot :: number
+		targetMap[tostring(finalSlot)] = validId
+		plate.placement = {
+			kind = slotKind,
+			slot = finalSlot,
+		}
+
+		chosenSlot = finalSlot
+		placedPlate = plate
+		return true, nil
+	end)
+
+	releasePlateOpLock(player, validId)
+
+	if not ok or not chosenSlot then
+		return { ok = false, error = reason or "PlaceFailed" }
+	end
+
+	emitPlacementChanged(player, slotKind, chosenSlot, placedPlate)
+
+	return {
+		ok = true,
+		plate = placedPlate,
+		slotKind = slotKind,
+		slotIndex = chosenSlot,
+	}
+end
+
+--- Removes `plateId` from its current garage Rack or Wall slot back into unplaced collection state.
+function PlateInventoryService.removePlateFromGarage(player: Player, plateId: string): PlacementResult
+	local validId = InputValidator.sanitizeRequestId(plateId, 48)
+	if not validId then
+		return { ok = false, error = "InvalidPlateId" }
+	end
+
+	if not PlayerDataService.isProfileReady(player) then
+		return { ok = false, error = "ProfileNotReady" }
+	end
+
+	if not acquirePlateOpLock(player, validId) then
+		return { ok = false, error = "OperationInProgress" }
+	end
+
+	local removedKind: SlotKind? = nil
+	local removedSlot: number? = nil
+	local updatedPlate: PlateRecord? = nil
+
+	local ok, reason = PlayerDataService.updateProfile(player, function(profile: PlayerProfile): (boolean, string?)
+		local _, plate = findPlateIndex(profile.plates, validId)
+		if not plate then
+			return false, "PlateNotFound"
+		end
+
+		local foundKind: SlotKind? = nil
+		local foundSlot: number? = nil
+		if plate.placement then
+			foundKind = plate.placement.kind
+			foundSlot = plate.placement.slot
+		else
+			foundKind, foundSlot = findPlateInPlacementMaps(profile, validId)
+		end
+
+		if not foundKind or not foundSlot then
+			return false, "PlateNotPlaced"
+		end
+
+		-- Clean both maps defensively so no dangling references remain
+		for k, id in profile.garageRackPlacements do
+			if id == validId then
+				profile.garageRackPlacements[k] = nil
+			end
+		end
+		for k, id in profile.wallPlacements do
+			if id == validId then
+				profile.wallPlacements[k] = nil
+			end
+		end
+		plate.placement = nil
+
+		removedKind = foundKind
+		removedSlot = foundSlot
+		updatedPlate = plate
+		return true, nil
+	end)
+
+	releasePlateOpLock(player, validId)
+
+	if not ok or not removedKind or not removedSlot then
+		return { ok = false, error = reason or "RemoveFailed" }
+	end
+
+	emitPlacementChanged(player, removedKind, removedSlot, nil)
+
+	return {
+		ok = true,
+		plate = updatedPlate,
+		slotKind = removedKind,
+		slotIndex = removedSlot,
+	}
+end
+
+--- Sets or clears the protective `locked` flag on a plate in `player`'s collection.
+function PlateInventoryService.setPlateLocked(player: Player, plateId: string, locked: boolean): LockPlateResult
+	local validId = InputValidator.sanitizeRequestId(plateId, 48)
+	if not validId then
+		return { ok = false, error = "InvalidPlateId" }
+	end
+	if typeof(locked) ~= "boolean" then
+		return { ok = false, error = "InvalidLockedFlag" }
+	end
+
+	if not PlayerDataService.isProfileReady(player) then
+		return { ok = false, error = "ProfileNotReady" }
+	end
+
+	if not acquirePlateOpLock(player, validId) then
+		return { ok = false, error = "OperationInProgress" }
+	end
+
+	local updatedPlate: PlateRecord? = nil
+	local ok, reason = PlayerDataService.updateProfile(player, function(profile: PlayerProfile): (boolean, string?)
+		local _, plate = findPlateIndex(profile.plates, validId)
+		if not plate then
+			return false, "PlateNotFound"
+		end
+		plate.locked = locked
+		updatedPlate = plate
+		return true, nil
+	end)
+
+	releasePlateOpLock(player, validId)
+
+	if not ok then
+		return { ok = false, error = reason or "LockUpdateFailed" }
+	end
+
+	return {
+		ok = true,
+		plate = updatedPlate,
+	}
+end
+
+--- Subscribes to garage placement/removal changes; returns an unsubscribe function.
+function PlateInventoryService.onPlacementChanged(listener: PlacementListener): () -> ()
+	table.insert(placementListeners, listener)
+	return function()
+		local idx = table.find(placementListeners, listener)
+		if idx then
+			table.remove(placementListeners, idx)
+		end
+	end
+end
+
+local function validateLaptopRemoteRequest(player: Player, requestIdRaw: unknown): (boolean, string?, string?)
+	local requestId = InputValidator.sanitizeRequestId(requestIdRaw, 64)
+	if not requestId then
+		return false, nil, "InvalidRequestId"
+	end
+	if requestDedup:isDuplicate(player, requestId) then
+		return false, requestId, "DuplicateRequest"
+	end
+	if not actionLimiter:allow(player) then
+		return false, requestId, "RateLimited"
+	end
+	local ownedGarage = GarageOwnershipService.getPlayerGarage(player)
+	if not InputValidator.isNearOwnGarageComputer(player, ownedGarage, MAX_COMPUTER_DISTANCE_STUDS) then
+		return false, requestId, "NotAtGarageComputer"
+	end
+	return true, requestId, nil
+end
+
+--- Starts RemoteFunction handlers for inventory sales, placement, and locking.
+function PlateInventoryService.start()
+	if started then
+		return
+	end
+	started = true
+
+	RemoteRegistry.init()
+
+	local getSellEstimateFn = RemoteRegistry.getFunction(RemotesSchema.Functions.GetSellEstimate)
+	getSellEstimateFn.OnServerInvoke = function(player: Player, plateIdRaw: unknown): SellEstimateResult
+		if not actionLimiter:allow(player) then
+			return { ok = false, error = "RateLimited" }
+		end
+		if typeof(plateIdRaw) ~= "string" then
+			return { ok = false, error = "InvalidPlateId" }
+		end
+		return PlateInventoryService.getSellEstimate(player, plateIdRaw)
+	end
+
+	local sellPlateFn = RemoteRegistry.getFunction(RemotesSchema.Functions.SellPlate)
+	sellPlateFn.OnServerInvoke = function(player: Player, plateIdRaw: unknown, requestIdRaw: unknown): SellPlateResult
+		local gateOk, requestId, gateErr = validateLaptopRemoteRequest(player, requestIdRaw)
+		if not gateOk then
+			return { ok = false, error = gateErr, requestId = requestId }
+		end
+		if typeof(plateIdRaw) ~= "string" then
+			return { ok = false, error = "InvalidPlateId", requestId = requestId }
+		end
+		local res = PlateInventoryService.sellPlate(player, plateIdRaw)
+		res.requestId = requestId
+		return res
+	end
+
+	local placePlateFn = RemoteRegistry.getFunction(RemotesSchema.Functions.PlacePlate)
+	placePlateFn.OnServerInvoke = function(
+		player: Player,
+		plateIdRaw: unknown,
+		slotKindRaw: unknown,
+		slotIndexRaw: unknown,
+		requestIdRaw: unknown
+	): PlacementResult
+		local gateOk, requestId, gateErr = validateLaptopRemoteRequest(player, requestIdRaw)
+		if not gateOk then
+			return { ok = false, error = gateErr, requestId = requestId }
+		end
+		if typeof(plateIdRaw) ~= "string" then
+			return { ok = false, error = "InvalidPlateId", requestId = requestId }
+		end
+		if slotKindRaw ~= "Rack" and slotKindRaw ~= "Wall" then
+			return { ok = false, error = "InvalidSlotKind", requestId = requestId }
+		end
+		if slotIndexRaw ~= nil and typeof(slotIndexRaw) ~= "number" then
+			return { ok = false, error = "InvalidSlotIndex", requestId = requestId }
+		end
+		local res = PlateInventoryService.placePlate(
+			player,
+			plateIdRaw,
+			slotKindRaw :: SlotKind,
+			slotIndexRaw :: number?
+		)
+		res.requestId = requestId
+		return res
+	end
+
+	local removePlateFn = RemoteRegistry.getFunction(RemotesSchema.Functions.RemovePlateFromGarage)
+	removePlateFn.OnServerInvoke = function(player: Player, plateIdRaw: unknown, requestIdRaw: unknown): PlacementResult
+		local gateOk, requestId, gateErr = validateLaptopRemoteRequest(player, requestIdRaw)
+		if not gateOk then
+			return { ok = false, error = gateErr, requestId = requestId }
+		end
+		if typeof(plateIdRaw) ~= "string" then
+			return { ok = false, error = "InvalidPlateId", requestId = requestId }
+		end
+		local res = PlateInventoryService.removePlateFromGarage(player, plateIdRaw)
+		res.requestId = requestId
+		return res
+	end
+
+	local setLockFn = RemoteRegistry.getFunction(RemotesSchema.Functions.SetPlateLocked)
+	setLockFn.OnServerInvoke = function(
+		player: Player,
+		plateIdRaw: unknown,
+		lockedRaw: unknown,
+		requestIdRaw: unknown
+	): LockPlateResult
+		local gateOk, requestId, gateErr = validateLaptopRemoteRequest(player, requestIdRaw)
+		if not gateOk then
+			return { ok = false, error = gateErr, requestId = requestId }
+		end
+		if typeof(plateIdRaw) ~= "string" then
+			return { ok = false, error = "InvalidPlateId", requestId = requestId }
+		end
+		if typeof(lockedRaw) ~= "boolean" then
+			return { ok = false, error = "InvalidLockedFlag", requestId = requestId }
+		end
+		local res = PlateInventoryService.setPlateLocked(player, plateIdRaw, lockedRaw)
+		res.requestId = requestId
+		return res
+	end
+
+	Players.PlayerRemoving:Connect(function(player: Player)
+		actionLimiter:clearPlayer(player)
+		activePlayerOps[player] = nil
+		lockedPlateOps[player] = nil
+		requestDedup:clearPlayer(player)
+	end)
+end
+
+return PlateInventoryService

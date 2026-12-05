@@ -14,7 +14,30 @@ local GarageOwnershipService = {}
 
 local registeredGarages: { Model } = {}
 local playerToGarage: { [Player]: Model } = {}
+local charConnections: { [Player]: RBXScriptConnection } = {}
+local assignedListeners: { (player: Player, garage: Model) -> () } = {}
+local releasedListeners: { (player: Player, garage: Model) -> () } = {}
 local started = false
+
+local function emitAssigned(player: Player, garage: Model)
+	for _, listener in table.clone(assignedListeners) do
+		task.spawn(function()
+			local ok, err = pcall(listener, player, garage)
+			if not ok then
+				warn(`[GarageOwnershipService] onGarageAssigned listener error: {err}`)
+			end
+		end)
+	end
+end
+
+local function emitReleased(player: Player, garage: Model)
+	for _, listener in table.clone(releasedListeners) do
+		local ok, err = pcall(listener, player, garage)
+		if not ok then
+			warn(`[GarageOwnershipService] onGarageReleased listener error: {err}`)
+		end
+	end
+end
 
 --- Registers a garage model as claimable by players.
 function GarageOwnershipService.registerGarage(garageModel: Model)
@@ -62,7 +85,10 @@ local function assignFreeGarage(player: Player)
 	playerToGarage[player] = chosenGarage
 	RussianGarageBuilder.setOwner(chosenGarage, player)
 
-	player.CharacterAdded:Connect(function(character: Model)
+	if charConnections[player] then
+		charConnections[player]:Disconnect()
+	end
+	charConnections[player] = player.CharacterAdded:Connect(function(character: Model)
 		local owned = playerToGarage[player]
 		if owned then
 			teleportToGarage(character, owned)
@@ -72,14 +98,43 @@ local function assignFreeGarage(player: Player)
 	if player.Character then
 		task.spawn(teleportToGarage, player.Character, chosenGarage)
 	end
+
+	emitAssigned(player, chosenGarage)
 end
 
 --- Releases the garage owned by the given player.
 local function releaseGarage(player: Player)
+	if charConnections[player] then
+		charConnections[player]:Disconnect()
+		charConnections[player] = nil
+	end
 	local garage = playerToGarage[player]
 	if garage then
 		playerToGarage[player] = nil
+		emitReleased(player, garage)
 		RussianGarageBuilder.setOwner(garage, nil)
+	end
+end
+
+--- Subscribes to garage assignment events; returns an unsubscribe function.
+function GarageOwnershipService.onGarageAssigned(callback: (player: Player, garage: Model) -> ()): () -> ()
+	table.insert(assignedListeners, callback)
+	return function()
+		local idx = table.find(assignedListeners, callback)
+		if idx then
+			table.remove(assignedListeners, idx)
+		end
+	end
+end
+
+--- Subscribes to garage release events; returns an unsubscribe function.
+function GarageOwnershipService.onGarageReleased(callback: (player: Player, garage: Model) -> ()): () -> ()
+	table.insert(releasedListeners, callback)
+	return function()
+		local idx = table.find(releasedListeners, callback)
+		if idx then
+			table.remove(releasedListeners, idx)
+		end
 	end
 end
 
