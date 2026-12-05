@@ -14,6 +14,8 @@ local BuildUtils = require(script.Parent.BuildUtils)
 
 local RussianGarageBuilder = {}
 
+local gateClosers: { [Model]: () -> () } = {}
+
 export type GarageOptions = {
 	Name: string?,
 	Origin: Vector3?,
@@ -487,6 +489,7 @@ local function buildSwingingGates(model: Model, origin: Vector3, gateColor: Colo
 
 	local isOpen = false
 	local isAnimating = false
+	local currentTween: Tween? = nil
 	local openProgress = Instance.new("NumberValue")
 	openProgress.Value = 0
 	openProgress.Parent = promptAnchor
@@ -495,6 +498,23 @@ local function buildSwingingGates(model: Model, origin: Vector3, gateColor: Colo
 		local openAngle = math.rad(100) * alpha
 		leftLeaf:PivotTo(leftClosed * CFrame.Angles(0, -openAngle, 0))
 		rightLeaf:PivotTo(rightClosed * CFrame.Angles(0, openAngle, 0))
+	end)
+
+	gateClosers[model] = function()
+		if currentTween then
+			currentTween:Cancel()
+			currentTween = nil
+		end
+		isOpen = false
+		isAnimating = false
+		prompt.ActionText = "Открыть ворота"
+		openProgress.Value = 0
+		leftLeaf:PivotTo(leftClosed)
+		rightLeaf:PivotTo(rightClosed)
+	end
+
+	model.Destroying:Connect(function()
+		gateClosers[model] = nil
 	end)
 
 	prompt.Triggered:Connect(function(triggeringPlayer: Player)
@@ -513,9 +533,13 @@ local function buildSwingingGates(model: Model, origin: Vector3, gateColor: Colo
 			TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 			{ Value = if isOpen then 1 else 0 }
 		)
+		currentTween = tween
 		tween:Play()
 		tween.Completed:Connect(function()
-			isAnimating = false
+			if currentTween == tween then
+				currentTween = nil
+				isAnimating = false
+			end
 		end)
 	end)
 end
@@ -1331,6 +1355,32 @@ local function buildOwnerPortrait(model: Model, origin: Vector3)
 	nameLabel.Parent = root
 end
 
+--- Closes the swinging gates of `model` immediately if left open.
+function RussianGarageBuilder.closeGates(model: Model)
+	local closer = gateClosers[model]
+	if closer then
+		closer()
+	end
+end
+
+--- Shows or hides the decorative sample plates in `PlateStorageRacks` (hidden when owned).
+function RussianGarageBuilder.setSamplePlatesVisible(model: Model, visible: boolean)
+	local racks = model:FindFirstChild("PlateStorageRacks")
+	if not racks then
+		return
+	end
+	for _, child in racks:GetChildren() do
+		if child:IsA("BasePart") and string.sub(child.Name, 1, 12) == "SamplePlate_" then
+			child.Transparency = if visible then 0 else 1
+			child.CanCollide = visible
+			local gui = child:FindFirstChildOfClass("SurfaceGui")
+			if gui then
+				gui.Enabled = visible
+			end
+		end
+	end
+end
+
 --- Updates the garage's owner attributes, facade sign, portrait, and gate lock state.
 function RussianGarageBuilder.setOwner(model: Model, player: Player?)
 	if player then
@@ -1339,14 +1389,25 @@ function RussianGarageBuilder.setOwner(model: Model, player: Player?)
 	else
 		model:SetAttribute("OwnerUserId", 0)
 		model:SetAttribute("OwnerName", "")
+		RussianGarageBuilder.closeGates(model)
 	end
 
-	-- Enable/disable gate ProximityPrompt based on ownership
+	RussianGarageBuilder.setSamplePlatesVisible(model, player == nil)
+
+	-- Enable/disable gate and computer ProximityPrompts based on ownership
 	local gateTrigger = model:FindFirstChild("GateTrigger")
 	if gateTrigger then
 		local prompt = gateTrigger:FindFirstChild("GatePrompt") :: ProximityPrompt?
 		if prompt then
 			prompt.Enabled = (player ~= nil)
+		end
+	end
+
+	local monitorScreen = model:FindFirstChild("MonitorScreen")
+	if monitorScreen then
+		local computerPrompt = monitorScreen:FindFirstChild("ComputerPrompt") :: ProximityPrompt?
+		if computerPrompt then
+			computerPrompt.Enabled = (player ~= nil)
 		end
 	end
 
@@ -1493,6 +1554,20 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 		Material = Enum.Material.SmoothPlastic,
 		Parent = model,
 	})
+
+	-- Single interaction point attached to the existing garage computer screen
+	if not screenPart:FindFirstChild("ComputerPrompt") then
+		local computerPrompt = Instance.new("ProximityPrompt")
+		computerPrompt.Name = "ComputerPrompt"
+		computerPrompt.ActionText = "Открыть компьютер"
+		computerPrompt.ObjectText = `ПК ГСК · Бокс № {garageNumber}`
+		computerPrompt.KeyboardKeyCode = Enum.KeyCode.E
+		computerPrompt.MaxActivationDistance = 10
+		computerPrompt.HoldDuration = 0
+		computerPrompt.RequiresLineOfSight = false
+		computerPrompt.Enabled = false -- Enabled only when a player claims this garage
+		computerPrompt.Parent = screenPart
+	end
 
 	local screenGui = Instance.new("SurfaceGui")
 	screenGui.Face = Enum.NormalId.Right
