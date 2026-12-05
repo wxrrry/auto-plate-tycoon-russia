@@ -38,13 +38,13 @@ PlateConfig.ALLOWED_LETTER_SET = table.freeze(ALLOWED_LETTER_SET)
 
 -- Reserved government/special series deferred to Stage 4 (not generated in Stage 1)
 PlateConfig.EXCLUDED_SPECIAL_SERIES = table.freeze({
-	АМР = true,
-	ЕКХ = true,
-	ХКХ = true,
-	АМО = true,
-	КМР = true,
-	ММР = true,
-	СОО = true,
+	["АМР"] = true,
+	["ЕКХ"] = true,
+	["ХКХ"] = true,
+	["АМО"] = true,
+	["КМР"] = true,
+	["ММР"] = true,
+	["СОО"] = true,
 })
 
 PlateConfig.MIN_DIGITS = 1
