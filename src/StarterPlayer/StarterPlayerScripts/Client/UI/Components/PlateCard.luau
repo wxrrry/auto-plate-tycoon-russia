@@ -148,7 +148,7 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 	local wrapper = Instance.new("Frame")
 	wrapper.Name = `PlateCard_{plate.id}`
 	wrapper.BackgroundTransparency = 1
-	wrapper.Size = UDim2.fromOffset(if isCompact then 178 else 210, if isCompact then 104 else 124)
+	wrapper.Size = UDim2.fromOffset(if isCompact then 178 else 210, if isCompact then 112 else 124)
 	wrapper.LayoutOrder = options.layoutOrder or 0
 
 	local card = Instance.new("CanvasGroup")

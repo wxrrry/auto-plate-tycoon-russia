@@ -670,7 +670,7 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	grid.Parent = listBody
 
 	local gridLayout = Instance.new("UIGridLayout")
-	gridLayout.CellSize = UDim2.fromOffset(178, 104)
+	gridLayout.CellSize = UDim2.fromOffset(178, 112)
 	gridLayout.CellPadding = UDim2.fromOffset(8, 8)
 	gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	gridLayout.Parent = grid

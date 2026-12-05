@@ -49,6 +49,7 @@ local backdrop: TextButton? = nil
 local windowGroup: CanvasGroup? = nil
 local uiScale: UIScale? = nil
 local sidebarFrame: Frame? = nil
+local sidebarDivider: Frame? = nil
 local topTabBar: ScrollingFrame? = nil
 local contentHost: Frame? = nil
 
@@ -102,6 +103,9 @@ local function updateResponsiveLayout(vp: Vector2)
 
 	local compactMode = vp.X < 760
 	sidebarFrame.Visible = not compactMode
+	if sidebarDivider then
+		sidebarDivider.Visible = not compactMode
+	end
 	topTabBar.Visible = compactMode
 
 	if compactMode then
@@ -374,11 +378,12 @@ function LaptopWindow.mount()
 	sideLayout.Parent = sidebar
 
 	local sideDivider = Instance.new("Frame")
+	sideDivider.Name = "SidebarDivider"
 	sideDivider.BackgroundColor3 = Theme.Colors.Border
 	sideDivider.BorderSizePixel = 0
-	sideDivider.Position = UDim2.new(1, -1, 0, -12)
-	sideDivider.Size = UDim2.new(0, 1, 1, 24)
-	sideDivider.Parent = sidebar
+	sideDivider.Position = UDim2.fromOffset(193, 48)
+	sideDivider.Size = UDim2.new(0, 1, 1, -48)
+	sideDivider.Parent = win
 
 	-- Mobile/Compact Horizontal Tab Bar
 	local tabBar = Instance.new("ScrollingFrame")
@@ -480,6 +485,7 @@ function LaptopWindow.mount()
 	windowGroup = win
 	uiScale = scale
 	sidebarFrame = sidebar
+	sidebarDivider = sideDivider
 	topTabBar = tabBar
 	contentHost = host
 	titleGarageLabel = garageLbl

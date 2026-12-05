@@ -149,11 +149,12 @@ function HomePage.mount(parentScroll: ScrollingFrame, cb: HomeCallbacks)
 	end)
 	quickRollBtn = quickBtn
 
-	local navSpecs: { { page: "Roll" | "Upgrades" | "Automation" | "Collection", text: string, order: number } } = {
+	local navSpecs: { { page: "Roll" | "Upgrades" | "Automation" | "Collection" | "Stats", text: string, order: number } } = {
 		{ page = "Roll", text = "Открыть терминал крутки", order = 2 },
 		{ page = "Upgrades", text = "Улучшения оборудования", order = 3 },
 		{ page = "Automation", text = "Настроить автоматизацию", order = 4 },
 		{ page = "Collection", text = "Каталог коллекции", order = 5 },
+		{ page = "Stats", text = "Статистика и отчёты", order = 6 },
 	}
 	for _, spec in navSpecs do
 		local navBtn = UiWidgets.createButton({
@@ -200,7 +201,7 @@ function HomePage.mount(parentScroll: ScrollingFrame, cb: HomeCallbacks)
 	recGrid.Parent = recentBody
 
 	local recLayout = Instance.new("UIGridLayout")
-	recLayout.CellSize = UDim2.fromOffset(178, 104)
+	recLayout.CellSize = UDim2.fromOffset(178, 112)
 	recLayout.CellPadding = UDim2.fromOffset(8, 8)
 	recLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	recLayout.Parent = recGrid
