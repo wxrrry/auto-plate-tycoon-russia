@@ -437,6 +437,120 @@ function PlateInventoryService.removePlateFromGarage(player: Player, plateId: st
 	}
 end
 
+--- Atomically moves `plateId` from its current placement (or storage) to `targetKind` (Rack/Wall).
+--- If `targetSlot` is nil, automatically selects the first free slot in `targetKind`.
+function PlateInventoryService.movePlate(
+	player: Player,
+	plateId: string,
+	targetKind: SlotKind,
+	targetSlot: number?
+): PlacementResult
+	local validId = InputValidator.sanitizeRequestId(plateId, 48)
+	if not validId then
+		return { ok = false, error = "InvalidPlateId" }
+	end
+	if targetKind ~= "Rack" and targetKind ~= "Wall" then
+		return { ok = false, error = "InvalidSlotKind" }
+	end
+
+	local maxSlots = if targetKind == "Rack" then ProfileConfig.MAX_RACK_SLOTS else ProfileConfig.MAX_WALL_SLOTS
+	local validatedSlot: number? = nil
+	if targetSlot ~= nil then
+		validatedSlot = InputValidator.sanitizeInt(targetSlot, 1, maxSlots)
+		if not validatedSlot then
+			return { ok = false, error = "InvalidSlotIndex" }
+		end
+	end
+
+	if not PlayerDataService.isProfileReady(player) then
+		return { ok = false, error = "ProfileNotReady" }
+	end
+
+	if not acquirePlateOpLock(player, validId) then
+		return { ok = false, error = "OperationInProgress" }
+	end
+
+	local oldKind: SlotKind? = nil
+	local oldSlot: number? = nil
+	local chosenSlot: number? = nil
+	local movedPlate: PlateRecord? = nil
+
+	local ok, reason = PlayerDataService.updateProfile(player, function(profile: PlayerProfile): (boolean, string?)
+		local _, plate = findPlateIndex(profile.plates, validId)
+		if not plate then
+			return false, "PlateNotFound"
+		end
+
+		if plate.placement then
+			oldKind = plate.placement.kind
+			oldSlot = plate.placement.slot
+		else
+			oldKind, oldSlot = findPlateInPlacementMaps(profile, validId)
+		end
+
+		local targetMap = if targetKind == "Rack" then profile.garageRackPlacements else profile.wallPlacements
+		local resolvedSlot = validatedSlot
+
+		if resolvedSlot == nil then
+			for i = 1, maxSlots do
+				if targetMap[tostring(i)] == nil then
+					resolvedSlot = i
+					break
+				end
+			end
+			if resolvedSlot == nil then
+				return false, if targetKind == "Wall" then "NoFreeWallSlot" else "NoFreeRackSlot"
+			end
+		else
+			local currentOccupant = targetMap[tostring(resolvedSlot)]
+			if currentOccupant ~= nil and currentOccupant ~= validId then
+				return false, "SlotOccupied"
+			end
+		end
+
+		-- Remove any prior placement references cleanly
+		for k, id in profile.garageRackPlacements do
+			if id == validId then
+				profile.garageRackPlacements[k] = nil
+			end
+		end
+		for k, id in profile.wallPlacements do
+			if id == validId then
+				profile.wallPlacements[k] = nil
+			end
+		end
+
+		local finalSlot = resolvedSlot :: number
+		targetMap[tostring(finalSlot)] = validId
+		plate.placement = {
+			kind = targetKind,
+			slot = finalSlot,
+		}
+
+		chosenSlot = finalSlot
+		movedPlate = plate
+		return true, nil
+	end)
+
+	releasePlateOpLock(player, validId)
+
+	if not ok or not chosenSlot then
+		return { ok = false, error = reason or "MoveFailed" }
+	end
+
+	if oldKind and oldSlot and (oldKind ~= targetKind or oldSlot ~= chosenSlot) then
+		emitPlacementChanged(player, oldKind, oldSlot, nil)
+	end
+	emitPlacementChanged(player, targetKind, chosenSlot, movedPlate)
+
+	return {
+		ok = true,
+		plate = movedPlate,
+		slotKind = targetKind,
+		slotIndex = chosenSlot,
+	}
+end
+
 --- Sets or clears the protective `locked` flag on a plate in `player`'s collection.
 function PlateInventoryService.setPlateLocked(player: Player, plateId: string, locked: boolean): LockPlateResult
 	local validId = InputValidator.sanitizeRequestId(plateId, 48)
@@ -567,6 +681,37 @@ function PlateInventoryService.start()
 			plateIdRaw,
 			slotKindRaw :: SlotKind,
 			slotIndexRaw :: number?
+		)
+		res.requestId = requestId
+		return res
+	end
+
+	local movePlateFn = RemoteRegistry.getFunction(RemotesSchema.Functions.MovePlate)
+	movePlateFn.OnServerInvoke = function(
+		player: Player,
+		plateIdRaw: unknown,
+		targetKindRaw: unknown,
+		targetSlotRaw: unknown,
+		requestIdRaw: unknown
+	): PlacementResult
+		local gateOk, requestId, gateErr = validateLaptopRemoteRequest(player, requestIdRaw)
+		if not gateOk then
+			return { ok = false, error = gateErr, requestId = requestId }
+		end
+		if typeof(plateIdRaw) ~= "string" then
+			return { ok = false, error = "InvalidPlateId", requestId = requestId }
+		end
+		if targetKindRaw ~= "Rack" and targetKindRaw ~= "Wall" then
+			return { ok = false, error = "InvalidSlotKind", requestId = requestId }
+		end
+		if targetSlotRaw ~= nil and typeof(targetSlotRaw) ~= "number" then
+			return { ok = false, error = "InvalidSlotIndex", requestId = requestId }
+		end
+		local res = PlateInventoryService.movePlate(
+			player,
+			plateIdRaw,
+			targetKindRaw :: SlotKind,
+			targetSlotRaw :: number?
 		)
 		res.requestId = requestId
 		return res

@@ -102,6 +102,11 @@ function LaptopApi.placePlate(plateId: string, slotKind: SlotKind, slotIndex: nu
 	return invokeMutating(RemotesSchema.Functions.PlacePlate, plateId, slotKind, slotIndex, nextRequestId())
 end
 
+--- Atomically moves a plate between Rack and Wall slots in the garage.
+function LaptopApi.movePlate(plateId: string, targetKind: SlotKind, targetSlot: number?): ApiResponse
+	return invokeMutating(RemotesSchema.Functions.MovePlate, plateId, targetKind, targetSlot, nextRequestId())
+end
+
 --- Removes a placed plate from its garage slot back into storage.
 function LaptopApi.removePlateFromGarage(plateId: string): ApiResponse
 	return invokeMutating(RemotesSchema.Functions.RemovePlateFromGarage, plateId, nextRequestId())

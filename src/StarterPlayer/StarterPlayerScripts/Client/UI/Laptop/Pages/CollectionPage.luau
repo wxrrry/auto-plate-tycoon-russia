@@ -41,6 +41,7 @@ export type CollectionCallbacks = {
 	onRequestSellPlate: (plate: PlateRecord, estimatedPrice: number) -> (),
 	onToggleLock: (plateId: string, locked: boolean) -> (),
 	onPlacePlate: (plateId: string, slotKind: SlotKind) -> (),
+	onMovePlate: (plateId: string, targetKind: SlotKind) -> (),
 	onRemoveFromGarage: (plateId: string) -> (),
 }
 
@@ -206,7 +207,7 @@ local function refreshInspector()
 	local blockMsg: string? = nil
 
 	if plate.placement ~= nil then
-		blockMsg = "Сначала снимите номер с места размещения"
+		blockMsg = "Для продажи сначала нажмите «На склад»"
 	elseif plate.locked == true then
 		blockMsg = "Номер защищён от продажи (снимите замок)"
 	end
@@ -217,9 +218,9 @@ local function refreshInspector()
 		end
 		serverCanSell = cachedEstimate.canSell
 		if not cachedEstimate.canSell then
-			if cachedEstimate.blockReason == "PlacedInGarage" then
-				blockMsg = "Сначала снимите номер с места размещения"
-			elseif cachedEstimate.blockReason == "PlateLocked" then
+			if cachedEstimate.blockReason == "PlateIsPlacedInGarage" or cachedEstimate.blockReason == "PlacedInGarage" then
+				blockMsg = "Для продажи сначала нажмите «На склад»"
+			elseif cachedEstimate.blockReason == "PlateIsLocked" or cachedEstimate.blockReason == "PlateLocked" then
 				blockMsg = "Номер защищён от продажи (снимите замок)"
 			else
 				blockMsg = "Продажа временно недоступна"
@@ -242,17 +243,23 @@ local function refreshInspector()
 	}, "\n")
 
 	if plate.placement then
-		inspectorPlaceBtn.setStyle(
-			"Снять из гаража",
-			Theme.Colors.WarningBg,
-			Theme.Colors.Warning,
-			Theme.Colors.Warning,
+		local moveLabel = if plate.placement.kind == "Rack" then "Повесить на стену" else "Положить на стеллаж"
+		local moveBg = if plate.placement.kind == "Rack" then Theme.Colors.InfoBg else Theme.Colors.SurfaceElevated
+		local moveText = if plate.placement.kind == "Rack" then Theme.Colors.Info else Theme.Colors.TextPrimary
+		local moveBorder = if plate.placement.kind == "Rack" then Theme.Colors.Info else Theme.Colors.BorderLight
+
+		inspectorPlaceBtn.setStyle(moveLabel, moveBg, moveText, moveBorder, not cachedBusy)
+		inspectorWallBtn.button.Visible = true
+		inspectorWallBtn.setStyle(
+			"На склад",
+			Theme.Colors.SurfaceMuted,
+			Theme.Colors.TextSecondary,
+			Theme.Colors.Border,
 			not cachedBusy
 		)
-		inspectorWallBtn.button.Visible = false
 	else
 		inspectorPlaceBtn.setStyle(
-			"На стеллаж",
+			"Положить на стеллаж",
 			Theme.Colors.SurfaceElevated,
 			Theme.Colors.TextPrimary,
 			Theme.Colors.BorderLight,
@@ -260,7 +267,7 @@ local function refreshInspector()
 		)
 		inspectorWallBtn.button.Visible = true
 		inspectorWallBtn.setStyle(
-			"На стену",
+			"Повесить на стену",
 			Theme.Colors.InfoBg,
 			Theme.Colors.Info,
 			Theme.Colors.Info,
@@ -576,7 +583,8 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 			return
 		end
 		if plate.placement then
-			callbacks.onRemoveFromGarage(plate.id)
+			local targetKind: SlotKind = if plate.placement.kind == "Rack" then "Wall" else "Rack"
+			callbacks.onMovePlate(plate.id, targetKind)
 		else
 			callbacks.onPlacePlate(plate.id, "Rack")
 		end
@@ -585,15 +593,24 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 
 	local wallBtn = UiWidgets.createButton({
 		name = "PlaceWallBtn",
-		text = "На стену",
+		text = "Повесить на стену",
 		size = UDim2.new(0.33, -5, 1, 0),
 		textSize = 11,
 		layoutOrder = 2,
 	})
 	wallBtn.button.Parent = actionRow1
 	wallBtn.button.Activated:Connect(function()
-		if callbacks and selectedPlateId then
-			callbacks.onPlacePlate(selectedPlateId, "Wall")
+		if not callbacks or not cachedSnapshot or not selectedPlateId then
+			return
+		end
+		local plate = findPlateById(cachedSnapshot.plates, selectedPlateId)
+		if not plate then
+			return
+		end
+		if plate.placement then
+			callbacks.onRemoveFromGarage(plate.id)
+		else
+			callbacks.onPlacePlate(plate.id, "Wall")
 		end
 	end)
 	inspectorWallBtn = wallBtn

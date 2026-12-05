@@ -462,11 +462,22 @@ local function mountPages()
 				end
 			end)
 		end,
+		onMovePlate = function(plateId: string, targetKind: SlotKind)
+			runExclusiveAction(function()
+				local res = LaptopApi.movePlate(plateId, targetKind, nil)
+				if res.ok then
+					local slotName = if targetKind == "Wall" then "стену" else "стеллаж"
+					LaptopWindow.showStatusMessage(`Номер перемещён на {slotName} (№{res.slotIndex or "?"}).`, false)
+				else
+					reportApiError(res.error)
+				end
+			end)
+		end,
 		onRemoveFromGarage = function(plateId: string)
 			runExclusiveAction(function()
 				local res = LaptopApi.removePlateFromGarage(plateId)
 				if res.ok then
-					LaptopWindow.showStatusMessage("Номер снят с места размещения в гараже.", false)
+					LaptopWindow.showStatusMessage("Номер убран на склад коллекции.", false)
 				else
 					reportApiError(res.error)
 				end
