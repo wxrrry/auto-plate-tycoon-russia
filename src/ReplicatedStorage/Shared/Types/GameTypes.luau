@@ -1,0 +1,93 @@
+--!strict
+--[[
+	GameTypes: Shared type definitions for player profiles, plate records,
+	upgrades, unlocks, automation settings, garage placements, and snapshots.
+]]
+
+export type RarityId =
+	"Common"
+	| "Uncommon"
+	| "Rare"
+	| "Epic"
+	| "Legendary"
+
+export type UpgradeKind = "multiRoll" | "autoRoll" | "autoSell"
+
+export type SlotKind = "Rack" | "Wall"
+
+export type PlatePlacement = {
+	kind: SlotKind,
+	slot: number,
+}
+
+export type PlateRecord = {
+	id: string,
+	text: string?,
+	letters: string,
+	digits: string,
+	region: string,
+	rarity: RarityId | string,
+	rolledAt: number,
+	locked: boolean?,
+	placement: PlatePlacement?,
+}
+
+export type UpgradeLevels = {
+	multiRoll: number,
+	autoRoll: number,
+	autoSell: number,
+}
+
+export type PlayerUnlocks = {
+	autoRoll: boolean,
+	autoSell: boolean,
+}
+
+export type AutomationSettings = {
+	selectedRollCount: number,
+	autoSellEnabled: boolean,
+	autoSellRarities: { [string]: boolean },
+}
+
+export type PlayerStats = {
+	totalRolled: number,
+	totalEarned: number,
+	totalSpent: number,
+	totalSold: number,
+	createdAt: number,
+	lastLoginAt: number,
+}
+
+export type PlayerProfile = {
+	dataVersion: number,
+	balance: number,
+	xp: number,
+	level: number,
+	nextPlateSeq: number,
+	plates: { PlateRecord },
+	-- String keys ("1".."150" and "1".."6") prevent DataStore sparse-array errors.
+	garageRackPlacements: { [string]: string },
+	wallPlacements: { [string]: string },
+	upgrades: UpgradeLevels,
+	unlocks: PlayerUnlocks,
+	automation: AutomationSettings,
+	achievements: { [string]: number },
+	stats: PlayerStats,
+}
+
+export type ProfileSnapshot = {
+	dataVersion: number,
+	balance: number,
+	xp: number,
+	level: number,
+	plates: { PlateRecord },
+	garageRackPlacements: { [string]: string },
+	wallPlacements: { [string]: string },
+	upgrades: UpgradeLevels,
+	unlocks: PlayerUnlocks,
+	automation: AutomationSettings,
+	achievements: { [string]: number },
+	stats: PlayerStats,
+}
+
+return {}

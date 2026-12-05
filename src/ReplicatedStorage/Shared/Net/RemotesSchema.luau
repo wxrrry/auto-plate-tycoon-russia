@@ -1,0 +1,42 @@
+--!strict
+--[[
+	RemotesSchema: Canonical names and folder paths for client-server
+	RemoteEvents and RemoteFunctions in ReplicatedStorage/Remotes.
+]]
+
+local RemotesSchema = {}
+
+RemotesSchema.ROOT_FOLDER_NAME = "Remotes"
+RemotesSchema.EVENTS_FOLDER_NAME = "Events"
+RemotesSchema.FUNCTIONS_FOLDER_NAME = "Functions"
+
+RemotesSchema.Events = table.freeze({
+	StateUpdated = "StateUpdated",
+	Notify = "Notify",
+	AutoRollStateChanged = "AutoRollStateChanged",
+	AutoRollTick = "AutoRollTick",
+})
+
+RemotesSchema.Functions = table.freeze({
+	GetInitialState = "GetInitialState",
+	RollPlates = "RollPlates",
+	GetSellEstimate = "GetSellEstimate",
+	SellPlate = "SellPlate",
+	PlacePlate = "PlacePlate",
+	RemovePlateFromGarage = "RemovePlateFromGarage",
+	SetPlateLocked = "SetPlateLocked",
+	PurchaseUpgrade = "PurchaseUpgrade",
+	UpdateAutomationSettings = "UpdateAutomationSettings",
+	SetAutoRollEnabled = "SetAutoRollEnabled",
+})
+
+export type RollPlatesResult = {
+	ok: boolean,
+	error: string?,
+	requestId: string?,
+	plates: { any }?,
+	totalCost: number?,
+	newBalance: number?,
+}
+
+return table.freeze(RemotesSchema)
