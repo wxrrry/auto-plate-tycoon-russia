@@ -195,7 +195,7 @@ local function buildPerimeterFence(parent: Instance)
 		Size = Vector3.new(0.32, height, 20.0),
 		Position = Vector3.new(-78, height / 2, 0),
 		Color = Color3.fromRGB(54, 62, 72),
-		Material = Enum.Material.CorrugatedMetal,
+		Material = Enum.Material.Metal,
 		Parent = fenceFolder,
 	})
 	BuildUtils.createPart({
@@ -343,7 +343,7 @@ local function buildEntranceCheckpoint(parent: Instance)
 		Size = Vector3.new(0.14, 6.2, 2.8),
 		Position = boothPos + Vector3.new(3.42, 3.5, -1.2),
 		Color = Color3.fromRGB(58, 72, 86),
-		Material = Enum.Material.CorrugatedMetal,
+		Material = Enum.Material.Metal,
 		Parent = kppFolder,
 	})
 	BuildUtils.createPart({
@@ -395,7 +395,7 @@ local function buildEntranceCheckpoint(parent: Instance)
 		Size = Vector3.new(7.8, 0.45, 8.2),
 		Position = boothPos + Vector3.new(0, 8.2, 0.3),
 		Color = Color3.fromRGB(54, 58, 62),
-		Material = Enum.Material.CorrugatedMetal,
+		Material = Enum.Material.Metal,
 		Parent = kppFolder,
 	})
 
@@ -785,7 +785,7 @@ local function buildStreetProps(parent: Instance)
 		Size = Vector3.new(0.22, 4.8, 10.2),
 		Position = Vector3.new(75.3, 2.4, 12.6),
 		Color = Color3.fromRGB(112, 118, 124),
-		Material = Enum.Material.CorrugatedMetal,
+		Material = Enum.Material.Metal,
 		Parent = propsFolder,
 	})
 	for i, zPos in { 10.3, 14.9 } do
@@ -794,7 +794,7 @@ local function buildStreetProps(parent: Instance)
 			Size = Vector3.new(3.2, 3.0, 3.6),
 			Position = Vector3.new(72.8, 1.65, zPos),
 			Color = Color3.fromRGB(58, 92, 66),
-			Material = Enum.Material.CorrugatedMetal,
+			Material = Enum.Material.Metal,
 			Parent = propsFolder,
 		})
 		BuildUtils.createPart({
@@ -927,7 +927,7 @@ local function buildStreetProps(parent: Instance)
 		Size = Vector3.new(0.5, 8.6, 11.4),
 		Position = kioskPos + Vector3.new(4.2, 4.75, 0),
 		Color = Color3.fromRGB(224, 226, 230),
-		Material = Enum.Material.CorrugatedMetal,
+		Material = Enum.Material.Metal,
 		Parent = kioskFolder,
 	})
 	for _, zSign in { -1, 1 } do
@@ -936,7 +936,7 @@ local function buildStreetProps(parent: Instance)
 			Size = Vector3.new(8.8, 8.6, 0.5),
 			Position = kioskPos + Vector3.new(0, 4.75, zSign * 5.45),
 			Color = Color3.fromRGB(224, 226, 230),
-			Material = Enum.Material.CorrugatedMetal,
+			Material = Enum.Material.Metal,
 			Parent = kioskFolder,
 		})
 	end
@@ -989,7 +989,7 @@ local function buildStreetProps(parent: Instance)
 		Size = Vector3.new(11.4, 0.55, 12.8),
 		Position = kioskPos + Vector3.new(-0.8, 9.3, 0),
 		Color = Color3.fromRGB(48, 52, 58),
-		Material = Enum.Material.CorrugatedMetal,
+		Material = Enum.Material.Metal,
 		Parent = kioskFolder,
 	})
 
@@ -1059,7 +1059,7 @@ local function buildStreetProps(parent: Instance)
 			2.6,
 			kioskPos + Vector3.new(-0.2, 1.8, zOff),
 			if d == 1 then Color3.fromRGB(46, 102, 156) else Color3.fromRGB(186, 52, 46),
-			Enum.Material.CorrugatedMetal,
+			Enum.Material.Metal,
 			kioskFolder
 		)
 	end

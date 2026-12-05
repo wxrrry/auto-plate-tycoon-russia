@@ -307,7 +307,7 @@ local function buildRoof(model: Model, origin: Vector3)
 		Size = Vector3.new(OUTER_WIDTH + 1.2, 0.45, roofDepth),
 		CFrame = roofCFrame,
 		Color = ROOF_COLOR,
-		Material = Enum.Material.CorrugatedMetal,
+		Material = Enum.Material.Metal,
 		Parent = model,
 	})
 
@@ -409,7 +409,7 @@ local function buildSwingingGates(model: Model, origin: Vector3, gateColor: Colo
 			Size = Vector3.new(leafWidth, leafHeight, 0.2),
 			CFrame = closedPivot * CFrame.new(offsetToCenter, 0, 0),
 			Color = gateColor,
-			Material = Enum.Material.CorrugatedMetal,
+			Material = Enum.Material.Metal,
 			Parent = leafModel,
 		})
 
@@ -1088,7 +1088,7 @@ local function buildBasement(model: Model, origin: Vector3)
 			2.8,
 			origin + Vector3.new(-8.2, floorY + 1.4, zOff),
 			if idx == 1 then Color3.fromRGB(52, 88, 128) else Color3.fromRGB(142, 62, 52),
-			Enum.Material.CorrugatedMetal,
+			Enum.Material.Metal,
 			basementFolder
 		)
 	end
