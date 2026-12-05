@@ -38,11 +38,13 @@ function RateLimiter:allow(player: Player): boolean
 	local bucket = (self :: any).buckets[userId] :: Bucket?
 
 	if not bucket then
-		bucket = {
+		local newBucket: Bucket = {
 			tokens = (self :: any).capacity,
 			lastRefill = now,
 		}
-		(self :: any).buckets[userId] = bucket
+		bucket = newBucket
+		local selfAny = self :: any
+		selfAny.buckets[userId] = newBucket
 	else
 		local elapsed = math.max(0, now - bucket.lastRefill)
 		bucket.tokens = math.min((self :: any).capacity, bucket.tokens + elapsed * (self :: any).refillPerSecond)
@@ -59,7 +61,8 @@ end
 
 --- Removes stored bucket state when a player leaves.
 function RateLimiter:clearPlayer(player: Player)
-	(self :: any).buckets[player.UserId] = nil
+	local selfAny = self :: any
+	selfAny.buckets[player.UserId] = nil
 end
 
 return RateLimiter

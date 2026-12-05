@@ -261,6 +261,7 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 	statusLbl.Parent = card
 
 	if options.onClick then
+		local clickHandler = options.onClick
 		local clickBtn = Instance.new("TextButton")
 		clickBtn.Name = "ClickOverlay"
 		clickBtn.BackgroundTransparency = 1
@@ -269,7 +270,7 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 		clickBtn.ZIndex = 5
 		clickBtn.Parent = card
 		clickBtn.Activated:Connect(function()
-			(options.onClick :: (PlateRecord) -> ())(plate)
+			clickHandler(plate)
 		end)
 	end
 
