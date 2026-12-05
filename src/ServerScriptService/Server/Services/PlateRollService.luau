@@ -58,10 +58,33 @@ local MAX_COMPUTER_DISTANCE_STUDS = 22
 
 local PlateRollService = {}
 
+type RackPlacedListener = (player: Player, slotIndex: number, plate: PlateRecord) -> ()
+
 local rollRateLimiter = RateLimiter.new(1, ROLL_COOLDOWN_SECONDS)
 local activeRolls: { [Player]: boolean } = {}
 local requestDedup = InputValidator.createRequestDeduplicator(32)
+local rackPlacedListeners: { RackPlacedListener } = {}
 local started = false
+
+local function findFreeRackSlot(garageRackPlacements: { [string]: string }): number?
+	for slot = 1, ProfileConfig.MAX_RACK_SLOTS do
+		if garageRackPlacements[tostring(slot)] == nil then
+			return slot
+		end
+	end
+	return nil
+end
+
+local function emitRackPlaced(player: Player, slotIndex: number, plate: PlateRecord)
+	for _, listener in table.clone(rackPlacedListeners) do
+		task.spawn(function()
+			local ok, err = pcall(listener, player, slotIndex, plate)
+			if not ok then
+				warn(`[PlateRollService] onPlatesPlacedOnRack listener error: {err}`)
+			end
+		end)
+	end
+end
 
 local function shouldAutoSellNewPlate(profile: PlayerProfile, plate: PlateRecord): boolean
 	if not profile.unlocks.autoSell or profile.upgrades.autoSell < 1 then
@@ -97,6 +120,7 @@ local function executeRollInternal(player: Player, explicitCount: number?, useSe
 	local allGenerated: { PlateRecord } = {}
 	local keptPlates: { PlateRecord } = {}
 	local autoSoldPlates: { AutoSoldItem } = {}
+	local autoPlacedOnRack: { { slot: number, plate: PlateRecord } } = {}
 	local totalAutoSoldValue = 0
 	local totalCost = 0
 	local resultingBalance = 0
@@ -141,6 +165,18 @@ local function executeRollInternal(player: Player, explicitCount: number?, useSe
 					soldPrice = credited,
 				})
 			else
+				local freeSlot = findFreeRackSlot(profile.garageRackPlacements)
+				if freeSlot then
+					profile.garageRackPlacements[tostring(freeSlot)] = plate.id
+					plate.placement = {
+						kind = "Rack",
+						slot = freeSlot,
+					}
+					table.insert(autoPlacedOnRack, {
+						slot = freeSlot,
+						plate = plate,
+					})
+				end
 				table.insert(profile.plates, plate)
 				table.insert(keptPlates, plate)
 			end
@@ -160,6 +196,10 @@ local function executeRollInternal(player: Player, explicitCount: number?, useSe
 			ok = false,
 			error = reason or "RollFailed",
 		}
+	end
+
+	for _, placed in autoPlacedOnRack do
+		emitRackPlaced(player, placed.slot, placed.plate)
 	end
 
 	return {
@@ -227,6 +267,17 @@ local function pushStateSnapshot(player: Player)
 	end
 	local stateUpdatedEvent = RemoteRegistry.getEvent(RemotesSchema.Events.StateUpdated)
 	stateUpdatedEvent:FireClient(player, snapshot)
+end
+
+--- Subscribes to newly rolled plates that were automatically placed onto a garage Rack slot.
+function PlateRollService.onPlatesPlacedOnRack(listener: RackPlacedListener): () -> ()
+	table.insert(rackPlacedListeners, listener)
+	return function()
+		local idx = table.find(rackPlacedListeners, listener)
+		if idx then
+			table.remove(rackPlacedListeners, idx)
+		end
+	end
 end
 
 --- Starts RemoteFunction/RemoteEvent handlers and state synchronization for plate rolling.

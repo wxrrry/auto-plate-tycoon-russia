@@ -310,6 +310,10 @@ local function mountPages()
 				end
 			end)
 		end,
+		onBackRequested = function()
+			LaptopWindow.setActivePage("Home")
+			renderFromState()
+		end,
 	})
 
 	local autoScroll = LaptopWindow.registerPage("Automation", AutomationPage.render)
@@ -401,7 +405,7 @@ local function mountPages()
 			ConfirmModal.show({
 				title = "Подтверждение продажи номера",
 				message = `Вы уверены, что хотите продать номер ({rarityName})? Это действие необратимо.`,
-				highlightText = `{plateText}  →  +{Theme.formatCurrency(estimatedPrice)}`,
+				highlightText = `{plateText}  |  +{Theme.formatCurrency(estimatedPrice)}`,
 				confirmText = `Продать за {Theme.formatCurrency(estimatedPrice)}`,
 				confirmColor = Theme.Colors.Danger,
 				onConfirm = function()

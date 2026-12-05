@@ -57,6 +57,7 @@ local balanceChipLabel: TextLabel? = nil
 local statusBanner: Frame? = nil
 local statusBannerLabel: TextLabel? = nil
 local loadingChip: Frame? = nil
+local backHomeButton: UiWidgets.ButtonHandle? = nil
 local closeButton: TextButton? = nil
 
 local sidebarButtons: { [PageId]: UiWidgets.ButtonHandle } = {}
@@ -87,6 +88,10 @@ local function applyNavigationSelection()
 		if page then
 			page.frame.Visible = isSelected
 		end
+	end
+
+	if backHomeButton then
+		backHomeButton.button.Visible = (currentPage ~= "Home")
 	end
 end
 
@@ -305,6 +310,23 @@ function LaptopWindow.mount()
 	rightLayout.Padding = UDim.new(0, 8)
 	rightLayout.Parent = rightControls
 
+	local backBtn = UiWidgets.createButton({
+		name = "BackHomeButton",
+		text = "< Назад",
+		size = UDim2.fromOffset(74, 28),
+		bgColor = Theme.Colors.SurfaceElevated,
+		textColor = Theme.Colors.TextPrimary,
+		borderColor = Theme.Colors.BorderLight,
+		textSize = 11,
+		layoutOrder = 0,
+	})
+	backBtn.button.Visible = false
+	backBtn.button.Parent = rightControls
+	backBtn.button.Activated:Connect(function()
+		LaptopWindow.setActivePage("Home")
+	end)
+	backHomeButton = backBtn
+
 	local loadBadge, _ = UiWidgets.createBadge("LoadingBadge", "Синхр...", Theme.Colors.InfoBg, Theme.Colors.Info)
 	loadBadge.LayoutOrder = 1
 	loadBadge.Visible = false
@@ -317,7 +339,7 @@ function LaptopWindow.mount()
 
 	local closeBtn = UiWidgets.createButton({
 		name = "CloseButton",
-		text = "✕",
+		text = "X",
 		size = UDim2.fromOffset(32, 28),
 		bgColor = Theme.Colors.DangerBg,
 		textColor = Theme.Colors.Danger,

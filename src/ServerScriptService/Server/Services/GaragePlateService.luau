@@ -24,6 +24,7 @@ local ServicesFolder = ServerFolder:WaitForChild("Services")
 local PlayerDataService = require(ServicesFolder:WaitForChild("PlayerDataService") :: ModuleScript)
 local GarageOwnershipService = require(ServicesFolder:WaitForChild("GarageOwnershipService") :: ModuleScript)
 local PlateInventoryService = require(ServicesFolder:WaitForChild("PlateInventoryService") :: ModuleScript)
+local PlateRollService = require(ServicesFolder:WaitForChild("PlateRollService") :: ModuleScript)
 
 type PlateRecord = GameTypes.PlateRecord
 type SlotKind = GameTypes.SlotKind
@@ -251,6 +252,13 @@ function GaragePlateService.start()
 			renderSingleSlot(garage, slotKind, slotIndex, plate)
 		else
 			clearSingleSlot(garage, slotKind, slotIndex)
+		end
+	end)
+
+	PlateRollService.onPlatesPlacedOnRack(function(player: Player, slotIndex: number, plate: PlateRecord)
+		local garage = GarageOwnershipService.getPlayerGarage(player)
+		if garage then
+			renderSingleSlot(garage, "Rack", slotIndex, plate)
 		end
 	end)
 

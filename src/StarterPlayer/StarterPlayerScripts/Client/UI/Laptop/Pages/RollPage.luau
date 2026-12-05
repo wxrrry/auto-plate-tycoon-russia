@@ -27,6 +27,7 @@ type PlateRecord = GameTypes.PlateRecord
 export type RollCallbacks = {
 	onRollRequested: (count: number) -> (),
 	onSelectBatchCount: (count: number) -> (),
+	onBackRequested: () -> (),
 }
 
 local RollPage = {}
@@ -65,6 +66,31 @@ function RollPage.mount(parentScroll: ScrollingFrame, cb: RollCallbacks)
 	end
 	mounted = true
 	callbacks = cb
+
+	-- Top navigation row with Back button
+	local navRow = Instance.new("Frame")
+	navRow.Name = "RollTopBar"
+	navRow.BackgroundTransparency = 1
+	navRow.Size = UDim2.new(1, 0, 0, 32)
+	navRow.LayoutOrder = 0
+	navRow.Parent = parentScroll
+
+	local backBtn = UiWidgets.createButton({
+		name = "BackToHomeBtn",
+		text = "< Назад в обзор",
+		size = UDim2.fromOffset(146, 30),
+		bgColor = Theme.Colors.SurfaceElevated,
+		textColor = Theme.Colors.TextPrimary,
+		borderColor = Theme.Colors.BorderLight,
+		textSize = 12,
+		layoutOrder = 1,
+	})
+	backBtn.button.Parent = navRow
+	backBtn.button.Activated:Connect(function()
+		if callbacks then
+			callbacks.onBackRequested()
+		end
+	end)
 
 	-- 1. Control & Power Selector Card
 	local controlCard, controlBody = UiWidgets.createSectionCard("RollControlCard", "Терминал выпуска номеров", 1)
@@ -286,6 +312,7 @@ function RollPage.showServerRollResult(result: { [string]: any })
 		local soldPrice = autoSoldById[plate.id]
 		local statusText = if soldPrice
 			then `Автопродан (+{Theme.formatCurrency(soldPrice)})`
+			elseif plate.placement then `На стеллаже · слот №{plate.placement.slot}`
 			else "Добавлен в коллекцию"
 		local statusColor = if soldPrice then Theme.Colors.AccentAmber else Theme.Colors.Success
 
@@ -336,7 +363,7 @@ function RollPage.render(snapshot: ProfileSnapshot, _autoRollActive: boolean, is
 		local unlocked = count <= maxUnlocked
 		local selected = count == selectedBatchCount
 		if not unlocked then
-			btn.setStyle(`×{count} 🔒`, Theme.Colors.LockedBg, Theme.Colors.Locked, Theme.Colors.Border, false)
+			btn.setStyle(`×{count} [Закр.]`, Theme.Colors.LockedBg, Theme.Colors.Locked, Theme.Colors.Border, false)
 		elseif selected then
 			btn.setStyle(`×{count}`, Theme.Colors.Primary, Theme.Colors.TextPrimary, Theme.Colors.Info, true)
 		else
