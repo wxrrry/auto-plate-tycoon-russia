@@ -1,9 +1,9 @@
 --!strict
 --[[
-	LaptopWindow: Main Garage PC operating-system shell ("АВТОНОМЕР-ПРО").
-	Provides the desktop-style window chrome, responsive navigation sidebar/tabs,
-	live server balance & status header, inline loading/error banner, and hosts
-	the 6 persistent sub-pages without recreating UI trees every frame.
+	LaptopWindow: Main Garage PC App Shell ("АВТОНОМЕР-ПРО").
+	Designed using App Shell hierarchy: clear top utility bar with breadcrumbs,
+	persistent sidebar navigation with active accent bars & live status badges,
+	compact mobile horizontal tabs, inline status feedback, and ConfirmModal host.
 ]]
 
 local Players = game:GetService("Players")
@@ -30,17 +30,20 @@ export type PageEntry = {
 	render: (snapshot: ProfileSnapshot, autoRollActive: boolean, isBusy: boolean) -> (),
 }
 
-local NAV_ITEMS: { { id: PageId, title: string, shortTitle: string } } = {
-	{ id = "Home", title = "Обзор", shortTitle = "Обзор" },
-	{ id = "Roll", title = "Крутка", shortTitle = "Крутка" },
-	{ id = "Automation", title = "Автоматизация", shortTitle = "Авто" },
-	{ id = "Upgrades", title = "Улучшения", shortTitle = "Улучш." },
-	{ id = "Collection", title = "Коллекция", shortTitle = "Каталог" },
-	{ id = "Stats", title = "Статистика", shortTitle = "Отчёты" },
+local SIDEBAR_WIDTH = 216
+local TITLEBAR_HEIGHT = 54
+
+local NAV_ITEMS: { { id: PageId, code: string, title: string, shortTitle: string } } = {
+	{ id = "Home", code = "ГЛ", title = "Обзор гаража", shortTitle = "Обзор" },
+	{ id = "Roll", code = "КР", title = "Крутка номеров", shortTitle = "Крутка" },
+	{ id = "Automation", code = "АВ", title = "Автоматизация", shortTitle = "Авто" },
+	{ id = "Upgrades", code = "УЛ", title = "Улучшения", shortTitle = "Улучш." },
+	{ id = "Collection", code = "КЛ", title = "Коллекция", shortTitle = "Каталог" },
+	{ id = "Stats", code = "СТ", title = "Статистика", shortTitle = "Отчёты" },
 }
 
-local OPEN_TWEEN = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-local CLOSE_TWEEN = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+local OPEN_TWEEN = TweenInfo.new(Theme.Motion.Standard, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local CLOSE_TWEEN = TweenInfo.new(Theme.Motion.Fast, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 
 local LaptopWindow = {}
 
@@ -53,15 +56,18 @@ local sidebarDivider: Frame? = nil
 local topTabBar: ScrollingFrame? = nil
 local contentHost: Frame? = nil
 
+local breadcrumbLabel: TextLabel? = nil
 local titleGarageLabel: TextLabel? = nil
 local balanceChipLabel: TextLabel? = nil
+local autoStatusBadge: Frame? = nil
+local autoStatusLabel: TextLabel? = nil
 local statusBanner: Frame? = nil
 local statusBannerLabel: TextLabel? = nil
 local loadingChip: Frame? = nil
 local backHomeButton: UiWidgets.ButtonHandle? = nil
-local closeButton: TextButton? = nil
+local sidebarFooterLabel: TextLabel? = nil
 
-local sidebarButtons: { [PageId]: UiWidgets.ButtonHandle } = {}
+local sidebarButtons: { [PageId]: UiWidgets.NavButtonHandle } = {}
 local tabButtons: { [PageId]: UiWidgets.ButtonHandle } = {}
 local pages: { [PageId]: PageEntry } = {}
 
@@ -70,25 +76,39 @@ local isVisibleState = false
 local unbindViewport: (() -> ())? = nil
 local onCloseRequested: (() -> ())? = nil
 
+local function getNavItemTitle(pageId: PageId): string
+	for _, item in NAV_ITEMS do
+		if item.id == pageId then
+			return item.title
+		end
+	end
+	return pageId
+end
+
 local function applyNavigationSelection()
 	for _, item in NAV_ITEMS do
 		local isSelected = (item.id == currentPage)
-		local bg = if isSelected then Theme.Colors.Primary else Theme.Colors.SurfaceMuted
-		local txt = if isSelected then Theme.Colors.TextPrimary else Theme.Colors.TextSecondary
-		local border = if isSelected then Theme.Colors.Info else Theme.Colors.Border
-
 		local sideBtn = sidebarButtons[item.id]
 		if sideBtn then
-			sideBtn.setStyle(item.title, bg, txt, border, true)
+			sideBtn.setSelected(isSelected)
 		end
+
 		local topBtn = tabButtons[item.id]
 		if topBtn then
+			local bg = if isSelected then Theme.Colors.Primary else Theme.Colors.SurfaceMuted
+			local txt = if isSelected then Theme.Colors.TextPrimary else Theme.Colors.TextSecondary
+			local border = if isSelected then Theme.Colors.Info else Theme.Colors.Border
 			topBtn.setStyle(item.shortTitle, bg, txt, border, true)
 		end
+
 		local page = pages[item.id]
 		if page then
 			page.frame.Visible = isSelected
 		end
+	end
+
+	if breadcrumbLabel then
+		breadcrumbLabel.Text = `АВТОНОМЕР-ПРО  /  {getNavItemTitle(currentPage)}`
 	end
 
 	if backHomeButton then
@@ -110,14 +130,14 @@ local function updateResponsiveLayout(vp: Vector2)
 
 	if compactMode then
 		windowGroup.Size = UDim2.new(0.96, 0, 0.90, 0)
-		contentHost.Position = UDim2.fromOffset(0, 86)
-		contentHost.Size = UDim2.new(1, 0, 1, -86)
+		contentHost.Position = UDim2.fromOffset(0, TITLEBAR_HEIGHT + 40)
+		contentHost.Size = UDim2.new(1, 0, 1, -(TITLEBAR_HEIGHT + 40))
 		uiScale.Scale = if vp.X < 520 then 0.92 else 1.0
 	else
-		windowGroup.Size = UDim2.new(0.90, 0, 0.86, 0)
-		contentHost.Position = UDim2.fromOffset(194, 48)
-		contentHost.Size = UDim2.new(1, -194, 1, -48)
-		uiScale.Scale = if vp.X < 1050 then 0.94 else 1.0
+		windowGroup.Size = UDim2.new(0.92, 0, 0.88, 0)
+		contentHost.Position = UDim2.fromOffset(SIDEBAR_WIDTH, TITLEBAR_HEIGHT)
+		contentHost.Size = UDim2.new(1, -SIDEBAR_WIDTH, 1, -TITLEBAR_HEIGHT)
+		uiScale.Scale = if vp.X < 1050 then 0.95 else 1.0
 	end
 end
 
@@ -132,7 +152,7 @@ function LaptopWindow.getActivePage(): PageId
 	return currentPage
 end
 
---- Registers a close callback invoked when the user presses Close or clicks the backdrop.
+--- Registers a close callback invoked when the user presses Close.
 function LaptopWindow.setOnCloseRequested(cb: () -> ())
 	onCloseRequested = cb
 end
@@ -159,7 +179,7 @@ function LaptopWindow.registerPage(
 	scroll.Visible = (pageId == currentPage)
 	scroll.Parent = host
 
-	Theme.addPadding(scroll, 14, 16)
+	Theme.addPadding(scroll, 16, 18)
 
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Vertical
@@ -208,8 +228,8 @@ function LaptopWindow.mount()
 	local bg = Instance.new("TextButton")
 	bg.Name = "ModalBackdrop"
 	bg.Size = UDim2.fromScale(1, 1)
-	bg.BackgroundColor3 = Color3.fromRGB(8, 10, 14)
-	bg.BackgroundTransparency = 0.35
+	bg.BackgroundColor3 = Color3.fromRGB(6, 9, 14)
+	bg.BackgroundTransparency = 0.28
 	bg.BorderSizePixel = 0
 	bg.Text = ""
 	bg.AutoButtonColor = false
@@ -220,7 +240,7 @@ function LaptopWindow.mount()
 	win.Name = "LaptopWindow"
 	win.AnchorPoint = Vector2.new(0.5, 0.5)
 	win.Position = UDim2.fromScale(0.5, 0.5)
-	win.Size = UDim2.new(0.90, 0, 0.86, 0)
+	win.Size = UDim2.new(0.92, 0, 0.88, 0)
 	win.BackgroundColor3 = Theme.Colors.Background
 	win.BorderSizePixel = 0
 	win.GroupTransparency = 1
@@ -230,20 +250,20 @@ function LaptopWindow.mount()
 	scale.Parent = win
 
 	local constraints = Instance.new("UISizeConstraint")
-	constraints.MinSize = Vector2.new(320, 420)
-	constraints.MaxSize = Vector2.new(1040, 680)
+	constraints.MinSize = Vector2.new(320, 440)
+	constraints.MaxSize = Vector2.new(1120, 720)
 	constraints.Parent = win
 
 	Theme.addCorner(win, Theme.Radii.Large)
-	Theme.addStroke(win, Theme.Colors.BorderLight, 1.5, 0.1)
-	Theme.addShadow(win, 0.3)
+	Theme.addStroke(win, Theme.Colors.BorderLight, 1.5, 0.15)
+	Theme.addShadow(win, 0.28)
 
 	-- Top OS Titlebar
 	local titleBar = Instance.new("Frame")
 	titleBar.Name = "TitleBar"
 	titleBar.BackgroundColor3 = Theme.Colors.Surface
 	titleBar.BorderSizePixel = 0
-	titleBar.Size = UDim2.new(1, 0, 0, 48)
+	titleBar.Size = UDim2.new(1, 0, 0, TITLEBAR_HEIGHT)
 	titleBar.Parent = win
 
 	local titleDivider = Instance.new("Frame")
@@ -258,8 +278,8 @@ function LaptopWindow.mount()
 	osBadge.Name = "OsBadge"
 	osBadge.BackgroundColor3 = Theme.Colors.Primary
 	osBadge.BorderSizePixel = 0
-	osBadge.Position = UDim2.fromOffset(14, 11)
-	osBadge.Size = UDim2.fromOffset(32, 26)
+	osBadge.Position = UDim2.fromOffset(14, 12)
+	osBadge.Size = UDim2.fromOffset(36, 30)
 	Theme.addCorner(osBadge, Theme.Radii.Small)
 	osBadge.Parent = titleBar
 
@@ -273,11 +293,11 @@ function LaptopWindow.mount()
 	osBadgeText.Parent = osBadge
 
 	local appTitle = Instance.new("TextLabel")
-	appTitle.Name = "AppTitle"
+	appTitle.Name = "BreadcrumbTitle"
 	appTitle.BackgroundTransparency = 1
-	appTitle.Position = UDim2.fromOffset(54, 7)
-	appTitle.Size = UDim2.new(0.45, -54, 0, 18)
-	appTitle.Text = "АВТОНОМЕР-ПРО"
+	appTitle.Position = UDim2.fromOffset(60, 9)
+	appTitle.Size = UDim2.new(0.48, -60, 0, 18)
+	appTitle.Text = "АВТОНОМЕР-ПРО  /  Обзор гаража"
 	appTitle.TextColor3 = Theme.Colors.TextPrimary
 	appTitle.Font = Theme.Fonts.Bold
 	appTitle.TextSize = 14
@@ -288,12 +308,12 @@ function LaptopWindow.mount()
 	local garageLbl = Instance.new("TextLabel")
 	garageLbl.Name = "GarageInfo"
 	garageLbl.BackgroundTransparency = 1
-	garageLbl.Position = UDim2.fromOffset(54, 25)
-	garageLbl.Size = UDim2.new(0.45, -54, 0, 14)
+	garageLbl.Position = UDim2.fromOffset(60, 29)
+	garageLbl.Size = UDim2.new(0.48, -60, 0, 14)
 	garageLbl.Text = "ГСК «Автолюбитель» · Онлайн"
 	garageLbl.TextColor3 = Theme.Colors.Success
 	garageLbl.Font = Theme.Fonts.SemiBold
-	garageLbl.TextSize = 10
+	garageLbl.TextSize = 11
 	garageLbl.TextXAlignment = Enum.TextXAlignment.Left
 	garageLbl.TextTruncate = Enum.TextTruncate.AtEnd
 	garageLbl.Parent = titleBar
@@ -302,8 +322,8 @@ function LaptopWindow.mount()
 	rightControls.Name = "RightControls"
 	rightControls.BackgroundTransparency = 1
 	rightControls.AnchorPoint = Vector2.new(1, 0.5)
-	rightControls.Position = UDim2.new(1, -12, 0.5, 0)
-	rightControls.Size = UDim2.new(0.52, 0, 0, 30)
+	rightControls.Position = UDim2.new(1, -14, 0.5, 0)
+	rightControls.Size = UDim2.new(0.52, 0, 0, 34)
 	rightControls.Parent = titleBar
 
 	local rightLayout = Instance.new("UIListLayout")
@@ -317,7 +337,7 @@ function LaptopWindow.mount()
 	local backBtn = UiWidgets.createButton({
 		name = "BackHomeButton",
 		text = "< Назад",
-		size = UDim2.fromOffset(74, 28),
+		size = UDim2.fromOffset(78, 30),
 		bgColor = Theme.Colors.SurfaceElevated,
 		textColor = Theme.Colors.TextPrimary,
 		borderColor = Theme.Colors.BorderLight,
@@ -331,25 +351,31 @@ function LaptopWindow.mount()
 	end)
 	backHomeButton = backBtn
 
+	local autoBadge, autoLbl = UiWidgets.createBadge("AutoPilotChip", "АВТО: ВЫКЛ", Theme.Colors.SurfaceMuted, Theme.Colors.TextMuted)
+	autoBadge.LayoutOrder = 1
+	autoBadge.Parent = rightControls
+	autoStatusBadge = autoBadge
+	autoStatusLabel = autoLbl
+
 	local loadBadge, _ = UiWidgets.createBadge("LoadingBadge", "Синхр...", Theme.Colors.InfoBg, Theme.Colors.Info)
-	loadBadge.LayoutOrder = 1
+	loadBadge.LayoutOrder = 2
 	loadBadge.Visible = false
 	loadBadge.Parent = rightControls
 
 	local balBadge, balLbl = UiWidgets.createBadge("BalanceChip", "0 ₽", Theme.Colors.SurfaceElevated, Theme.Colors.AccentAmber)
-	balBadge.LayoutOrder = 2
+	balBadge.LayoutOrder = 3
 	balLbl.TextSize = 13
 	balBadge.Parent = rightControls
 
 	local closeBtn = UiWidgets.createButton({
 		name = "CloseButton",
 		text = "X",
-		size = UDim2.fromOffset(32, 28),
+		size = UDim2.fromOffset(34, 30),
 		bgColor = Theme.Colors.DangerBg,
 		textColor = Theme.Colors.Danger,
 		borderColor = Theme.Colors.Danger,
 		textSize = 14,
-		layoutOrder = 3,
+		layoutOrder = 4,
 	})
 	closeBtn.button.Parent = rightControls
 	closeBtn.button.Activated:Connect(function()
@@ -360,29 +386,74 @@ function LaptopWindow.mount()
 		end
 	end)
 
-	-- Desktop Sidebar
+	-- Desktop Sidebar (structured navigation + footer card)
 	local sidebar = Instance.new("Frame")
 	sidebar.Name = "Sidebar"
 	sidebar.BackgroundColor3 = Theme.Colors.SurfaceMuted
 	sidebar.BorderSizePixel = 0
-	sidebar.Position = UDim2.fromOffset(0, 48)
-	sidebar.Size = UDim2.new(0, 194, 1, -48)
+	sidebar.Position = UDim2.fromOffset(0, TITLEBAR_HEIGHT)
+	sidebar.Size = UDim2.new(0, SIDEBAR_WIDTH, 1, -TITLEBAR_HEIGHT)
 	sidebar.Parent = win
 
-	Theme.addPadding(sidebar, 12, 10)
+	local navContainer = Instance.new("Frame")
+	navContainer.Name = "NavList"
+	navContainer.BackgroundTransparency = 1
+	navContainer.Size = UDim2.new(1, 0, 1, -86)
+	navContainer.Parent = sidebar
+
+	Theme.addPadding(navContainer, 14, 12)
 
 	local sideLayout = Instance.new("UIListLayout")
 	sideLayout.FillDirection = Enum.FillDirection.Vertical
 	sideLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	sideLayout.Padding = UDim.new(0, 6)
-	sideLayout.Parent = sidebar
+	sideLayout.Parent = navContainer
 
+	local navHeader = Instance.new("TextLabel")
+	navHeader.Name = "NavSectionHeader"
+	navHeader.BackgroundTransparency = 1
+	navHeader.Size = UDim2.new(1, 0, 0, 16)
+	navHeader.Text = "РАЗДЕЛЫ ПРОГРАММЫ"
+	navHeader.TextColor3 = Theme.Colors.TextMuted
+	navHeader.Font = Theme.Fonts.Bold
+	navHeader.TextSize = 10
+	navHeader.TextXAlignment = Enum.TextXAlignment.Left
+	navHeader.LayoutOrder = 0
+	navHeader.Parent = navContainer
+
+	local footerCard = Instance.new("Frame")
+	footerCard.Name = "SidebarFooter"
+	footerCard.AnchorPoint = Vector2.new(0, 1)
+	footerCard.Position = UDim2.new(0, 12, 1, -12)
+	footerCard.Size = UDim2.new(1, -24, 0, 68)
+	footerCard.BackgroundColor3 = Theme.Colors.Surface
+	footerCard.BorderSizePixel = 0
+	Theme.addCorner(footerCard, Theme.Radii.Small)
+	Theme.addStroke(footerCard, Theme.Colors.Border, 1, 0.25)
+	Theme.addPadding(footerCard, 8, 10)
+	footerCard.Parent = sidebar
+
+	local footLbl = Instance.new("TextLabel")
+	footLbl.Name = "FooterStatus"
+	footLbl.BackgroundTransparency = 1
+	footLbl.Size = UDim2.fromScale(1, 1)
+	footLbl.Text = "Сервер: авторизован\nЗакрыть окно: [Tab] или X"
+	footLbl.TextColor3 = Theme.Colors.TextMuted
+	footLbl.Font = Theme.Fonts.SemiBold
+	footLbl.TextSize = 10
+	footLbl.TextWrapped = true
+	footLbl.TextXAlignment = Enum.TextXAlignment.Left
+	footLbl.TextYAlignment = Enum.TextYAlignment.Center
+	footLbl.Parent = footerCard
+	sidebarFooterLabel = footLbl
+
+	-- Vertical sidebar divider lives directly on win so it never collides with UIListLayout
 	local sideDivider = Instance.new("Frame")
 	sideDivider.Name = "SidebarDivider"
 	sideDivider.BackgroundColor3 = Theme.Colors.Border
 	sideDivider.BorderSizePixel = 0
-	sideDivider.Position = UDim2.fromOffset(193, 48)
-	sideDivider.Size = UDim2.new(0, 1, 1, -48)
+	sideDivider.Position = UDim2.fromOffset(SIDEBAR_WIDTH - 1, TITLEBAR_HEIGHT)
+	sideDivider.Size = UDim2.new(0, 1, 1, -TITLEBAR_HEIGHT)
 	sideDivider.Parent = win
 
 	-- Mobile/Compact Horizontal Tab Bar
@@ -390,8 +461,8 @@ function LaptopWindow.mount()
 	tabBar.Name = "MobileTabBar"
 	tabBar.BackgroundColor3 = Theme.Colors.SurfaceMuted
 	tabBar.BorderSizePixel = 0
-	tabBar.Position = UDim2.fromOffset(0, 48)
-	tabBar.Size = UDim2.new(1, 0, 0, 38)
+	tabBar.Position = UDim2.fromOffset(0, TITLEBAR_HEIGHT)
+	tabBar.Size = UDim2.new(1, 0, 0, 40)
 	tabBar.CanvasSize = UDim2.fromOffset(0, 0)
 	tabBar.AutomaticCanvasSize = Enum.AutomaticSize.X
 	tabBar.ScrollBarThickness = 2
@@ -399,7 +470,7 @@ function LaptopWindow.mount()
 	tabBar.Visible = false
 	tabBar.Parent = win
 
-	Theme.addPadding(tabBar, 4, 8)
+	Theme.addPadding(tabBar, 5, 10)
 	local tabLayout = Instance.new("UIListLayout")
 	tabLayout.FillDirection = Enum.FillDirection.Horizontal
 	tabLayout.VerticalAlignment = Enum.VerticalAlignment.Center
@@ -408,25 +479,22 @@ function LaptopWindow.mount()
 	tabLayout.Parent = tabBar
 
 	for idx, item in NAV_ITEMS do
-		local sideBtn = UiWidgets.createButton({
+		local sideBtn = UiWidgets.createNavButton({
 			name = `Nav_{item.id}`,
-			text = item.title,
-			size = UDim2.new(1, 0, 0, 36),
-			bgColor = Theme.Colors.SurfaceMuted,
-			textColor = Theme.Colors.TextSecondary,
-			textSize = 13,
+			code = item.code,
+			title = item.title,
 			layoutOrder = idx,
+			onClick = function()
+				LaptopWindow.setActivePage(item.id)
+			end,
 		})
-		sideBtn.button.Parent = sidebar
-		sideBtn.button.Activated:Connect(function()
-			LaptopWindow.setActivePage(item.id)
-		end)
+		sideBtn.button.Parent = navContainer
 		sidebarButtons[item.id] = sideBtn
 
 		local topBtn = UiWidgets.createButton({
 			name = `Tab_{item.id}`,
 			text = item.shortTitle,
-			size = UDim2.fromOffset(82, 28),
+			size = UDim2.fromOffset(82, 30),
 			bgColor = Theme.Colors.SurfaceMuted,
 			textColor = Theme.Colors.TextSecondary,
 			textSize = 11,
@@ -443,8 +511,8 @@ function LaptopWindow.mount()
 	local host = Instance.new("Frame")
 	host.Name = "ContentHost"
 	host.BackgroundTransparency = 1
-	host.Position = UDim2.fromOffset(194, 48)
-	host.Size = UDim2.new(1, -194, 1, -48)
+	host.Position = UDim2.fromOffset(SIDEBAR_WIDTH, TITLEBAR_HEIGHT)
+	host.Size = UDim2.new(1, -SIDEBAR_WIDTH, 1, -TITLEBAR_HEIGHT)
 	host.ClipsDescendants = true
 	host.Parent = win
 
@@ -452,8 +520,8 @@ function LaptopWindow.mount()
 	local banner = Instance.new("Frame")
 	banner.Name = "InlineErrorBanner"
 	banner.AnchorPoint = Vector2.new(0.5, 1)
-	banner.Position = UDim2.new(0.5, 0, 1, -10)
-	banner.Size = UDim2.new(1, -24, 0, 32)
+	banner.Position = UDim2.new(0.5, 0, 1, -12)
+	banner.Size = UDim2.new(1, -28, 0, 36)
 	banner.BackgroundColor3 = Theme.Colors.DangerBg
 	banner.BorderSizePixel = 0
 	banner.Visible = false
@@ -488,12 +556,12 @@ function LaptopWindow.mount()
 	sidebarDivider = sideDivider
 	topTabBar = tabBar
 	contentHost = host
+	breadcrumbLabel = appTitle
 	titleGarageLabel = garageLbl
 	balanceChipLabel = balLbl
 	statusBanner = banner
 	statusBannerLabel = bannerLbl
 	loadingChip = loadBadge
-	closeButton = closeBtn.button
 
 	if unbindViewport then
 		unbindViewport()
@@ -523,16 +591,44 @@ function LaptopWindow.showStatusMessage(message: string, isError: boolean?)
 	end)
 end
 
---- Updates the window header & all mounted pages with the latest server state.
+--- Updates the window header, sidebar live badges, and all mounted pages from server state.
 function LaptopWindow.render(snapshot: ProfileSnapshot, autoRollActive: boolean, isBusy: boolean, garageNumberText: string?)
 	if balanceChipLabel then
 		balanceChipLabel.Text = Theme.formatCurrency(snapshot.balance)
 	end
 	if titleGarageLabel and garageNumberText then
-		titleGarageLabel.Text = `Бокс № {garageNumberText} · Синхронизация активна`
+		titleGarageLabel.Text = `Бокс № {garageNumberText} · Синхронизация с сервером активна`
 	end
 	if loadingChip then
 		loadingChip.Visible = isBusy
+	end
+	if autoStatusBadge and autoStatusLabel then
+		if autoRollActive then
+			autoStatusBadge.BackgroundColor3 = Theme.Colors.SuccessBg
+			autoStatusLabel.Text = "АВТО: ВКЛ"
+			autoStatusLabel.TextColor3 = Theme.Colors.Success
+		else
+			autoStatusBadge.BackgroundColor3 = Theme.Colors.SurfaceMuted
+			autoStatusLabel.Text = "АВТО: СТОП"
+			autoStatusLabel.TextColor3 = Theme.Colors.TextMuted
+		end
+	end
+
+	local colNav = sidebarButtons.Collection
+	if colNav then
+		colNav.setBadge(tostring(#snapshot.plates), Theme.Colors.InfoBg, Theme.Colors.Info)
+	end
+	local autoNav = sidebarButtons.Automation
+	if autoNav then
+		if autoRollActive then
+			autoNav.setBadge("ВКЛ", Theme.Colors.SuccessBg, Theme.Colors.Success)
+		else
+			autoNav.setBadge(nil)
+		end
+	end
+	if sidebarFooterLabel then
+		local boxTxt = garageNumberText or "—"
+		sidebarFooterLabel.Text = `Бокс № {boxTxt} · Всего круток: {Theme.formatNumber(snapshot.stats.totalRolled)}\nЗакрыть: [Tab] или кнопка X`
 	end
 
 	for _, entry in pages do
@@ -551,7 +647,7 @@ function LaptopWindow.open(garageNumberText: string?)
 	isVisibleState = true
 
 	if titleGarageLabel and garageNumberText then
-		titleGarageLabel.Text = `Бокс № {garageNumberText} · Синхронизация активна`
+		titleGarageLabel.Text = `Бокс № {garageNumberText} · Синхронизация с сервером активна`
 	end
 
 	screenGui.Enabled = true

@@ -93,7 +93,12 @@ function RollPage.mount(parentScroll: ScrollingFrame, cb: RollCallbacks)
 	end)
 
 	-- 1. Control & Power Selector Card
-	local controlCard, controlBody = UiWidgets.createSectionCard("RollControlCard", "Терминал выпуска номеров", 1)
+	local controlCard, controlBody = UiWidgets.createSectionCard(
+		"RollControlCard",
+		"Терминал выпуска номеров",
+		1,
+		"Выберите мощность серии. Выбитые номера попадают в коллекцию и сразу выставляются на стеллаж."
+	)
 	controlCard.Parent = parentScroll
 
 	local infoGrid = Instance.new("Frame")
@@ -164,7 +169,7 @@ function RollPage.mount(parentScroll: ScrollingFrame, cb: RollCallbacks)
 	local batchRow = Instance.new("Frame")
 	batchRow.Name = "BatchSelector"
 	batchRow.BackgroundTransparency = 1
-	batchRow.Size = UDim2.new(1, 0, 0, 36)
+	batchRow.Size = UDim2.new(1, 0, 0, 40)
 	batchRow.LayoutOrder = 3
 	batchRow.Parent = controlBody
 
@@ -209,7 +214,7 @@ function RollPage.mount(parentScroll: ScrollingFrame, cb: RollCallbacks)
 	local actionBtn = UiWidgets.createButton({
 		name = "RunRollButton",
 		text = "ЗАПУСТИТЬ КРУТКУ",
-		size = UDim2.new(1, 0, 0, 44),
+		size = UDim2.new(1, 0, 0, 46),
 		bgColor = Theme.Colors.Primary,
 		textColor = Theme.Colors.TextPrimary,
 		borderColor = Theme.Colors.Info,

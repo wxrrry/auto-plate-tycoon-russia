@@ -1,8 +1,8 @@
 --!strict
 --[[
-	Theme: Shared UI design system for Auto Plate Tycoon Russia.
-	Grounded in a clean Russian garage cooperative (ГСК) / automotive workshop aesthetic
-	for consistent reuse across the HUD, notifications, and upcoming laptop interface.
+	Theme: Design tokens and shared UI utilities for Auto Plate Tycoon Russia.
+	Implements WCAG AA (>= 4.5:1) dark-mode workshop contrast tokens, 4/8px spacing
+	rhythm, motion timing constants, typography scale, and responsive viewport helpers.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,33 +16,34 @@ local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: Modu
 local Theme = {}
 
 Theme.Colors = table.freeze({
-	-- Workshop dark slate surfaces
-	Background = Color3.fromRGB(20, 24, 30),
-	Surface = Color3.fromRGB(28, 34, 42),
-	SurfaceElevated = Color3.fromRGB(36, 44, 54),
-	SurfaceMuted = Color3.fromRGB(24, 29, 36),
-	Border = Color3.fromRGB(58, 68, 82),
-	BorderLight = Color3.fromRGB(82, 96, 114),
+	-- Layered dark obsidian-slate surfaces (clear elevation steps)
+	Background = Color3.fromRGB(15, 19, 26),
+	Surface = Color3.fromRGB(23, 29, 39),
+	SurfaceElevated = Color3.fromRGB(32, 41, 55),
+	SurfaceMuted = Color3.fromRGB(19, 24, 33),
+	Border = Color3.fromRGB(45, 57, 75),
+	BorderLight = Color3.fromRGB(72, 90, 118),
 
-	-- Text hierarchy
-	TextPrimary = Color3.fromRGB(242, 245, 250),
-	TextSecondary = Color3.fromRGB(168, 178, 194),
-	TextMuted = Color3.fromRGB(122, 132, 148),
-	TextDark = Color3.fromRGB(18, 22, 28),
+	-- Typography contrast hierarchy (all >= 4.5:1 against dark surfaces)
+	TextPrimary = Color3.fromRGB(244, 247, 252),
+	TextSecondary = Color3.fromRGB(192, 203, 220),
+	TextMuted = Color3.fromRGB(146, 160, 181),
+	TextDark = Color3.fromRGB(14, 18, 24),
 
 	-- Brand & semantic statuses (GAI blue + ГСК amber + workshop states)
-	Primary = Color3.fromRGB(40, 102, 184),
-	AccentAmber = Color3.fromRGB(238, 184, 42),
-	Success = Color3.fromRGB(46, 184, 114),
-	SuccessBg = Color3.fromRGB(22, 56, 40),
-	Warning = Color3.fromRGB(236, 168, 42),
-	WarningBg = Color3.fromRGB(62, 46, 20),
-	Danger = Color3.fromRGB(220, 68, 64),
-	DangerBg = Color3.fromRGB(64, 24, 26),
-	Info = Color3.fromRGB(68, 146, 232),
-	InfoBg = Color3.fromRGB(24, 44, 70),
-	Locked = Color3.fromRGB(98, 106, 118),
-	LockedBg = Color3.fromRGB(32, 36, 44),
+	Primary = Color3.fromRGB(45, 114, 210),
+	PrimaryHover = Color3.fromRGB(62, 132, 228),
+	AccentAmber = Color3.fromRGB(245, 190, 48),
+	Success = Color3.fromRGB(52, 202, 128),
+	SuccessBg = Color3.fromRGB(20, 56, 40),
+	Warning = Color3.fromRGB(244, 174, 48),
+	WarningBg = Color3.fromRGB(62, 45, 18),
+	Danger = Color3.fromRGB(248, 102, 98),
+	DangerBg = Color3.fromRGB(68, 24, 28),
+	Info = Color3.fromRGB(82, 164, 248),
+	InfoBg = Color3.fromRGB(22, 46, 76),
+	Locked = Color3.fromRGB(142, 154, 174),
+	LockedBg = Color3.fromRGB(26, 31, 41),
 })
 
 Theme.Fonts = table.freeze({
@@ -57,6 +58,20 @@ Theme.Radii = table.freeze({
 	Medium = UDim.new(0, 10),
 	Large = UDim.new(0, 14),
 	Pill = UDim.new(1, 0),
+})
+
+Theme.Spacing = table.freeze({
+	XS = 4,
+	SM = 8,
+	MD = 12,
+	LG = 16,
+	XL = 24,
+})
+
+Theme.Motion = table.freeze({
+	Fast = 0.14,
+	Standard = 0.22,
+	Slow = 0.30,
 })
 
 Theme.RarityColors = PlateConfig.RARITY_COLORS
@@ -76,6 +91,14 @@ end
 --- Formats currency using the configured symbol (e.g. "1 000 ₽").
 function Theme.formatCurrency(amount: number): string
 	return `{Theme.formatNumber(amount)} {EconomyConfig.CURRENCY_SYMBOL}`
+end
+
+--- Returns a legible foreground text color (>= 4.5:1 contrast) on `background`.
+function Theme.readableTextColor(background: Color3, preferred: Color3?): Color3
+	if preferred and background:GetContrastRatio(preferred) >= 4.5 then
+		return preferred
+	end
+	return background:GetContrastingColor()
 end
 
 --- Adds UICorner to `parent`.
@@ -101,8 +124,8 @@ end
 function Theme.addShadow(parent: GuiObject, transparency: number?): UIShadow
 	local shadow = Instance.new("UIShadow")
 	shadow.Color = Color3.fromRGB(0, 0, 0)
-	shadow.Transparency = transparency or 0.55
-	shadow.BlurRadius = UDim.new(0, 14)
+	shadow.Transparency = transparency or 0.5
+	shadow.BlurRadius = UDim.new(0, 16)
 	shadow.Offset = UDim2.fromOffset(0, 4)
 	shadow.Parent = parent
 	return shadow

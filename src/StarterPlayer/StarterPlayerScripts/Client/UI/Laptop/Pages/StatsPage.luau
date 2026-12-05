@@ -49,7 +49,12 @@ function StatsPage.mount(parentScroll: ScrollingFrame)
 	mounted = true
 
 	-- 1. Core Economy & Activity KPIs
-	local kpiCard, kpiBody = UiWidgets.createSectionCard("StatsKpis", "Общие показатели профиля", 1)
+	local kpiCard, kpiBody = UiWidgets.createSectionCard(
+		"StatsKpis",
+		"Общие показатели профиля",
+		1,
+		"Реальные серверные данные о крутках, затратах и доходах с продаж."
+	)
 	kpiCard.Parent = parentScroll
 
 	local grid = Instance.new("Frame")
@@ -59,7 +64,7 @@ function StatsPage.mount(parentScroll: ScrollingFrame)
 	grid.Parent = kpiBody
 
 	local gridLayout = Instance.new("UIGridLayout")
-	gridLayout.CellSize = UDim2.new(0.5, -5, 0, 74)
+	gridLayout.CellSize = UDim2.new(0.5, -5, 0, 78)
 	gridLayout.CellPadding = UDim2.fromOffset(8, 8)
 	gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	gridLayout.Parent = grid

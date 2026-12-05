@@ -1,9 +1,11 @@
 --!strict
 --[[
-	UiWidgets: Reusable UI building blocks for the Garage PC application
-	so every page shares identical cards, buttons, badges, stat tiles,
-	and interactive states without duplicated styling code.
+	UiWidgets: Polished reusable UI components for Autonomer-Pro following
+	UI/UX Pro Max design discipline: smooth non-jittering hover/press transitions,
+	4/8px spacing rhythm, structured card headers, accented KPI tiles, and nav items.
 ]]
+
+local TweenService = game:GetService("TweenService")
 
 local Theme = require(script.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
 
@@ -13,6 +15,12 @@ export type ButtonHandle = {
 	setStyle: (text: string, bgColor: Color3, textColor: Color3?, borderColor: Color3?, enabled: boolean?) -> (),
 }
 
+export type NavButtonHandle = {
+	button: TextButton,
+	setSelected: (selected: boolean) -> (),
+	setBadge: (text: string?, bgColor: Color3?, textColor: Color3?) -> (),
+}
+
 export type StatTileHandle = {
 	frame: Frame,
 	valueLabel: TextLabel,
@@ -20,9 +28,20 @@ export type StatTileHandle = {
 	setValues: (valueText: string, subText: string?) -> (),
 }
 
+local HOVER_TWEEN = TweenInfo.new(Theme.Motion.Fast, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
 local UiWidgets = {}
 
---- Creates a styled, rounded interactive TextButton with an imperative update helper.
+local function liftColor(color: Color3, amount: number): Color3
+	return color:Lerp(Color3.fromRGB(255, 255, 255), amount)
+end
+
+local function pressColor(color: Color3, amount: number): Color3
+	return color:Lerp(Color3.fromRGB(0, 0, 0), amount)
+end
+
+--- Creates a tactile interactive button with smooth TweenService hover/press feedback
+--- and zero layout shift.
 function UiWidgets.createButton(options: {
 	name: string,
 	text: string,
@@ -33,20 +52,58 @@ function UiWidgets.createButton(options: {
 	textSize: number?,
 	layoutOrder: number?,
 }): ButtonHandle
+	local restBg = options.bgColor or Theme.Colors.Primary
+	local restBorder = options.borderColor or Theme.Colors.BorderLight
+	local isInteractable = true
+	local activeTween: Tween? = nil
+
 	local btn = Instance.new("TextButton")
 	btn.Name = options.name
-	btn.Size = options.size or UDim2.new(1, 0, 0, 36)
-	btn.BackgroundColor3 = options.bgColor or Theme.Colors.Primary
+	btn.Size = options.size or UDim2.new(1, 0, 0, 38)
+	btn.BackgroundColor3 = restBg
 	btn.TextColor3 = options.textColor or Theme.Colors.TextPrimary
 	btn.Font = Theme.Fonts.Bold
 	btn.TextSize = options.textSize or 13
 	btn.Text = options.text
-	btn.AutoButtonColor = true
+	btn.AutoButtonColor = false
 	btn.BorderSizePixel = 0
 	btn.LayoutOrder = options.layoutOrder or 0
 
 	Theme.addCorner(btn, Theme.Radii.Small)
-	local stroke = Theme.addStroke(btn, options.borderColor or Theme.Colors.BorderLight, 1, 0.2)
+	local stroke = Theme.addStroke(btn, restBorder, 1, 0.18)
+
+	local function animateBg(target: Color3)
+		if activeTween then
+			activeTween:Cancel()
+		end
+		local tween = TweenService:Create(btn, HOVER_TWEEN, { BackgroundColor3 = target })
+		activeTween = tween
+		tween:Play()
+	end
+
+	btn.MouseEnter:Connect(function()
+		if isInteractable then
+			animateBg(liftColor(restBg, 0.12))
+			stroke.Transparency = 0
+		end
+	end)
+
+	btn.MouseLeave:Connect(function()
+		animateBg(restBg)
+		stroke.Transparency = if isInteractable then 0.18 else 0.45
+	end)
+
+	btn.MouseButton1Down:Connect(function()
+		if isInteractable then
+			animateBg(pressColor(restBg, 0.14))
+		end
+	end)
+
+	btn.MouseButton1Up:Connect(function()
+		if isInteractable then
+			animateBg(liftColor(restBg, 0.10))
+		end
+	end)
 
 	local function setStyle(
 		text: string,
@@ -55,20 +112,168 @@ function UiWidgets.createButton(options: {
 		borderColor: Color3?,
 		enabled: boolean?
 	)
-		local isEnabled = if enabled == nil then true else enabled
+		isInteractable = if enabled == nil then true else enabled
+		restBg = bgColor
+		restBorder = borderColor or Theme.Colors.BorderLight
+		if activeTween then
+			activeTween:Cancel()
+			activeTween = nil
+		end
 		btn.Text = text
-		btn.BackgroundColor3 = bgColor
+		btn.BackgroundColor3 = restBg
 		btn.TextColor3 = textColor or Theme.Colors.TextPrimary
-		btn.Active = isEnabled
-		btn.AutoButtonColor = isEnabled
-		stroke.Color = borderColor or Theme.Colors.BorderLight
-		stroke.Transparency = if isEnabled then 0.15 else 0.45
+		btn.Active = isInteractable
+		stroke.Color = restBorder
+		stroke.Transparency = if isInteractable then 0.18 else 0.45
 	end
 
 	return {
 		button = btn,
 		stroke = stroke,
 		setStyle = setStyle,
+	}
+end
+
+--- Creates a sidebar navigation button with active accent bar, tag chip, and live status badge.
+function UiWidgets.createNavButton(options: {
+	name: string,
+	code: string,
+	title: string,
+	layoutOrder: number,
+	onClick: () -> (),
+}): NavButtonHandle
+	local isSelected = false
+	local hoverTween: Tween? = nil
+
+	local btn = Instance.new("TextButton")
+	btn.Name = options.name
+	btn.Size = UDim2.new(1, 0, 0, 42)
+	btn.BackgroundColor3 = Theme.Colors.SurfaceMuted
+	btn.BorderSizePixel = 0
+	btn.Text = ""
+	btn.AutoButtonColor = false
+	btn.LayoutOrder = options.layoutOrder
+
+	Theme.addCorner(btn, Theme.Radii.Small)
+	local stroke = Theme.addStroke(btn, Theme.Colors.Border, 1, 0.65)
+
+	local activeBar = Instance.new("Frame")
+	activeBar.Name = "ActiveBar"
+	activeBar.Size = UDim2.new(0, 3, 0.62, 0)
+	activeBar.Position = UDim2.new(0, 3, 0.19, 0)
+	activeBar.BackgroundColor3 = Theme.Colors.Info
+	activeBar.BorderSizePixel = 0
+	activeBar.Visible = false
+	Theme.addCorner(activeBar, Theme.Radii.Pill)
+	activeBar.Parent = btn
+
+	local codeBox = Instance.new("Frame")
+	codeBox.Name = "CodeTag"
+	codeBox.Size = UDim2.fromOffset(26, 22)
+	codeBox.Position = UDim2.new(0, 12, 0.5, -11)
+	codeBox.BackgroundColor3 = Theme.Colors.SurfaceElevated
+	codeBox.BorderSizePixel = 0
+	Theme.addCorner(codeBox, Theme.Radii.Small)
+	codeBox.Parent = btn
+
+	local codeLabel = Instance.new("TextLabel")
+	codeLabel.BackgroundTransparency = 1
+	codeLabel.Size = UDim2.fromScale(1, 1)
+	codeLabel.Text = options.code
+	codeLabel.TextColor3 = Theme.Colors.TextSecondary
+	codeLabel.Font = Theme.Fonts.Mono
+	codeLabel.TextSize = 10
+	codeLabel.Parent = codeBox
+
+	local titleLabel = Instance.new("TextLabel")
+	titleLabel.Name = "TitleLabel"
+	titleLabel.BackgroundTransparency = 1
+	titleLabel.Position = UDim2.fromOffset(45, 0)
+	titleLabel.Size = UDim2.new(1, -92, 1, 0)
+	titleLabel.Text = options.title
+	titleLabel.TextColor3 = Theme.Colors.TextSecondary
+	titleLabel.Font = Theme.Fonts.SemiBold
+	titleLabel.TextSize = 13
+	titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+	titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	titleLabel.Parent = btn
+
+	local badgeFrame = Instance.new("Frame")
+	badgeFrame.Name = "NavBadge"
+	badgeFrame.AnchorPoint = Vector2.new(1, 0.5)
+	badgeFrame.Position = UDim2.new(1, -8, 0.5, 0)
+	badgeFrame.AutomaticSize = Enum.AutomaticSize.X
+	badgeFrame.Size = UDim2.fromOffset(0, 18)
+	badgeFrame.BackgroundColor3 = Theme.Colors.SurfaceElevated
+	badgeFrame.BorderSizePixel = 0
+	badgeFrame.Visible = false
+	Theme.addCorner(badgeFrame, Theme.Radii.Small)
+	Theme.addPadding(badgeFrame, 1, 6)
+	badgeFrame.Parent = btn
+
+	local badgeLabel = Instance.new("TextLabel")
+	badgeLabel.Name = "Text"
+	badgeLabel.BackgroundTransparency = 1
+	badgeLabel.AutomaticSize = Enum.AutomaticSize.X
+	badgeLabel.Size = UDim2.fromScale(0, 1)
+	badgeLabel.Text = ""
+	badgeLabel.TextColor3 = Theme.Colors.TextPrimary
+	badgeLabel.Font = Theme.Fonts.Bold
+	badgeLabel.TextSize = 10
+	badgeLabel.Parent = badgeFrame
+
+	local function getRestBg(): Color3
+		return if isSelected then Theme.Colors.SurfaceElevated else Theme.Colors.SurfaceMuted
+	end
+
+	local function animBg(target: Color3)
+		if hoverTween then
+			hoverTween:Cancel()
+		end
+		local tw = TweenService:Create(btn, HOVER_TWEEN, { BackgroundColor3 = target })
+		hoverTween = tw
+		tw:Play()
+	end
+
+	btn.MouseEnter:Connect(function()
+		if not isSelected then
+			animBg(liftColor(Theme.Colors.SurfaceMuted, 0.07))
+		end
+	end)
+
+	btn.MouseLeave:Connect(function()
+		animBg(getRestBg())
+	end)
+
+	btn.Activated:Connect(options.onClick)
+
+	local function setSelected(selected: boolean)
+		isSelected = selected
+		activeBar.Visible = selected
+		btn.BackgroundColor3 = getRestBg()
+		stroke.Color = if selected then Theme.Colors.Primary else Theme.Colors.Border
+		stroke.Transparency = if selected then 0.1 else 0.65
+		codeBox.BackgroundColor3 = if selected then Theme.Colors.Primary else Theme.Colors.SurfaceElevated
+		codeLabel.TextColor3 = if selected then Theme.Colors.TextPrimary else Theme.Colors.TextMuted
+		titleLabel.TextColor3 = if selected then Theme.Colors.TextPrimary else Theme.Colors.TextSecondary
+		titleLabel.Font = if selected then Theme.Fonts.Bold else Theme.Fonts.SemiBold
+	end
+
+	local function setBadge(text: string?, bgColor: Color3?, textColor: Color3?)
+		if not text or #text == 0 then
+			badgeFrame.Visible = false
+			return
+		end
+		badgeLabel.Text = text
+		badgeFrame.BackgroundColor3 = bgColor or Theme.Colors.SurfaceElevated
+		badgeLabel.TextColor3 = textColor or Theme.Colors.TextPrimary
+		badgeFrame.Visible = true
+	end
+
+	return {
+		button = btn,
+		setSelected = setSelected,
+		setBadge = setBadge,
 	}
 end
 
@@ -79,10 +284,10 @@ function UiWidgets.createBadge(name: string, text: string, bgColor: Color3, text
 	frame.BackgroundColor3 = bgColor
 	frame.BorderSizePixel = 0
 	frame.AutomaticSize = Enum.AutomaticSize.X
-	frame.Size = UDim2.fromOffset(0, 22)
+	frame.Size = UDim2.fromOffset(0, 24)
 
 	Theme.addCorner(frame, Theme.Radii.Small)
-	Theme.addPadding(frame, 2, 8)
+	Theme.addPadding(frame, 2, 9)
 
 	local lbl = Instance.new("TextLabel")
 	lbl.Name = "Label"
@@ -98,8 +303,13 @@ function UiWidgets.createBadge(name: string, text: string, bgColor: Color3, text
 	return frame, lbl
 end
 
---- Creates a section surface card with optional title and vertical auto-layout body.
-function UiWidgets.createSectionCard(name: string, titleText: string?, layoutOrder: number?): (Frame, Frame)
+--- Creates a section surface card with optional title/subtitle and consistent spacing.
+function UiWidgets.createSectionCard(
+	name: string,
+	titleText: string?,
+	layoutOrder: number?,
+	subtitleText: string?
+): (Frame, Frame)
 	local card = Instance.new("Frame")
 	card.Name = name
 	card.BackgroundColor3 = Theme.Colors.Surface
@@ -109,16 +319,30 @@ function UiWidgets.createSectionCard(name: string, titleText: string?, layoutOrd
 	card.LayoutOrder = layoutOrder or 0
 
 	Theme.addCorner(card, Theme.Radii.Medium)
-	Theme.addStroke(card, Theme.Colors.Border, 1, 0.15)
-	Theme.addPadding(card, 12, 14)
+	Theme.addStroke(card, Theme.Colors.Border, 1, 0.1)
+	Theme.addPadding(card, 14, 16)
 
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Vertical
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 8)
+	layout.Padding = UDim.new(0, 10)
 	layout.Parent = card
 
 	if titleText and #titleText > 0 then
+		local headBox = Instance.new("Frame")
+		headBox.Name = "CardHeader"
+		headBox.BackgroundTransparency = 1
+		headBox.Size = UDim2.new(1, 0, 0, 0)
+		headBox.AutomaticSize = Enum.AutomaticSize.Y
+		headBox.LayoutOrder = 0
+		headBox.Parent = card
+
+		local headLayout = Instance.new("UIListLayout")
+		headLayout.FillDirection = Enum.FillDirection.Vertical
+		headLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		headLayout.Padding = UDim.new(0, 2)
+		headLayout.Parent = headBox
+
 		local title = Instance.new("TextLabel")
 		title.Name = "CardTitle"
 		title.BackgroundTransparency = 1
@@ -126,10 +350,26 @@ function UiWidgets.createSectionCard(name: string, titleText: string?, layoutOrd
 		title.Text = titleText
 		title.TextColor3 = Theme.Colors.TextPrimary
 		title.Font = Theme.Fonts.Bold
-		title.TextSize = 14
+		title.TextSize = 15
 		title.TextXAlignment = Enum.TextXAlignment.Left
-		title.LayoutOrder = 0
-		title.Parent = card
+		title.LayoutOrder = 1
+		title.Parent = headBox
+
+		if subtitleText and #subtitleText > 0 then
+			local sub = Instance.new("TextLabel")
+			sub.Name = "CardSubtitle"
+			sub.BackgroundTransparency = 1
+			sub.Size = UDim2.new(1, 0, 0, 0)
+			sub.AutomaticSize = Enum.AutomaticSize.Y
+			sub.TextWrapped = true
+			sub.Text = subtitleText
+			sub.TextColor3 = Theme.Colors.TextMuted
+			sub.Font = Theme.Fonts.Regular
+			sub.TextSize = 11
+			sub.TextXAlignment = Enum.TextXAlignment.Left
+			sub.LayoutOrder = 2
+			sub.Parent = headBox
+		end
 	end
 
 	local body = Instance.new("Frame")
@@ -149,23 +389,40 @@ function UiWidgets.createSectionCard(name: string, titleText: string?, layoutOrd
 	return card, body
 end
 
---- Creates a concise KPI metric tile for Home and Stats screens.
+--- Creates a concise KPI metric tile with left accent indicator for Home and Stats screens.
 function UiWidgets.createStatTile(
 	name: string,
 	titleText: string,
 	accentColor: Color3?,
 	layoutOrder: number?
 ): StatTileHandle
+	local resolvedAccent = accentColor or Theme.Colors.BorderLight
+
 	local tile = Instance.new("Frame")
 	tile.Name = name
 	tile.BackgroundColor3 = Theme.Colors.SurfaceElevated
 	tile.BorderSizePixel = 0
-	tile.Size = UDim2.fromOffset(180, 74)
+	tile.Size = UDim2.fromOffset(180, 78)
 	tile.LayoutOrder = layoutOrder or 0
 
 	Theme.addCorner(tile, Theme.Radii.Small)
-	Theme.addStroke(tile, accentColor or Theme.Colors.Border, 1, if accentColor then 0.35 else 0.18)
-	Theme.addPadding(tile, 8, 10)
+	Theme.addStroke(tile, Theme.Colors.Border, 1, 0.1)
+
+	local accentBar = Instance.new("Frame")
+	accentBar.Name = "AccentStripe"
+	accentBar.Size = UDim2.new(0, 3, 1, -14)
+	accentBar.Position = UDim2.fromOffset(6, 7)
+	accentBar.BackgroundColor3 = resolvedAccent
+	accentBar.BorderSizePixel = 0
+	Theme.addCorner(accentBar, Theme.Radii.Pill)
+	accentBar.Parent = tile
+
+	local inner = Instance.new("Frame")
+	inner.Name = "Content"
+	inner.BackgroundTransparency = 1
+	inner.Position = UDim2.fromOffset(16, 8)
+	inner.Size = UDim2.new(1, -24, 1, -16)
+	inner.Parent = tile
 
 	local title = Instance.new("TextLabel")
 	title.Name = "Title"
@@ -177,25 +434,25 @@ function UiWidgets.createStatTile(
 	title.TextSize = 11
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextTruncate = Enum.TextTruncate.AtEnd
-	title.Parent = tile
+	title.Parent = inner
 
 	local val = Instance.new("TextLabel")
 	val.Name = "Value"
 	val.BackgroundTransparency = 1
 	val.Position = UDim2.fromOffset(0, 18)
-	val.Size = UDim2.new(1, 0, 0, 22)
+	val.Size = UDim2.new(1, 0, 0, 24)
 	val.Text = "—"
-	val.TextColor3 = accentColor or Theme.Colors.TextPrimary
+	val.TextColor3 = Theme.Colors.TextPrimary
 	val.Font = Theme.Fonts.Bold
 	val.TextSize = 17
 	val.TextXAlignment = Enum.TextXAlignment.Left
 	val.TextTruncate = Enum.TextTruncate.AtEnd
-	val.Parent = tile
+	val.Parent = inner
 
 	local sub = Instance.new("TextLabel")
 	sub.Name = "Sub"
 	sub.BackgroundTransparency = 1
-	sub.Position = UDim2.fromOffset(0, 42)
+	sub.Position = UDim2.fromOffset(0, 44)
 	sub.Size = UDim2.new(1, 0, 0, 14)
 	sub.Text = ""
 	sub.TextColor3 = Theme.Colors.TextSecondary
@@ -203,7 +460,7 @@ function UiWidgets.createStatTile(
 	sub.TextSize = 10
 	sub.TextXAlignment = Enum.TextXAlignment.Left
 	sub.TextTruncate = Enum.TextTruncate.AtEnd
-	sub.Parent = tile
+	sub.Parent = inner
 
 	return {
 		frame = tile,
@@ -220,7 +477,7 @@ end
 function UiWidgets.createProgressBar(name: string, height: number?, fillColor: Color3?): (Frame, (number) -> ())
 	local track = Instance.new("Frame")
 	track.Name = name
-	track.BackgroundColor3 = Theme.Colors.SurfaceMuted
+	track.BackgroundColor3 = Theme.Colors.Background
 	track.BorderSizePixel = 0
 	track.Size = UDim2.new(1, 0, 0, height or 8)
 

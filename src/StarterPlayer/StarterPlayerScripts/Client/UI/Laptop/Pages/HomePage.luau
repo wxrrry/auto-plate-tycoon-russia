@@ -75,7 +75,12 @@ function HomePage.mount(parentScroll: ScrollingFrame, cb: HomeCallbacks)
 	callbacks = cb
 
 	-- 1. KPI Summary Grid
-	local summaryCard, summaryBody = UiWidgets.createSectionCard("HomeSummary", "Сводка гаража", 1)
+	local summaryCard, summaryBody = UiWidgets.createSectionCard(
+		"HomeSummary",
+		"Сводка гаража",
+		1,
+		"Ключевые показатели профиля, мощность оборудования и статус автоматизации."
+	)
 	summaryCard.Parent = parentScroll
 
 	local grid = Instance.new("Frame")
@@ -87,7 +92,7 @@ function HomePage.mount(parentScroll: ScrollingFrame, cb: HomeCallbacks)
 	grid.Parent = summaryBody
 
 	local gridLayout = Instance.new("UIGridLayout")
-	gridLayout.CellSize = UDim2.new(0.5, -5, 0, 74)
+	gridLayout.CellSize = UDim2.new(0.5, -5, 0, 78)
 	gridLayout.CellPadding = UDim2.fromOffset(8, 8)
 	gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	gridLayout.Parent = grid
@@ -117,7 +122,12 @@ function HomePage.mount(parentScroll: ScrollingFrame, cb: HomeCallbacks)
 	tileAutoSell = tAs
 
 	-- 2. Quick Actions Bar
-	local actionsCard, actionsBody = UiWidgets.createSectionCard("HomeActions", "Доступные действия", 2)
+	local actionsCard, actionsBody = UiWidgets.createSectionCard(
+		"HomeActions",
+		"Быстрое управление",
+		2,
+		"Запускайте крутку сразу или перейдите в нужный модуль программы."
+	)
 	actionsCard.Parent = parentScroll
 
 	local btnWrap = Instance.new("Frame")
@@ -128,7 +138,7 @@ function HomePage.mount(parentScroll: ScrollingFrame, cb: HomeCallbacks)
 	btnWrap.Parent = actionsBody
 
 	local btnGrid = Instance.new("UIGridLayout")
-	btnGrid.CellSize = UDim2.new(0.5, -5, 0, 38)
+	btnGrid.CellSize = UDim2.new(0.5, -5, 0, 42)
 	btnGrid.CellPadding = UDim2.fromOffset(8, 8)
 	btnGrid.SortOrder = Enum.SortOrder.LayoutOrder
 	btnGrid.Parent = btnWrap
