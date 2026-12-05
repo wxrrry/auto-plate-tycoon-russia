@@ -1,0 +1,409 @@
+--!strict
+--[[
+	ProfileSchema: Player profile template, deep cloning, DataStore-safe validation,
+	reconciliation, and versioned schema migration pipeline for ProfileStore.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local TypesFolder = Shared:WaitForChild("Types")
+local ConfigFolder = Shared:WaitForChild("Config")
+local PlatesFolder = Shared:WaitForChild("Plates")
+local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
+local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
+local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
+local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
+
+export type PlayerProfile = GameTypes.PlayerProfile
+export type PlateRecord = GameTypes.PlateRecord
+export type PlatePlacement = GameTypes.PlatePlacement
+export type ProfileSnapshot = GameTypes.ProfileSnapshot
+
+local ProfileSchema = {}
+
+local function isFiniteNonNegInt(value: unknown): boolean
+	if typeof(value) ~= "number" then
+		return false
+	end
+	local n = value :: number
+	return n == n and math.abs(n) ~= math.huge and n >= 0 and n == math.floor(n)
+end
+
+local function sanitizeString(value: unknown, maxLen: number): string?
+	if typeof(value) ~= "string" then
+		return nil
+	end
+	local str = value :: string
+	if #str == 0 or #str > maxLen then
+		return nil
+	end
+	if not utf8.len(str) then
+		return nil
+	end
+	return str
+end
+
+local function sanitizeNumber(value: unknown, defaultValue: number, minVal: number, maxVal: number, roundInt: boolean): number
+	if typeof(value) ~= "number" then
+		return defaultValue
+	end
+	local n = value :: number
+	if n ~= n or math.abs(n) == math.huge then
+		return defaultValue
+	end
+	if roundInt then
+		n = math.floor(n)
+	end
+	return math.clamp(n, minVal, maxVal)
+end
+
+--- Recursive deep clone for plain Luau data tables.
+function ProfileSchema.deepClone<T>(value: T): T
+	if typeof(value) ~= "table" then
+		return value
+	end
+	local copy: { [any]: any } = {}
+	for k, v in value :: { [any]: any } do
+		copy[k] = ProfileSchema.deepClone(v)
+	end
+	return (copy :: any) :: T
+end
+
+--- Creates a fresh default PlayerProfile (with timestamps stamped to `now`).
+function ProfileSchema.createDefault(now: number): PlayerProfile
+	return {
+		dataVersion = ProfileConfig.DATA_VERSION,
+		balance = EconomyConfig.STARTING_BALANCE,
+		xp = ProfileConfig.STARTING_XP,
+		level = ProfileConfig.STARTING_LEVEL,
+		nextPlateSeq = 1,
+		plates = {},
+		garageRackPlacements = {},
+		wallPlacements = {},
+		upgrades = {
+			multiRoll = 1,
+			autoRoll = 0,
+			autoSell = 0,
+		},
+		unlocks = {
+			autoRoll = false,
+			autoSell = false,
+		},
+		automation = {
+			selectedRollCount = 1,
+			autoSellEnabled = false,
+			autoSellRarities = {
+				Common = true,
+			},
+		},
+		achievements = {},
+		stats = {
+			totalRolled = 0,
+			totalEarned = 0,
+			totalSpent = 0,
+			totalSold = 0,
+			createdAt = now,
+			lastLoginAt = now,
+		},
+	}
+end
+
+--- Template passed to ProfileStore.New(). ProfileStore deep-copies this on first join.
+--- Keep `autoSellRarities` empty in the template so Profile:Reconcile() never re-enables
+--- a rarity the player intentionally unchecked; new profiles receive Common = true below.
+function ProfileSchema.createTemplate(): PlayerProfile
+	local tpl = ProfileSchema.createDefault(0)
+	tpl.automation.autoSellRarities = {}
+	return tpl
+end
+
+local function sanitizePlates(rawPlates: unknown): ({ PlateRecord }, { [string]: boolean })
+	local cleanPlates: { PlateRecord } = {}
+	local validIds: { [string]: boolean } = {}
+
+	if typeof(rawPlates) ~= "table" then
+		return cleanPlates, validIds
+	end
+
+	for _, item in rawPlates :: { unknown } do
+		if typeof(item) ~= "table" then
+			continue
+		end
+		local raw = item :: { [string]: unknown }
+		local id = sanitizeString(raw.id, 48)
+		local letters = sanitizeString(raw.letters, 8)
+		local digits = sanitizeString(raw.digits, 8)
+		local region = sanitizeString(raw.region, 8)
+		local rarity = sanitizeString(raw.rarity, 32) or "Common"
+		if not EconomyConfig.RARITIES[rarity] then
+			rarity = "Common"
+		end
+
+		if id and not validIds[id] and letters and digits and region then
+			local rolledAt = sanitizeNumber(raw.rolledAt, 0, 0, 10_000_000_000, true)
+			local locked = if typeof(raw.locked) == "boolean" then (raw.locked :: boolean) else false
+			validIds[id] = true
+			table.insert(cleanPlates, {
+				id = id,
+				text = PlateFormatter.formatMain(letters, digits),
+				letters = letters,
+				digits = digits,
+				region = region,
+				rarity = rarity,
+				rolledAt = rolledAt,
+				locked = locked,
+				placement = nil,
+			})
+		end
+	end
+
+	return cleanPlates, validIds
+end
+
+local function sanitizePlacements(
+	rawMap: unknown,
+	maxSlots: number,
+	validPlateIds: { [string]: boolean },
+	alreadyAssigned: { [string]: boolean }
+): { [string]: string }
+	local clean: { [string]: string } = {}
+	if typeof(rawMap) ~= "table" then
+		return clean
+	end
+
+	for k, v in rawMap :: { [unknown]: unknown } do
+		local slotNum: number? = nil
+		if typeof(k) == "string" then
+			slotNum = tonumber(k)
+		elseif typeof(k) == "number" then
+			slotNum = k
+		end
+
+		if slotNum and isFiniteNonNegInt(slotNum) and slotNum >= 1 and slotNum <= maxSlots then
+			local plateId = sanitizeString(v, 48)
+			if plateId and validPlateIds[plateId] and not alreadyAssigned[plateId] then
+				local keyStr = tostring(slotNum)
+				if not clean[keyStr] then
+					clean[keyStr] = plateId
+					alreadyAssigned[plateId] = true
+				end
+			end
+		end
+	end
+
+	return clean
+end
+
+local function sanitizeIntMap(rawMap: unknown, maxKeyLen: number): { [string]: number }
+	local clean: { [string]: number } = {}
+	if typeof(rawMap) ~= "table" then
+		return clean
+	end
+	for k, v in rawMap :: { [unknown]: unknown } do
+		local key = sanitizeString(k, maxKeyLen)
+		if key and typeof(v) == "number" then
+			clean[key] = sanitizeNumber(v, 0, 0, 1_000_000_000, true)
+		end
+	end
+	return clean
+end
+
+local function sanitizeAutoSellRarities(rawMap: unknown, autoSellLevel: number, isNewProfile: boolean): { [string]: boolean }
+	local levelSpec = EconomyConfig.AUTO_SELL_LEVELS[autoSellLevel] or EconomyConfig.AUTO_SELL_LEVELS[1]
+	local clean: { [string]: boolean } = {}
+
+	if typeof(rawMap) == "table" then
+		for k, v in rawMap :: { [unknown]: unknown } do
+			if typeof(k) == "string" and typeof(v) == "boolean" and v == true then
+				local raritySpec = EconomyConfig.RARITIES[k]
+				-- Hard safety guard: never allow Epic/Legendary in auto-sell filter
+				if raritySpec and raritySpec.autoSellAllowed and (autoSellLevel == 0 or levelSpec.allowedRarities[k] == true) then
+					clean[k] = true
+				end
+			end
+		end
+	end
+
+	if isNewProfile and next(clean) == nil then
+		clean.Common = true
+	end
+
+	return clean
+end
+
+--- Reconciles and validates all profile fields against current invariants.
+function ProfileSchema.reconcileAndSanitize(raw: unknown, now: number): PlayerProfile
+	local defaults = ProfileSchema.createDefault(now)
+	if typeof(raw) ~= "table" then
+		return defaults
+	end
+
+	local src = raw :: { [string]: unknown }
+	local cleanPlates, validPlateIds = sanitizePlates(src.plates)
+	local assignedPlates: { [string]: boolean } = {}
+
+	local rackPlacements = sanitizePlacements(
+		src.garageRackPlacements,
+		ProfileConfig.MAX_RACK_SLOTS,
+		validPlateIds,
+		assignedPlates
+	)
+	local wallPlacements = sanitizePlacements(
+		src.wallPlacements,
+		ProfileConfig.MAX_WALL_SLOTS,
+		validPlateIds,
+		assignedPlates
+	)
+
+	-- Synchronize PlateRecord.placement strictly with canonical placement maps
+	local placementByPlateId: { [string]: PlatePlacement } = {}
+	for slotKey, plateId in rackPlacements do
+		local slotNum = tonumber(slotKey)
+		if slotNum then
+			placementByPlateId[plateId] = { kind = "Rack", slot = slotNum }
+		end
+	end
+	for slotKey, plateId in wallPlacements do
+		local slotNum = tonumber(slotKey)
+		if slotNum then
+			placementByPlateId[plateId] = { kind = "Wall", slot = slotNum }
+		end
+	end
+	for _, plate in cleanPlates do
+		plate.placement = placementByPlateId[plate.id]
+	end
+
+	local rawUpgrades = if typeof(src.upgrades) == "table" then (src.upgrades :: { [string]: unknown }) else {}
+	local multiRollLevel = sanitizeNumber(rawUpgrades.multiRoll, 1, 1, EconomyConfig.MAX_MULTI_ROLL_LEVEL, true)
+	local autoRollLevel = sanitizeNumber(rawUpgrades.autoRoll, 0, 0, EconomyConfig.MAX_AUTO_ROLL_LEVEL, true)
+	local autoSellLevel = sanitizeNumber(rawUpgrades.autoSell, 0, 0, EconomyConfig.MAX_AUTO_SELL_LEVEL, true)
+
+	local rawUnlocks = if typeof(src.unlocks) == "table" then (src.unlocks :: { [string]: unknown }) else {}
+	local autoRollUnlocked = (rawUnlocks.autoRoll == true) or (autoRollLevel >= 1)
+	local autoSellUnlocked = (rawUnlocks.autoSell == true) or (autoSellLevel >= 1)
+	if autoRollUnlocked and autoRollLevel < 1 then
+		autoRollLevel = 1
+	end
+	if autoSellUnlocked and autoSellLevel < 1 then
+		autoSellLevel = 1
+	end
+
+	local rawStats = if typeof(src.stats) == "table" then (src.stats :: { [string]: unknown }) else {}
+	local createdAt = sanitizeNumber(rawStats.createdAt, 0, 0, 10_000_000_000, true)
+	local isNewProfile = (createdAt == 0)
+	if isNewProfile then
+		createdAt = now
+	end
+
+	local rawAutomation = if typeof(src.automation) == "table" then (src.automation :: { [string]: unknown }) else {}
+	local selectedRollCount = sanitizeNumber(rawAutomation.selectedRollCount, 1, 1, multiRollLevel, true)
+	local autoSellEnabled = (rawAutomation.autoSellEnabled == true) and autoSellUnlocked
+	local autoSellRarities = sanitizeAutoSellRarities(rawAutomation.autoSellRarities, autoSellLevel, isNewProfile)
+
+	local minNextSeq = #cleanPlates + 1
+	for _, plate in cleanPlates do
+		local suffix = string.match(plate.id, "^p_(%d+)$")
+		if suffix then
+			local seq = tonumber(suffix)
+			if seq and seq >= minNextSeq then
+				minNextSeq = seq + 1
+			end
+		end
+	end
+	local nextPlateSeq = sanitizeNumber(src.nextPlateSeq, minNextSeq, 1, 1_000_000_000, true)
+	if nextPlateSeq < minNextSeq then
+		nextPlateSeq = minNextSeq
+	end
+
+	return {
+		dataVersion = ProfileConfig.DATA_VERSION,
+		balance = sanitizeNumber(src.balance, defaults.balance, 0, EconomyConfig.MAX_BALANCE, true),
+		xp = sanitizeNumber(src.xp, defaults.xp, 0, 1_000_000_000_000, true),
+		level = sanitizeNumber(src.level, defaults.level, 1, 10_000, true),
+		nextPlateSeq = nextPlateSeq,
+		plates = cleanPlates,
+		garageRackPlacements = rackPlacements,
+		wallPlacements = wallPlacements,
+		upgrades = {
+			multiRoll = multiRollLevel,
+			autoRoll = autoRollLevel,
+			autoSell = autoSellLevel,
+		},
+		unlocks = {
+			autoRoll = autoRollUnlocked,
+			autoSell = autoSellUnlocked,
+		},
+		automation = {
+			selectedRollCount = selectedRollCount,
+			autoSellEnabled = autoSellEnabled,
+			autoSellRarities = autoSellRarities,
+		},
+		achievements = sanitizeIntMap(src.achievements, 64),
+		stats = {
+			totalRolled = sanitizeNumber(rawStats.totalRolled, 0, 0, 1_000_000_000, true),
+			totalEarned = sanitizeNumber(rawStats.totalEarned, 0, 0, EconomyConfig.MAX_BALANCE, true),
+			totalSpent = sanitizeNumber(rawStats.totalSpent, 0, 0, EconomyConfig.MAX_BALANCE, true),
+			totalSold = sanitizeNumber(rawStats.totalSold, 0, 0, 1_000_000_000, true),
+			createdAt = createdAt,
+			lastLoginAt = now,
+		},
+	}
+end
+
+-- Step-by-step migration handlers: migrations[n] upgrades v(n) -> v(n + 1).
+local migrations: { [number]: (data: { [string]: any }, now: number) -> () } = {
+	-- Example for future v1 -> v2:
+	-- [1] = function(data, now) ... end,
+}
+
+--- Migrates profile data forward to ProfileConfig.DATA_VERSION and validates it.
+--- Rejects saves from a newer server version so older servers never corrupt newer data.
+function ProfileSchema.migrateAndSanitize(raw: unknown, now: number): (boolean, PlayerProfile?, string?)
+	if typeof(raw) ~= "table" then
+		return true, ProfileSchema.createDefault(now), nil
+	end
+
+	local working = ProfileSchema.deepClone(raw) :: { [string]: any }
+	local version = if typeof(working.dataVersion) == "number"
+		then math.floor(working.dataVersion)
+		else ProfileConfig.DATA_VERSION
+
+	if version > ProfileConfig.DATA_VERSION then
+		return false, nil, `FutureDataVersion({version} > {ProfileConfig.DATA_VERSION})`
+	end
+
+	while version < ProfileConfig.DATA_VERSION do
+		local step = migrations[version]
+		if step then
+			local ok, err = pcall(step, working, now)
+			if not ok then
+				return false, nil, `MigrationError_v{version}: {err}`
+			end
+		end
+		version += 1
+		working.dataVersion = version
+	end
+
+	return true, ProfileSchema.reconcileAndSanitize(working, now), nil
+end
+
+--- Builds a read-only client-safe snapshot (deep cloned, without internal server counters).
+function ProfileSchema.toClientSnapshot(profile: PlayerProfile): ProfileSnapshot
+	return {
+		dataVersion = profile.dataVersion,
+		balance = profile.balance,
+		xp = profile.xp,
+		level = profile.level,
+		plates = ProfileSchema.deepClone(profile.plates),
+		garageRackPlacements = ProfileSchema.deepClone(profile.garageRackPlacements),
+		wallPlacements = ProfileSchema.deepClone(profile.wallPlacements),
+		upgrades = ProfileSchema.deepClone(profile.upgrades),
+		unlocks = ProfileSchema.deepClone(profile.unlocks),
+		automation = ProfileSchema.deepClone(profile.automation),
+		achievements = ProfileSchema.deepClone(profile.achievements),
+		stats = ProfileSchema.deepClone(profile.stats),
+	}
+end
+
+return ProfileSchema
