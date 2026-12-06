@@ -55,4 +55,4 @@
   ```powershell
   rojo build default.project.json -o AutoPlateTycoonRussia.rbxl
   ```
-- Перед `git commit` и `git push` проверять `git status -s`; после каждой завершённой задачи делать локальный `git commit` (также см. `agent.md`), а в удалённый репозиторий отправлять изменения по явному запросу пользователя.
+- Перед началом каждого промпта/задачи обязательно подтягивать изменения с удалённого репозитория (`git pull origin main`); после каждой завершённой задачи проверять `git status -s`, делать `git commit` и по окончании выполнять `git push origin main` (подробнее см. `agent.md`).
