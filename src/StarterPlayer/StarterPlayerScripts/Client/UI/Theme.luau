@@ -78,6 +78,14 @@ Theme.Motion = table.freeze({
 
 Theme.RarityColors = PlateConfig.RARITY_COLORS
 
+Theme.RarityTextColors = table.freeze({
+	Common = PlateConfig.RARITY_COLORS.Common,
+	Uncommon = PlateConfig.RARITY_COLORS.Uncommon,
+	Rare = PlateConfig.RARITY_COLORS.Rare,
+	Epic = Color3.fromRGB(196, 140, 250),
+	Legendary = PlateConfig.RARITY_COLORS.Legendary,
+})
+
 --- Formats an integer number with space thousands separators (e.g. 12500 -> "12 500").
 function Theme.formatNumber(value: number): string
 	local rounded = math.floor(value)
@@ -232,6 +240,22 @@ end
 --- Returns the configured color for `rarity` with a safe fallback for strict typing.
 function Theme.getRarityColor(rarity: string): Color3
 	return (Theme.RarityColors :: { [string]: Color3 })[rarity] or Theme.Colors.Info
+end
+
+--- Returns a WCAG AA (>= 4.5:1) legible rarity foreground text color against `background`.
+function Theme.getReadableRarityTextColor(rarity: string, background: Color3?): Color3
+	local bg = background or Theme.Colors.SurfaceElevated
+	local candidate = (Theme.RarityTextColors :: { [string]: Color3 })[rarity] or Theme.getRarityColor(rarity)
+	if bg:GetContrastRatio(candidate) >= 4.5 then
+		return candidate
+	end
+	for step = 1, 12 do
+		local lerped = candidate:Lerp(Theme.Colors.TextPrimary, step / 12)
+		if bg:GetContrastRatio(lerped) >= 4.5 then
+			return lerped
+		end
+	end
+	return Theme.readableTextColor(bg, candidate)
 end
 
 --- Subscribes `onViewportChanged` to ViewportSize changes and CurrentCamera swaps.

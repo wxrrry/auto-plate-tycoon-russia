@@ -119,7 +119,7 @@ function ConfirmModal.mount(parentContainer: GuiObject)
 	local btnRow = Instance.new("Frame")
 	btnRow.Name = "ButtonsRow"
 	btnRow.BackgroundTransparency = 1
-	btnRow.Size = UDim2.new(1, 0, 0, 36)
+	btnRow.Size = UDim2.new(1, 0, 0, 44)
 	btnRow.LayoutOrder = 4
 	btnRow.ZIndex = 42
 	btnRow.Parent = box
