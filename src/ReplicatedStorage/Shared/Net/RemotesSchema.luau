@@ -29,7 +29,14 @@ RemotesSchema.Functions = table.freeze({
 	PurchaseUpgrade = "PurchaseUpgrade",
 	UpdateAutomationSettings = "UpdateAutomationSettings",
 	SetAutoRollEnabled = "SetAutoRollEnabled",
+	TeleportToGarage = "TeleportToGarage",
 })
+
+export type TeleportToGarageResult = {
+	ok: boolean,
+	error: string?,
+	garageNumber: string?,
+}
 
 export type RollPlatesResult = {
 	ok: boolean,

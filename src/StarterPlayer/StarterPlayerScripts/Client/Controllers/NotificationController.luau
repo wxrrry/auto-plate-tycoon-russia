@@ -77,6 +77,8 @@ local ERROR_MESSAGES: { [string]: string } = {
 	MaxLevelReached = "Достигнут максимальный уровень улучшения.",
 	RateLimited = "Слишком частые запросы. Подождите секунду.",
 	DuplicateRequest = "Операция уже была обработана.",
+	NoOwnedGarage = "У вас ещё нет назначенного гаража в ГСК.",
+	CharacterNotAlive = "Персонаж сейчас недоступен для телепортации.",
 }
 
 local RARITY_RANK: { [string]: number } = {

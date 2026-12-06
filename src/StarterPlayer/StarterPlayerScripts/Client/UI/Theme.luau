@@ -16,10 +16,10 @@ local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: Modu
 local Theme = {}
 
 Theme.Colors = table.freeze({
-	-- Layered dark obsidian-slate surfaces (clear elevation steps)
-	Background = Color3.fromRGB(15, 19, 26),
-	Surface = Color3.fromRGB(23, 29, 39),
-	SurfaceElevated = Color3.fromRGB(32, 41, 55),
+	-- Layered dark ГСК-Тюнинг graphite surfaces (clear elevation steps)
+	Background = Color3.fromRGB(17, 22, 31),
+	Surface = Color3.fromRGB(24, 32, 44),
+	SurfaceElevated = Color3.fromRGB(33, 43, 59),
 	SurfaceMuted = Color3.fromRGB(19, 24, 33),
 	Border = Color3.fromRGB(45, 57, 75),
 	BorderLight = Color3.fromRGB(72, 90, 118),
@@ -30,9 +30,10 @@ Theme.Colors = table.freeze({
 	TextMuted = Color3.fromRGB(146, 160, 181),
 	TextDark = Color3.fromRGB(14, 18, 24),
 
-	-- Brand & semantic statuses (GAI blue + ГСК amber + workshop states)
-	Primary = Color3.fromRGB(45, 114, 210),
-	PrimaryHover = Color3.fromRGB(62, 132, 228),
+	-- Brand & semantic statuses (ГСК-Тюнинг cobalt primary >= 4.5:1 + neon blue accent + amber)
+	Primary = Color3.fromRGB(24, 88, 198),
+	PrimaryHover = Color3.fromRGB(34, 105, 218),
+	PrimaryAccent = Color3.fromRGB(50, 130, 246),
 	AccentAmber = Color3.fromRGB(245, 190, 48),
 	Success = Color3.fromRGB(52, 202, 128),
 	SuccessBg = Color3.fromRGB(20, 56, 40),
@@ -69,6 +70,7 @@ Theme.Spacing = table.freeze({
 })
 
 Theme.Motion = table.freeze({
+	Press = 0.12,
 	Fast = 0.14,
 	Standard = 0.22,
 	Slow = 0.30,
@@ -131,6 +133,11 @@ function Theme.addShadow(parent: GuiObject, transparency: number?): UIShadow
 	return shadow
 end
 
+--- Returns a darkened copy of `color` blended toward black by `factor` (0..1).
+function Theme.darkenColor(color: Color3, factor: number): Color3
+	return color:Lerp(Color3.new(0, 0, 0), math.clamp(factor, 0, 1))
+end
+
 --- Adds a subtle brushed-metal / dashboard UIGradient sheen to `parent`.
 function Theme.addMetallicGradient(parent: GuiObject, rotation: number?): UIGradient
 	local grad = Instance.new("UIGradient")
@@ -142,6 +149,72 @@ function Theme.addMetallicGradient(parent: GuiObject, rotation: number?): UIGrad
 	})
 	grad.Parent = parent
 	return grad
+end
+
+--- Applies the ГСК-Тюнинг card gradient (#18202C -> #212B3B) to `parent`.
+function Theme.addCardGradient(parent: GuiObject, rotation: number?): UIGradient
+	parent.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = rotation or 90
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Theme.Colors.Surface),
+		ColorSequenceKeypoint.new(1, Theme.Colors.SurfaceElevated),
+	})
+	grad.Parent = parent
+	return grad
+end
+
+--- Adds a subtle engineering blueprint grid backdrop to `parent` if it has no list/grid layout.
+function Theme.addBlueprintGrid(parent: GuiObject): Frame?
+	if parent:FindFirstChildWhichIsA("UIGridStyleLayout") then
+		return nil
+	end
+
+	local existing = parent:FindFirstChild("BlueprintGrid")
+	if existing and existing:IsA("Frame") then
+		return existing
+	end
+
+	local grid = Instance.new("Frame")
+	grid.Name = "BlueprintGrid"
+	grid.BackgroundTransparency = 1
+	grid.BorderSizePixel = 0
+	grid.Size = UDim2.fromScale(1, 1)
+	grid.Position = UDim2.fromScale(0, 0)
+	grid.ClipsDescendants = true
+	grid.ZIndex = 0
+
+	local lineColor = Theme.Colors.PrimaryAccent
+	for i = 1, 7 do
+		local ratio = i / 8
+		local isMajor = (i % 2 == 0)
+		local vLine = Instance.new("Frame")
+		vLine.Name = `VLine_{i}`
+		vLine.BorderSizePixel = 0
+		vLine.BackgroundColor3 = lineColor
+		vLine.BackgroundTransparency = if isMajor then 0.88 else 0.94
+		vLine.Size = UDim2.new(0, 1, 1, 0)
+		vLine.Position = UDim2.fromScale(ratio, 0)
+		vLine.ZIndex = grid.ZIndex
+		vLine.Parent = grid
+	end
+
+	for i = 1, 5 do
+		local ratio = i / 6
+		local isMajor = (i % 2 == 0)
+		local hLine = Instance.new("Frame")
+		hLine.Name = `HLine_{i}`
+		hLine.BorderSizePixel = 0
+		hLine.BackgroundColor3 = lineColor
+		hLine.BackgroundTransparency = if isMajor then 0.88 else 0.94
+		hLine.Size = UDim2.new(1, 0, 0, 1)
+		hLine.Position = UDim2.fromScale(0, ratio)
+		hLine.ZIndex = grid.ZIndex
+		hLine.Parent = grid
+	end
+
+	grid.Parent = parent
+	return grid
 end
 
 --- Adds uniform UIPadding to `parent`.

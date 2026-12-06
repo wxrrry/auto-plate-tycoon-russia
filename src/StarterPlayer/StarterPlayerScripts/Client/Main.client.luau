@@ -17,11 +17,13 @@ end)
 local ControllersFolder = script.Parent:WaitForChild("Controllers")
 
 local NotificationController = require(ControllersFolder:WaitForChild("NotificationController") :: ModuleScript)
+local ProximityController = require(ControllersFolder:WaitForChild("ProximityController") :: ModuleScript)
 local HudController = require(ControllersFolder:WaitForChild("HudController") :: ModuleScript)
 local LaptopController = require(ControllersFolder:WaitForChild("LaptopController") :: ModuleScript)
 local StateController = require(ControllersFolder:WaitForChild("StateController") :: ModuleScript)
 
 NotificationController.init()
+ProximityController.init()
 HudController.init()
 LaptopController.init()
 StateController.init()

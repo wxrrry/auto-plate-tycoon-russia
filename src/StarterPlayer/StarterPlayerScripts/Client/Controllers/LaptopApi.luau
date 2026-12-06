@@ -132,4 +132,9 @@ function LaptopApi.setAutoRollEnabled(enabled: boolean): ApiResponse
 	return invokeMutating(RemotesSchema.Functions.SetAutoRollEnabled, enabled, nextRequestId())
 end
 
+--- Teleports the player's character to their owned garage computer desk.
+function LaptopApi.teleportToGarage(): ApiResponse
+	return invokeMutating(RemotesSchema.Functions.TeleportToGarage)
+end
+
 return LaptopApi

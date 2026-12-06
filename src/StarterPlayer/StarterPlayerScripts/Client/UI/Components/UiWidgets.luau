@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 
 local Theme = require(script.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
 local AutoIcons = require(script.Parent:WaitForChild("AutoIcons") :: ModuleScript)
+local UiIcons = require(script.Parent:WaitForChild("UiIcons") :: ModuleScript)
 
 export type ButtonHandle = {
 	button: TextButton,
@@ -30,6 +31,7 @@ export type StatTileHandle = {
 }
 
 local HOVER_TWEEN = TweenInfo.new(Theme.Motion.Fast, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local PRESS_TWEEN = TweenInfo.new(Theme.Motion.Press, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 local UiWidgets = {}
 
@@ -41,8 +43,8 @@ local function pressColor(color: Color3, amount: number): Color3
 	return color:Lerp(Color3.fromRGB(0, 0, 0), amount)
 end
 
---- Creates a tactile interactive button with smooth TweenService hover/press feedback
---- and zero layout shift.
+--- Creates a tactile ГСК-Тюнинг 3D-lip button with smooth TweenService hover/press
+--- feedback (Scale 0.96 over 0.12s Quad Out) and zero layout shift.
 function UiWidgets.createButton(options: {
 	name: string,
 	text: string,
@@ -53,43 +55,119 @@ function UiWidgets.createButton(options: {
 	textSize: number?,
 	layoutOrder: number?,
 	iconKind: AutoIcons.IconKind?,
+	uiIconKey: string?,
 	iconColor: Color3?,
+	cornerRadius: UDim?,
 }): ButtonHandle
 	local restBg = options.bgColor or Theme.Colors.Primary
 	local restBorder = options.borderColor or Theme.Colors.BorderLight
+	local cornerRadius = options.cornerRadius or Theme.Radii.Medium
 	local isInteractable = true
-	local activeTween: Tween? = nil
+	local activeColorTween: Tween? = nil
+	local activeScaleTween: Tween? = nil
+	local activeFaceTween: Tween? = nil
 
 	local btn = Instance.new("TextButton")
 	btn.Name = options.name
-	btn.Size = options.size or UDim2.new(1, 0, 0, 38)
-	btn.BackgroundColor3 = restBg
-	btn.TextColor3 = options.textColor or Theme.Colors.TextPrimary
-	btn.Font = Theme.Fonts.Bold
-	btn.TextSize = options.textSize or 13
-	btn.Text = options.text
+	btn.Size = options.size or UDim2.new(1, 0, 0, 44)
+	btn.BackgroundTransparency = 1
+	btn.Text = ""
 	btn.AutoButtonColor = false
 	btn.BorderSizePixel = 0
+	btn.Interactable = true
 	btn.LayoutOrder = options.layoutOrder or 0
 
-	Theme.addCorner(btn, Theme.Radii.Small)
-	local stroke = Theme.addStroke(btn, restBorder, 1, 0.18)
+	local visualBody = Instance.new("Frame")
+	visualBody.Name = "VisualBody"
+	visualBody.AnchorPoint = Vector2.new(0.5, 0.5)
+	visualBody.Position = UDim2.fromScale(0.5, 0.5)
+	visualBody.Size = UDim2.fromScale(1, 1)
+	visualBody.BackgroundTransparency = 1
+	visualBody.BorderSizePixel = 0
+	visualBody.ZIndex = 1
+	visualBody.Parent = btn
 
-	if options.iconKind then
-		local icon = AutoIcons.create(options.iconKind, 18, options.iconColor or options.textColor or Theme.Colors.TextPrimary)
+	local uiScale = Instance.new("UIScale")
+	uiScale.Scale = 1
+	uiScale.Parent = visualBody
+
+	local bottomLip = Instance.new("Frame")
+	bottomLip.Name = "BottomLip"
+	bottomLip.AnchorPoint = Vector2.new(0, 1)
+	bottomLip.Position = UDim2.fromScale(0, 1)
+	bottomLip.Size = UDim2.new(1, 0, 0.5, 0)
+	bottomLip.BackgroundColor3 = Theme.darkenColor(restBg, 0.25)
+	bottomLip.BorderSizePixel = 0
+	bottomLip.ZIndex = 1
+	Theme.addCorner(bottomLip, cornerRadius)
+	bottomLip.Parent = visualBody
+
+	local face = Instance.new("Frame")
+	face.Name = "Face"
+	face.Size = UDim2.new(1, 0, 1, -4)
+	face.Position = UDim2.fromOffset(0, 0)
+	face.BackgroundColor3 = restBg
+	face.BorderSizePixel = 0
+	face.ClipsDescendants = true
+	face.ZIndex = 2
+	Theme.addCorner(face, cornerRadius)
+	local stroke = Theme.addStroke(face, restBorder, 1, 0.18)
+	face.Parent = visualBody
+
+	local resolvedTextColor = Theme.readableTextColor(restBg, options.textColor)
+	local hasIcon = (options.uiIconKey ~= nil and options.uiIconKey ~= "") or options.iconKind ~= nil
+	if options.uiIconKey and options.uiIconKey ~= "" then
+		local icon = UiIcons.create(options.uiIconKey, 18, options.iconColor)
 		icon.AnchorPoint = Vector2.new(0, 0.5)
 		icon.Position = UDim2.new(0, 10, 0.5, 0)
-		icon.Parent = btn
-		Theme.addPadding(btn, 0, 14)
+		icon.ZIndex = 3
+		icon.Parent = face
+	elseif options.iconKind then
+		local icon = AutoIcons.create(options.iconKind, 18, options.iconColor or resolvedTextColor)
+		icon.AnchorPoint = Vector2.new(0, 0.5)
+		icon.Position = UDim2.new(0, 10, 0.5, 0)
+		icon.ZIndex = 3
+		icon.Parent = face
 	end
 
+	local label = Instance.new("TextLabel")
+	label.Name = "Label"
+	label.BackgroundTransparency = 1
+	label.Position = if hasIcon then UDim2.fromOffset(32, 0) else UDim2.fromOffset(8, 0)
+	label.Size = if hasIcon then UDim2.new(1, -40, 1, 0) else UDim2.new(1, -16, 1, 0)
+	label.Font = Theme.Fonts.Bold
+	label.TextSize = options.textSize or 13
+	label.Text = options.text
+	label.TextColor3 = resolvedTextColor
+	label.TextTruncate = Enum.TextTruncate.AtEnd
+	label.ZIndex = 3
+	label.Parent = face
+
 	local function animateBg(target: Color3)
-		if activeTween then
-			activeTween:Cancel()
+		if activeColorTween then
+			activeColorTween:Cancel()
 		end
-		local tween = TweenService:Create(btn, HOVER_TWEEN, { BackgroundColor3 = target })
-		activeTween = tween
+		local tween = TweenService:Create(face, HOVER_TWEEN, { BackgroundColor3 = target })
+		activeColorTween = tween
 		tween:Play()
+	end
+
+	local function animatePress(pressed: boolean)
+		if activeScaleTween then
+			activeScaleTween:Cancel()
+		end
+		if activeFaceTween then
+			activeFaceTween:Cancel()
+		end
+		local targetScale = if pressed then 0.96 else 1
+		local targetPos = if pressed then UDim2.fromOffset(0, 2) else UDim2.fromOffset(0, 0)
+
+		local scaleTw = TweenService:Create(uiScale, PRESS_TWEEN, { Scale = targetScale })
+		local faceTw = TweenService:Create(face, PRESS_TWEEN, { Position = targetPos })
+		activeScaleTween = scaleTw
+		activeFaceTween = faceTw
+		scaleTw:Play()
+		faceTw:Play()
 	end
 
 	btn.MouseEnter:Connect(function()
@@ -101,18 +179,21 @@ function UiWidgets.createButton(options: {
 
 	btn.MouseLeave:Connect(function()
 		animateBg(restBg)
+		animatePress(false)
 		stroke.Transparency = if isInteractable then 0.18 else 0.45
 	end)
 
 	btn.MouseButton1Down:Connect(function()
 		if isInteractable then
 			animateBg(pressColor(restBg, 0.14))
+			animatePress(true)
 		end
 	end)
 
 	btn.MouseButton1Up:Connect(function()
 		if isInteractable then
 			animateBg(liftColor(restBg, 0.10))
+			animatePress(false)
 		end
 	end)
 
@@ -126,14 +207,26 @@ function UiWidgets.createButton(options: {
 		isInteractable = if enabled == nil then true else enabled
 		restBg = bgColor
 		restBorder = borderColor or Theme.Colors.BorderLight
-		if activeTween then
-			activeTween:Cancel()
-			activeTween = nil
+		if activeColorTween then
+			activeColorTween:Cancel()
+			activeColorTween = nil
 		end
-		btn.Text = text
-		btn.BackgroundColor3 = restBg
-		btn.TextColor3 = textColor or Theme.Colors.TextPrimary
+		if activeScaleTween then
+			activeScaleTween:Cancel()
+			activeScaleTween = nil
+		end
+		if activeFaceTween then
+			activeFaceTween:Cancel()
+			activeFaceTween = nil
+		end
+		uiScale.Scale = 1
+		face.Position = UDim2.fromOffset(0, 0)
+		label.Text = text
+		face.BackgroundColor3 = restBg
+		bottomLip.BackgroundColor3 = Theme.darkenColor(restBg, 0.25)
+		label.TextColor3 = Theme.readableTextColor(restBg, textColor)
 		btn.Active = isInteractable
+		btn.Interactable = isInteractable
 		stroke.Color = restBorder
 		stroke.Transparency = if isInteractable then 0.18 else 0.45
 	end
