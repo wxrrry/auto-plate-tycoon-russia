@@ -1689,36 +1689,98 @@ local function buildBasement(model: Model, origin: Vector3)
 		Parent = basementFolder,
 	})
 
-	-- Preserves & jars rack (полка с закатками) along back wall
+	-- Preserves & jars rack (полка "Закатки удачи") along back wall
 	local cellarRackX = 2.0
 	local cellarRackZ = -12.6
+	for _, xPost in { cellarRackX - 3.35, cellarRackX + 3.35 } do
+		BuildUtils.createPart({
+			Name = "CellarShelfPost",
+			Size = Vector3.new(0.18, 5.2, 1.55),
+			Position = origin + Vector3.new(xPost, floorY + 2.6, cellarRackZ),
+			Color = Color3.fromRGB(92, 68, 46),
+			Material = Enum.Material.WoodPlanks,
+			Parent = basementFolder,
+		})
+	end
 	for _, levelY in { 1.1, 2.8, 4.5 } do
 		BuildUtils.createPart({
 			Name = "CellarShelf",
-			Size = Vector3.new(6.8, 0.15, 1.6),
+			Size = Vector3.new(6.52, 0.15, 1.6),
 			Position = origin + Vector3.new(cellarRackX, floorY + levelY, cellarRackZ),
 			Color = Color3.fromRGB(116, 88, 60),
 			Material = Enum.Material.WoodPlanks,
 			Parent = basementFolder,
 		})
 	end
-	local jarColors = {
-		Color3.fromRGB(184, 52, 44),
-		Color3.fromRGB(76, 134, 62),
-		Color3.fromRGB(214, 154, 48),
-		Color3.fromRGB(156, 48, 86),
+	-- Header board on top of shelf facing +Z into the basement room
+	local shelfHeader = BuildUtils.createPart({
+		Name = "CellarShelfHeader",
+		Size = Vector3.new(5.6, 0.9, 0.14),
+		Position = origin + Vector3.new(cellarRackX, floorY + 5.15, cellarRackZ + 0.72),
+		Color = Color3.fromRGB(48, 34, 24),
+		Material = Enum.Material.Wood,
+		Parent = basementFolder,
+	})
+	BuildUtils.attachSignGui(
+		shelfHeader,
+		Enum.NormalId.Back,
+		"ЗАКАТКИ УДАЧИ",
+		Color3.fromRGB(48, 34, 24),
+		Color3.fromRGB(246, 214, 108),
+		Color3.fromRGB(184, 134, 52),
+		Vector2.new(420, 84)
+	)
+	local preserveJarSpecs = {
+		{ X = -2.4, Y = 2.8, Color = Color3.fromRGB(76, 158, 72) }, -- Бочковые огурчики
+		{ X = -0.8, Y = 2.8, Color = Color3.fromRGB(196, 48, 68) }, -- Вишнёвый компот
+		{ X = 0.8, Y = 2.8, Color = Color3.fromRGB(204, 62, 118) }, -- Малиновое варенье
+		{ X = 2.4, Y = 2.8, Color = Color3.fromRGB(232, 174, 58) }, -- Царские грузди
+		{ X = -2.2, Y = 1.1, Color = Color3.fromRGB(184, 52, 44) },
+		{ X = -0.7, Y = 1.1, Color = Color3.fromRGB(76, 134, 62) },
+		{ X = 0.9, Y = 1.1, Color = Color3.fromRGB(214, 154, 48) },
+		{ X = 2.3, Y = 1.1, Color = Color3.fromRGB(156, 48, 86) },
 	}
-	for i = 1, 8 do
+	for i, jar in preserveJarSpecs do
+		local jarPos = origin + Vector3.new(cellarRackX + jar.X, floorY + jar.Y + 0.46, cellarRackZ)
 		BuildUtils.createVerticalCylinder(
 			string.format("PreserveJar_%d", i),
-			0.25,
-			0.72,
-			origin + Vector3.new(cellarRackX - 2.6 + (i - 1) * 0.75, floorY + 2.8 + 0.45, cellarRackZ),
-			jarColors[((i - 1) % #jarColors) + 1],
+			0.3,
+			0.78,
+			jarPos,
+			jar.Color,
 			Enum.Material.Glass,
 			basementFolder
 		)
+		BuildUtils.createVerticalCylinder(
+			string.format("PreserveJarLid_%d", i),
+			0.27,
+			0.1,
+			jarPos + Vector3.new(0, 0.44, 0),
+			Color3.fromRGB(218, 184, 92),
+			Enum.Material.Metal,
+			basementFolder
+		)
 	end
+
+	local shelfAnchor = BuildUtils.createPart({
+		Name = "CellarShelfAnchor",
+		Size = Vector3.new(6.8, 3.2, 2.0),
+		Position = origin + Vector3.new(cellarRackX, floorY + 2.6, cellarRackZ + 0.4),
+		Transparency = 1,
+		CanCollide = false,
+		CastShadow = false,
+		Parent = basementFolder,
+	})
+	local preservesPrompt = Instance.new("ProximityPrompt")
+	preservesPrompt.Name = "CellarPreservesPrompt"
+	preservesPrompt.ActionText = "Открыть закатки"
+	preservesPrompt.ObjectText = "Закатки удачи"
+	preservesPrompt.KeyboardKeyCode = Enum.KeyCode.E
+	preservesPrompt.MaxActivationDistance = 9
+	preservesPrompt.HoldDuration = 0
+	preservesPrompt.RequiresLineOfSight = false
+	preservesPrompt.Enabled = false
+	preservesPrompt.Parent = shelfAnchor
 
 	-- Workshop drill/lathe bench along left wall
 	BuildUtils.createPart({
@@ -1738,23 +1800,137 @@ local function buildBasement(model: Model, origin: Vector3)
 		Parent = basementFolder,
 	})
 
-	-- Wooden storage crates near front wall
-	BuildUtils.createPart({
-		Name = "BasementCrate_1",
-		Size = Vector3.new(2.0, 1.6, 2.0),
-		Position = origin + Vector3.new(-2.8, floorY + 0.8, 11.8),
-		Color = Color3.fromRGB(132, 102, 68),
-		Material = Enum.Material.WoodPlanks,
-		Parent = basementFolder,
-	})
-	BuildUtils.createPart({
-		Name = "BasementCrate_2",
-		Size = Vector3.new(1.5, 1.3, 1.5),
-		Position = origin + Vector3.new(-0.6, floorY + 0.65, 12.0),
-		Color = Color3.fromRGB(124, 94, 62),
-		Material = Enum.Material.WoodPlanks,
-		Parent = basementFolder,
-	})
+	-- 4 Interactive Collection Crates ("Ящики коллекций", up to 100 matching plates each)
+	local crateCentersX = { -4.5, -1.5, 1.5, 4.5 }
+	local crateZ = 12.1
+	for crateIdx, crateX in crateCentersX do
+		local crateModel = Instance.new("Model")
+		crateModel.Name = string.format("CollectionCrate_%d", crateIdx)
+		crateModel.Parent = basementFolder
+
+		BuildUtils.createPart({
+			Name = "CrateBody",
+			Size = Vector3.new(2.3, 1.85, 2.0),
+			Position = origin + Vector3.new(crateX, floorY + 0.925, crateZ),
+			Color = Color3.fromRGB(134, 102, 66),
+			Material = Enum.Material.WoodPlanks,
+			Parent = crateModel,
+		})
+		BuildUtils.createPart({
+			Name = "CrateLid",
+			Size = Vector3.new(2.44, 0.22, 2.14),
+			Position = origin + Vector3.new(crateX, floorY + 1.96, crateZ),
+			Color = Color3.fromRGB(112, 82, 52),
+			Material = Enum.Material.WoodPlanks,
+			Parent = crateModel,
+		})
+		for _, bandY in { 0.45, 1.45 } do
+			BuildUtils.createPart({
+				Name = "CrateSteelBand",
+				Size = Vector3.new(2.36, 0.14, 2.06),
+				Position = origin + Vector3.new(crateX, floorY + bandY, crateZ),
+				Color = DARK_STEEL_COLOR,
+				Material = Enum.Material.Metal,
+				Parent = crateModel,
+			})
+		end
+
+		-- Front nameplate plaque facing North (-Z = Enum.NormalId.Front)
+		local plaque = BuildUtils.createPart({
+			Name = "CratePlaque",
+			Size = Vector3.new(1.92, 1.16, 0.08),
+			Position = origin + Vector3.new(crateX, floorY + 0.95, crateZ - 1.07),
+			Color = Color3.fromRGB(28, 34, 44),
+			Material = Enum.Material.SmoothPlastic,
+			Parent = crateModel,
+		})
+		local plaqueGui = Instance.new("SurfaceGui")
+		plaqueGui.Name = "PlaqueGui"
+		plaqueGui.Adornee = plaque
+		plaqueGui.Face = Enum.NormalId.Front
+		plaqueGui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+		plaqueGui.CanvasSize = Vector2.new(320, 190)
+		plaqueGui.LightInfluence = 0.2
+		plaqueGui.Parent = plaque
+
+		local bg = Instance.new("Frame")
+		bg.Name = "Background"
+		bg.Size = UDim2.fromScale(1, 1)
+		bg.BackgroundColor3 = Color3.fromRGB(20, 26, 36)
+		bg.BorderSizePixel = 0
+		bg.Parent = plaqueGui
+
+		local border = Instance.new("UIStroke")
+		border.Color = Color3.fromRGB(218, 172, 62)
+		border.Thickness = 4
+		border.Parent = bg
+
+		local titleLbl = Instance.new("TextLabel")
+		titleLbl.Name = "TitleLabel"
+		titleLbl.BackgroundTransparency = 1
+		titleLbl.Position = UDim2.fromOffset(10, 12)
+		titleLbl.Size = UDim2.new(1, -20, 0, 42)
+		titleLbl.Font = Enum.Font.GothamBold
+		titleLbl.Text = string.format("ЯЩИК №%d", crateIdx)
+		titleLbl.TextColor3 = Color3.fromRGB(242, 246, 252)
+		titleLbl.TextScaled = true
+		titleLbl.Parent = bg
+
+		local ruleLbl = Instance.new("TextLabel")
+		ruleLbl.Name = "RuleLabel"
+		ruleLbl.BackgroundTransparency = 1
+		ruleLbl.Position = UDim2.fromOffset(10, 66)
+		ruleLbl.Size = UDim2.new(1, -20, 0, 52)
+		ruleLbl.Font = Enum.Font.GothamBold
+		ruleLbl.Text = "ПУСТОЙ"
+		ruleLbl.TextColor3 = Color3.fromRGB(168, 178, 192)
+		ruleLbl.TextScaled = true
+		ruleLbl.Parent = bg
+
+		local countLbl = Instance.new("TextLabel")
+		countLbl.Name = "CountLabel"
+		countLbl.BackgroundTransparency = 1
+		countLbl.Position = UDim2.fromOffset(10, 126)
+		countLbl.Size = UDim2.new(1, -20, 0, 46)
+		countLbl.Font = Enum.Font.Code
+		countLbl.Text = "0 / 100 ШТ."
+		countLbl.TextColor3 = Color3.fromRGB(224, 232, 242)
+		countLbl.TextScaled = true
+		countLbl.Parent = bg
+
+		-- Angled showcase mount on top of lid for live 3D GOST sample plate (-Z is LookVector)
+		local mountPos = origin + Vector3.new(crateX, floorY + 2.34, crateZ - 0.15)
+		BuildUtils.createPart({
+			Name = "CrateSampleMount",
+			Size = Vector3.new(2.0, 0.48, 0.05),
+			CFrame = CFrame.lookAt(mountPos, mountPos + Vector3.new(0, 0.35, -1)),
+			Transparency = 1,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = crateModel,
+		})
+
+		local crateAnchor = BuildUtils.createPart({
+			Name = string.format("CrateInteractAnchor_%d", crateIdx),
+			Size = Vector3.new(2.3, 2.2, 2.2),
+			Position = origin + Vector3.new(crateX, floorY + 1.1, crateZ),
+			Transparency = 1,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = crateModel,
+		})
+		local cratePrompt = Instance.new("ProximityPrompt")
+		cratePrompt.Name = "CratePrompt"
+		cratePrompt.ActionText = string.format("Открыть ящик №%d", crateIdx)
+		cratePrompt.ObjectText = "Ящик коллекций (до 100 шт.)"
+		cratePrompt.KeyboardKeyCode = Enum.KeyCode.E
+		cratePrompt.MaxActivationDistance = 9
+		cratePrompt.HoldDuration = 0
+		cratePrompt.RequiresLineOfSight = false
+		cratePrompt.Enabled = false
+		cratePrompt:SetAttribute("CrateIndex", crateIdx)
+		cratePrompt.Parent = crateAnchor
+	end
 end
 
 --- Builds 6 large wall-mounted showcase plaques on the open left wall for personal plates.
@@ -2016,6 +2192,26 @@ function RussianGarageBuilder.setOwner(model: Model, player: Player?)
 		local computerPrompt = monitorScreen:FindFirstChild("ComputerPrompt") :: ProximityPrompt?
 		if computerPrompt then
 			computerPrompt.Enabled = (player ~= nil)
+		end
+	end
+
+	local basementFolder = model:FindFirstChild("Basement")
+	if basementFolder then
+		local shelfAnchor = basementFolder:FindFirstChild("CellarShelfAnchor")
+		if shelfAnchor then
+			local preservesPrompt = shelfAnchor:FindFirstChild("CellarPreservesPrompt") :: ProximityPrompt?
+			if preservesPrompt then
+				preservesPrompt.Enabled = (player ~= nil)
+			end
+		end
+		for crateIdx = 1, 4 do
+			local crateAnchor = basementFolder:FindFirstChild(string.format("CrateInteractAnchor_%d", crateIdx), true)
+			if crateAnchor then
+				local cratePrompt = crateAnchor:FindFirstChild("CratePrompt") :: ProximityPrompt?
+				if cratePrompt then
+					cratePrompt.Enabled = (player ~= nil)
+				end
+			end
 		end
 	end
 

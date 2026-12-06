@@ -288,10 +288,17 @@ function HomePage.render(snapshot: ProfileSnapshot, autoRollActive: boolean, isB
 			`Всего заработано: {Theme.formatCurrency(snapshot.stats.totalEarned)}`
 		)
 	end
+	local crateStoredCount = 0
+	if snapshot.basementCrates then
+		for _, crate in snapshot.basementCrates do
+			crateStoredCount += #crate.plates
+		end
+	end
+
 	if tileCollection then
 		tileCollection.setValues(
 			`{#snapshot.plates} / {ProfileConfig.MAX_COLLECTION_SIZE}`,
-			`Стеллаж: {rackCount} · Стена: {wallCount}`
+			`Стеллаж: {rackCount} · Стена: {wallCount} · Подвал: {crateStoredCount}`
 		)
 	end
 	if tilePower then

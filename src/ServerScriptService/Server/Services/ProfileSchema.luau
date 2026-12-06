@@ -11,6 +11,7 @@ local TypesFolder = Shared:WaitForChild("Types")
 local ConfigFolder = Shared:WaitForChild("Config")
 local PlatesFolder = Shared:WaitForChild("Plates")
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
+local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
@@ -19,6 +20,9 @@ export type PlayerProfile = GameTypes.PlayerProfile
 export type PlateRecord = GameTypes.PlateRecord
 export type PlatePlacement = GameTypes.PlatePlacement
 export type ProfileSnapshot = GameTypes.ProfileSnapshot
+export type BasementCrateData = GameTypes.BasementCrateData
+export type CellarBuffState = GameTypes.CellarBuffState
+export type CrateRule = GameTypes.CrateRule
 
 local ProfileSchema = {}
 
@@ -72,6 +76,14 @@ end
 
 --- Creates a fresh default PlayerProfile (with timestamps stamped to `now`).
 function ProfileSchema.createDefault(now: number): PlayerProfile
+	local emptyCrates: { [string]: BasementCrateData } = {}
+	for i = 1, ProfileConfig.MAX_BASEMENT_CRATES do
+		emptyCrates[tostring(i)] = {
+			rule = nil,
+			plates = {},
+		}
+	end
+
 	return {
 		dataVersion = ProfileConfig.DATA_VERSION,
 		balance = EconomyConfig.STARTING_BALANCE,
@@ -106,6 +118,12 @@ function ProfileSchema.createDefault(now: number): PlayerProfile
 			createdAt = now,
 			lastLoginAt = now,
 		},
+		cellarBuffs = {
+			activeId = nil,
+			expiresAt = 0,
+			cooldowns = {},
+		},
+		basementCrates = emptyCrates,
 	}
 end
 
@@ -118,9 +136,12 @@ function ProfileSchema.createTemplate(): PlayerProfile
 	return tpl
 end
 
-local function sanitizePlates(rawPlates: unknown): ({ PlateRecord }, { [string]: boolean })
+local function sanitizePlates(
+	rawPlates: unknown,
+	existingValidIds: { [string]: boolean }?
+): ({ PlateRecord }, { [string]: boolean })
 	local cleanPlates: { PlateRecord } = {}
-	local validIds: { [string]: boolean } = {}
+	local validIds: { [string]: boolean } = existingValidIds or {}
 
 	if typeof(rawPlates) ~= "table" then
 		return cleanPlates, validIds
@@ -143,6 +164,7 @@ local function sanitizePlates(rawPlates: unknown): ({ PlateRecord }, { [string]:
 		if id and not validIds[id] and letters and digits and region then
 			local rolledAt = sanitizeNumber(raw.rolledAt, 0, 0, 10_000_000_000, true)
 			local locked = if typeof(raw.locked) == "boolean" then (raw.locked :: boolean) else false
+			local plateType = sanitizeString(raw.plateType, 24)
 			validIds[id] = true
 			table.insert(cleanPlates, {
 				id = id,
@@ -151,6 +173,7 @@ local function sanitizePlates(rawPlates: unknown): ({ PlateRecord }, { [string]:
 				digits = digits,
 				region = region,
 				rarity = rarity,
+				plateType = plateType,
 				rolledAt = rolledAt,
 				locked = locked,
 				placement = nil,
@@ -232,6 +255,89 @@ local function sanitizeAutoSellRarities(rawMap: unknown, autoSellLevel: number, 
 	return clean
 end
 
+local function sanitizeCellarBuffs(rawBuffs: unknown, now: number): CellarBuffState
+	local clean: CellarBuffState = {
+		activeId = nil,
+		expiresAt = 0,
+		cooldowns = {},
+	}
+	if typeof(rawBuffs) ~= "table" then
+		return clean
+	end
+
+	local src = rawBuffs :: { [string]: unknown }
+	local activeId = sanitizeString(src.activeId, 32)
+	local expiresAt = sanitizeNumber(src.expiresAt, 0, 0, 10_000_000_000, true)
+	if activeId and BasementConfig.getPreserve(activeId) and expiresAt > now then
+		clean.activeId = activeId
+		clean.expiresAt = expiresAt
+	end
+
+	if typeof(src.cooldowns) == "table" then
+		for k, v in src.cooldowns :: { [unknown]: unknown } do
+			local preserveId = sanitizeString(k, 32)
+			if preserveId and BasementConfig.getPreserve(preserveId) and typeof(v) == "number" then
+				local cdUntil = sanitizeNumber(v, 0, 0, 10_000_000_000, true)
+				if cdUntil > now then
+					clean.cooldowns[preserveId] = cdUntil
+				end
+			end
+		end
+	end
+
+	return clean
+end
+
+local function sanitizeBasementCrates(
+	rawCrates: unknown,
+	validIds: { [string]: boolean }
+): { [string]: BasementCrateData }
+	local clean: { [string]: BasementCrateData } = {}
+	local src = if typeof(rawCrates) == "table" then (rawCrates :: { [unknown]: unknown }) else {}
+
+	for idx = 1, ProfileConfig.MAX_BASEMENT_CRATES do
+		local key = tostring(idx)
+		local rawCrate = src[key] or src[idx]
+		local crateRule: CrateRule? = nil
+		local cratePlates: { PlateRecord } = {}
+
+		if typeof(rawCrate) == "table" then
+			local cTbl = rawCrate :: { [string]: unknown }
+			if BasementConfig.isValidRule(cTbl.rule) then
+				local r = cTbl.rule :: { [string]: string }
+				crateRule = {
+					kind = r.kind :: GameTypes.CrateRuleKind,
+					value = r.value,
+				}
+			end
+
+			local sanitizedList, _ = sanitizePlates(cTbl.plates, validIds)
+			for _, plate in sanitizedList do
+				if #cratePlates >= ProfileConfig.MAX_PLATES_PER_CRATE then
+					break
+				end
+				if crateRule and BasementConfig.doesPlateMatchRule(plate, crateRule) then
+					table.insert(cratePlates, plate)
+				elseif not crateRule then
+					crateRule = { kind = "Region", value = plate.region }
+					table.insert(cratePlates, plate)
+				end
+			end
+		end
+
+		if #cratePlates == 0 then
+			crateRule = nil
+		end
+
+		clean[key] = {
+			rule = crateRule,
+			plates = cratePlates,
+		}
+	end
+
+	return clean
+end
+
 --- Reconciles and validates all profile fields against current invariants.
 function ProfileSchema.reconcileAndSanitize(raw: unknown, now: number): PlayerProfile
 	local defaults = ProfileSchema.createDefault(now)
@@ -241,6 +347,8 @@ function ProfileSchema.reconcileAndSanitize(raw: unknown, now: number): PlayerPr
 
 	local src = raw :: { [string]: unknown }
 	local cleanPlates, validPlateIds = sanitizePlates(src.plates)
+	local cleanCrates = sanitizeBasementCrates(src.basementCrates, validPlateIds)
+	local cleanCellarBuffs = sanitizeCellarBuffs(src.cellarBuffs, now)
 	local assignedPlates: { [string]: boolean } = {}
 
 	local rackPlacements = sanitizePlacements(
@@ -301,15 +409,25 @@ function ProfileSchema.reconcileAndSanitize(raw: unknown, now: number): PlayerPr
 	local autoSellEnabled = (rawAutomation.autoSellEnabled == true) and autoSellUnlocked
 	local autoSellRarities = sanitizeAutoSellRarities(rawAutomation.autoSellRarities, autoSellLevel, isNewProfile)
 
-	local minNextSeq = #cleanPlates + 1
-	for _, plate in cleanPlates do
-		local suffix = string.match(plate.id, "^p_(%d+)$")
-		if suffix then
-			local seq = tonumber(suffix)
-			if seq and seq >= minNextSeq then
-				minNextSeq = seq + 1
+	local totalCount = #cleanPlates
+	for _, crate in cleanCrates do
+		totalCount += #crate.plates
+	end
+	local minNextSeq = totalCount + 1
+	local function scanMaxSeq(list: { PlateRecord })
+		for _, plate in list do
+			local suffix = string.match(plate.id, "^p_(%d+)$")
+			if suffix then
+				local seq = tonumber(suffix)
+				if seq and seq >= minNextSeq then
+					minNextSeq = seq + 1
+				end
 			end
 		end
+	end
+	scanMaxSeq(cleanPlates)
+	for _, crate in cleanCrates do
+		scanMaxSeq(crate.plates)
 	end
 	local nextPlateSeq = sanitizeNumber(src.nextPlateSeq, minNextSeq, 1, 1_000_000_000, true)
 	if nextPlateSeq < minNextSeq then
@@ -348,6 +466,8 @@ function ProfileSchema.reconcileAndSanitize(raw: unknown, now: number): PlayerPr
 			createdAt = createdAt,
 			lastLoginAt = now,
 		},
+		cellarBuffs = cleanCellarBuffs,
+		basementCrates = cleanCrates,
 	}
 end
 
@@ -403,6 +523,8 @@ function ProfileSchema.toClientSnapshot(profile: PlayerProfile): ProfileSnapshot
 		automation = ProfileSchema.deepClone(profile.automation),
 		achievements = ProfileSchema.deepClone(profile.achievements),
 		stats = ProfileSchema.deepClone(profile.stats),
+		cellarBuffs = ProfileSchema.deepClone(profile.cellarBuffs),
+		basementCrates = ProfileSchema.deepClone(profile.basementCrates),
 	}
 end
 

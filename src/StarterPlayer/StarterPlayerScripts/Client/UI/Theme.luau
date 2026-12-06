@@ -93,12 +93,33 @@ function Theme.formatCurrency(amount: number): string
 	return `{Theme.formatNumber(amount)} {EconomyConfig.CURRENCY_SYMBOL}`
 end
 
+local function srgbToLinear(channel: number): number
+	if channel <= 0.04045 then
+		return channel / 12.92
+	end
+	return ((channel + 0.055) / 1.055) ^ 2.4
+end
+
+local function relativeLuminance(c: Color3): number
+	return 0.2126 * srgbToLinear(c.R) + 0.7152 * srgbToLinear(c.G) + 0.0722 * srgbToLinear(c.B)
+end
+
+local function contrastRatio(a: Color3, b: Color3): number
+	local l1 = relativeLuminance(a)
+	local l2 = relativeLuminance(b)
+	local bright = math.max(l1, l2)
+	local dark = math.min(l1, l2)
+	return (bright + 0.05) / (dark + 0.05)
+end
+
 --- Returns a legible foreground text color (>= 4.5:1 contrast) on `background`.
 function Theme.readableTextColor(background: Color3, preferred: Color3?): Color3
-	if preferred and background:GetContrastRatio(preferred) >= 4.5 then
+	if preferred and contrastRatio(background, preferred) >= 4.5 then
 		return preferred
 	end
-	return background:GetContrastingColor()
+	local dark = Color3.fromRGB(14, 18, 24)
+	local light = Color3.fromRGB(244, 247, 252)
+	return if contrastRatio(background, light) >= contrastRatio(background, dark) then light else dark
 end
 
 --- Adds UICorner to `parent`.

@@ -43,8 +43,13 @@ function InputValidator.sanitizeRequestId(value: unknown, maxLength: number?): s
 	return str
 end
 
---- Verifies the player has an alive character and is within `maxDistance` studs of their owned garage computer.
-function InputValidator.isNearOwnGarageComputer(player: Player, garageModel: Model?, maxDistance: number): boolean
+--- Verifies the player has an alive character and is within `maxDistance` studs of any target part in their owned garage.
+function InputValidator.isNearOwnGaragePart(
+	player: Player,
+	garageModel: Model?,
+	partNames: { string },
+	maxDistance: number
+): boolean
 	if not garageModel or not garageModel.Parent then
 		return false
 	end
@@ -65,15 +70,35 @@ function InputValidator.isNearOwnGarageComputer(player: Player, garageModel: Mod
 		return false
 	end
 
-	local target = garageModel:FindFirstChild("MonitorScreen") or garageModel:FindFirstChild("ComputerDeskTop")
-	local targetPos: Vector3
-	if target and target:IsA("BasePart") then
-		targetPos = target.Position
-	else
-		targetPos = garageModel:GetPivot().Position
+	for _, partName in partNames do
+		local found = garageModel:FindFirstChild(partName, true)
+		if found and found:IsA("BasePart") then
+			if (rootPart.Position - found.Position).Magnitude <= maxDistance then
+				return true
+			end
+		end
 	end
 
-	return (rootPart.Position - targetPos).Magnitude <= maxDistance
+	return false
+end
+
+--- Verifies the player has an alive character and is within `maxDistance` studs of their owned garage computer.
+function InputValidator.isNearOwnGarageComputer(player: Player, garageModel: Model?, maxDistance: number): boolean
+	if InputValidator.isNearOwnGaragePart(player, garageModel, { "MonitorScreen", "ComputerDeskTop" }, maxDistance) then
+		return true
+	end
+	if not garageModel or not garageModel.Parent or garageModel:GetAttribute("OwnerUserId") ~= player.UserId then
+		return false
+	end
+	if garageModel:FindFirstChild("MonitorScreen", true) or garageModel:FindFirstChild("ComputerDeskTop", true) then
+		return false
+	end
+	local character = player.Character
+	local rootPart = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if rootPart and rootPart:IsA("BasePart") then
+		return (rootPart.Position - garageModel:GetPivot().Position).Magnitude <= maxDistance
+	end
+	return false
 end
 
 export type RequestDeduplicator = {

@@ -58,6 +58,29 @@ export type AutomationSettings = {
 	autoSellRarities: { [string]: boolean },
 }
 
+export type CrateRuleKind =
+	"Region"
+	| "Letters"
+	| "Digits"
+	| "TripleLetters"
+	| "TripleDigits"
+
+export type CrateRule = {
+	kind: CrateRuleKind,
+	value: string,
+}
+
+export type BasementCrateData = {
+	rule: CrateRule?,
+	plates: { PlateRecord },
+}
+
+export type CellarBuffState = {
+	activeId: string?,
+	expiresAt: number,
+	cooldowns: { [string]: number },
+}
+
 export type PlayerStats = {
 	totalRolled: number,
 	totalEarned: number,
@@ -74,7 +97,7 @@ export type PlayerProfile = {
 	level: number,
 	nextPlateSeq: number,
 	plates: { PlateRecord },
-	-- String keys ("1".."150" and "1".."6") prevent DataStore sparse-array errors.
+	-- String keys ("1".."50" and "1".."6") prevent DataStore sparse-array errors.
 	garageRackPlacements: { [string]: string },
 	wallPlacements: { [string]: string },
 	upgrades: UpgradeLevels,
@@ -82,6 +105,9 @@ export type PlayerProfile = {
 	automation: AutomationSettings,
 	achievements: { [string]: number },
 	stats: PlayerStats,
+	cellarBuffs: CellarBuffState,
+	-- String keys ("1".."4") prevent DataStore sparse-array errors.
+	basementCrates: { [string]: BasementCrateData },
 }
 
 export type ProfileSnapshot = {
@@ -97,6 +123,8 @@ export type ProfileSnapshot = {
 	automation: AutomationSettings,
 	achievements: { [string]: number },
 	stats: PlayerStats,
+	cellarBuffs: CellarBuffState,
+	basementCrates: { [string]: BasementCrateData },
 }
 
 return {}

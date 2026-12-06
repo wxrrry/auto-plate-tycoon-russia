@@ -148,27 +148,29 @@ local AUTO_SELL_LEVELS: { [number]: AutoSellLevelSpec } = {
 }
 EconomyConfig.AUTO_SELL_LEVELS = table.freeze(AUTO_SELL_LEVELS)
 
---- Calculates roll cost for `rollCount` (returns nil if invalid).
-function EconomyConfig.getRollCost(rollCount: number): number?
+--- Calculates roll cost for `rollCount` (returns nil if invalid), applying optional buff discount.
+function EconomyConfig.getRollCost(rollCount: number, costMultiplier: number?): number?
 	if typeof(rollCount) ~= "number" or rollCount ~= math.floor(rollCount) then
 		return nil
 	end
 	if rollCount < 1 or rollCount > EconomyConfig.MAX_MULTI_ROLL_LEVEL then
 		return nil
 	end
-	return EconomyConfig.ROLL_COST * rollCount
+	local mult = if typeof(costMultiplier) == "number" and costMultiplier > 0 then costMultiplier else 1.0
+	return math.max(1, math.round(EconomyConfig.ROLL_COST * rollCount * mult))
 end
 
 EconomyConfig.TRAIT_BONUS_PER_TAG = 0.05
 EconomyConfig.MAX_TRAIT_BONUS = 0.15
 
 --- Computes the integer sell price for a plate of `rarityId`, optionally accounting
---- for combination trait bonus (up to +15%) and auto-sell level bonus.
+--- for combination trait bonus (up to +15%), auto-sell level bonus, and extra cellar buff bonus.
 function EconomyConfig.getPlateSellPrice(
 	rarityId: string,
 	autoSellLevel: number?,
 	isAutoSell: boolean?,
-	traitBonusCount: number?
+	traitBonusCount: number?,
+	extraBonusMultiplier: number?
 ): number?
 	local spec = RARITIES[rarityId]
 	if not spec then
@@ -185,6 +187,9 @@ function EconomyConfig.getPlateSellPrice(
 		if levelSpec and levelSpec.bonusMultiplier > 0 then
 			price = math.round(price * (1 + levelSpec.bonusMultiplier))
 		end
+	end
+	if typeof(extraBonusMultiplier) == "number" and extraBonusMultiplier > 0 then
+		price = math.round(price * (1 + extraBonusMultiplier))
 	end
 	return price
 end

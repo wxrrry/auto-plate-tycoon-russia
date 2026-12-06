@@ -23,6 +23,9 @@ export type HudRenderModel = {
 	autoSellLevelText: string,
 	lowBalanceVisible: boolean,
 	lowBalanceText: string,
+	preserveBuffVisible: boolean,
+	preserveBuffText: string,
+	preserveBuffColor: Color3?,
 	autoRollStatusText: string,
 	autoRollStatusTone: "Active" | "Stopped" | "Warning" | "Locked",
 	autoSellStatusText: string,
@@ -52,6 +55,9 @@ local upgradeSubLabel: TextLabel? = nil
 
 local lowBalanceBanner: Frame? = nil
 local lowBalanceLabel: TextLabel? = nil
+local preserveBuffBanner: Frame? = nil
+local preserveBuffStroke: UIStroke? = nil
+local preserveBuffLabel: TextLabel? = nil
 
 local autoRollBadge: Frame? = nil
 local autoRollStroke: UIStroke? = nil
@@ -401,6 +407,30 @@ function HudView.mount()
 	bodyLayout.Padding = UDim.new(0, 8)
 	bodyLayout.Parent = body
 
+	-- Optional Active Basement Preserve Buff Strip above main cockpit row
+	local buffBanner = Instance.new("Frame")
+	buffBanner.Name = "PreserveBuffBanner"
+	buffBanner.BackgroundColor3 = Theme.Colors.WarningBg
+	buffBanner.BorderSizePixel = 0
+	buffBanner.Size = UDim2.new(1, 0, 0, 22)
+	buffBanner.Visible = false
+	buffBanner.LayoutOrder = -1
+	Theme.addCorner(buffBanner, Theme.Radii.Small)
+	local buffStroke = Theme.addStroke(buffBanner, Theme.Colors.AccentAmber, 1, 0.1)
+	Theme.addPadding(buffBanner, 2, 10)
+
+	local buffLbl = Instance.new("TextLabel")
+	buffLbl.Name = "PreserveBuffText"
+	buffLbl.BackgroundTransparency = 1
+	buffLbl.Size = UDim2.fromScale(1, 1)
+	buffLbl.Text = "ЗАКАТКА УДАЧИ"
+	buffLbl.TextColor3 = Theme.Colors.AccentAmber
+	buffLbl.Font = Theme.Fonts.Bold
+	buffLbl.TextSize = 11
+	buffLbl.TextXAlignment = Enum.TextXAlignment.Center
+	buffLbl.Parent = buffBanner
+	buffBanner.Parent = body
+
 	-- Optional Low-Balance Alert Strip above main cockpit row
 	local lowBanner = Instance.new("Frame")
 	lowBanner.Name = "LowBalanceBanner"
@@ -615,6 +645,9 @@ function HudView.mount()
 
 	lowBalanceBanner = lowBanner
 	lowBalanceLabel = lowLbl
+	preserveBuffBanner = buffBanner
+	preserveBuffStroke = buffStroke
+	preserveBuffLabel = buffLbl
 
 	autoRollBadge = arBadge
 	autoRollStroke = arStroke
@@ -660,6 +693,16 @@ function HudView.render(model: HudRenderModel)
 	if lowBalanceBanner and lowBalanceLabel then
 		lowBalanceBanner.Visible = model.lowBalanceVisible
 		lowBalanceLabel.Text = model.lowBalanceText
+	end
+
+	if preserveBuffBanner and preserveBuffLabel then
+		preserveBuffBanner.Visible = model.preserveBuffVisible
+		preserveBuffLabel.Text = model.preserveBuffText
+		local buffCol = model.preserveBuffColor or Theme.Colors.AccentAmber
+		preserveBuffLabel.TextColor3 = buffCol
+		if preserveBuffStroke then
+			preserveBuffStroke.Color = buffCol
+		end
 	end
 
 	if autoRollLabel then

@@ -55,4 +55,4 @@
   ```powershell
   rojo build default.project.json -o AutoPlateTycoonRussia.rbxl
   ```
-- Перед `git commit` и `git push` проверять `git status -s`; в удалённый репозиторий отправлять изменения только по явному запросу пользователя.
+- Перед `git commit` и `git push` проверять `git status -s`; после каждой завершённой задачи делать локальный `git commit` (также см. `agent.md`), а в удалённый репозиторий отправлять изменения по явному запросу пользователя.

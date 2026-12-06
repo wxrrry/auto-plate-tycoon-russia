@@ -186,7 +186,14 @@ function PlateInventoryService.getSellEstimate(player: Player, plateId: string):
 		return { ok = false, error = "PlateNotFound" }
 	end
 
-	local sellPrice, evaluatedRarity = EconomyService.getPlateSellPriceForRecord(plate, snapshot.upgrades.autoSell, false)
+	local activePreserve = EconomyService.getActivePreserveBuff(snapshot.cellarBuffs)
+	local extraSellBonus = if activePreserve then activePreserve.sellBonusMultiplier else 0
+	local sellPrice, evaluatedRarity = EconomyService.getPlateSellPriceForRecord(
+		plate,
+		snapshot.upgrades.autoSell,
+		false,
+		extraSellBonus
+	)
 	if not sellPrice then
 		return { ok = false, error = "InvalidSellPrice" }
 	end

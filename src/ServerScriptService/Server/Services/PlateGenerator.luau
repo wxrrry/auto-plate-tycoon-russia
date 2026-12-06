@@ -233,25 +233,61 @@ local FALLBACK_PLATES: { [RarityId]: { letters: string, digits: string, region: 
 	Legendary = { letters = "ААА", digits = "777", region = "77" },
 }
 
---- Picks a target rarity tier based on configured drop weights.
-function PlateGenerator.rollRarity(): RarityId
-	local roll = rng:NextNumber(0, TOTAL_RARITY_WEIGHT)
-	local accum = 0
+--- Picks a target rarity tier based on configured drop weights and optional basement luck multipliers.
+function PlateGenerator.rollRarity(rareMultiplier: number?, eliteMultiplier: number?): RarityId
+	local rareMult = if typeof(rareMultiplier) == "number" and rareMultiplier > 0 then rareMultiplier else 1.0
+	local eliteMult = if typeof(eliteMultiplier) == "number" and eliteMultiplier > 0 then eliteMultiplier else 1.0
+
+	if rareMult == 1.0 and eliteMult == 1.0 then
+		local roll = rng:NextNumber(0, TOTAL_RARITY_WEIGHT)
+		local accum = 0
+		for _, rarityId in EconomyConfig.RARITY_ORDER do
+			local spec = EconomyConfig.RARITIES[rarityId]
+			if spec then
+				accum += spec.weight
+				if roll <= accum then
+					return rarityId :: RarityId
+				end
+			end
+		end
+		return "Common"
+	end
+
+	local scaledWeights: { { id: string, weight: number } } = {}
+	local totalWeight = 0
 	for _, rarityId in EconomyConfig.RARITY_ORDER do
 		local spec = EconomyConfig.RARITIES[rarityId]
 		if spec then
-			accum += spec.weight
-			if roll <= accum then
-				return rarityId :: RarityId
+			local w = spec.weight
+			if rarityId == "Rare" then
+				w *= rareMult
+			elseif rarityId == "Epic" or rarityId == "Legendary" then
+				w *= eliteMult
 			end
+			totalWeight += w
+			table.insert(scaledWeights, { id = rarityId, weight = w })
+		end
+	end
+
+	local roll = rng:NextNumber(0, totalWeight)
+	local accum = 0
+	for _, entry in scaledWeights do
+		accum += entry.weight
+		if roll <= accum then
+			return entry.id :: RarityId
 		end
 	end
 	return "Common"
 end
 
 --- Generates a single valid Russian civilian PlateRecord with server-verified rarity.
-function PlateGenerator.generateOne(plateId: string, rolledAt: number): PlateRecord
-	local targetRarity = PlateGenerator.rollRarity()
+function PlateGenerator.generateOne(
+	plateId: string,
+	rolledAt: number,
+	rareMultiplier: number?,
+	eliteMultiplier: number?
+): PlateRecord
+	local targetRarity = PlateGenerator.rollRarity(rareMultiplier, eliteMultiplier)
 
 	local finalLetters = ""
 	local finalDigits = ""
@@ -295,13 +331,19 @@ end
 
 --- Generates `count` independent PlateRecords starting from sequence `startSeq`.
 --- Returns (records, nextSeqAfterBatch).
-function PlateGenerator.generateBatch(startSeq: number, count: number, rolledAt: number): ({ PlateRecord }, number)
+function PlateGenerator.generateBatch(
+	startSeq: number,
+	count: number,
+	rolledAt: number,
+	rareMultiplier: number?,
+	eliteMultiplier: number?
+): ({ PlateRecord }, number)
 	local records: { PlateRecord } = {}
 	local seq = startSeq
 	for _ = 1, count do
 		local plateId = `p_{seq}`
 		seq += 1
-		table.insert(records, PlateGenerator.generateOne(plateId, rolledAt))
+		table.insert(records, PlateGenerator.generateOne(plateId, rolledAt, rareMultiplier, eliteMultiplier))
 	end
 	return records, seq
 end

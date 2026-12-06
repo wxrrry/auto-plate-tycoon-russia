@@ -27,6 +27,7 @@ local RateLimiter = require(NetServerFolder:WaitForChild("RateLimiter") :: Modul
 local InputValidator = require(NetServerFolder:WaitForChild("InputValidator") :: ModuleScript)
 
 local PlayerDataService = require(ServicesFolder:WaitForChild("PlayerDataService") :: ModuleScript)
+local EconomyService = require(ServicesFolder:WaitForChild("EconomyService") :: ModuleScript)
 local GarageOwnershipService = require(ServicesFolder:WaitForChild("GarageOwnershipService") :: ModuleScript)
 local PlateRollService = require(ServicesFolder:WaitForChild("PlateRollService") :: ModuleScript)
 
@@ -91,7 +92,9 @@ local function getAutoRollInterval(player: Player): number?
 	if not spec or not spec.intervalSeconds then
 		return nil
 	end
-	return spec.intervalSeconds
+	local preserve = EconomyService.getActivePreserveBuff(snapshot.cellarBuffs)
+	local speedMult = if preserve then preserve.autoRollSpeedMultiplier else 1.0
+	return math.max(0.45, spec.intervalSeconds * speedMult)
 end
 
 --- Stops automated rolling for `player` immediately and cleans up its active loop thread.
@@ -201,7 +204,9 @@ function AutoRollService.setEnabled(player: Player, enabled: boolean): ToggleAut
 	end
 
 	local batchCount = math.clamp(snapshot.automation.selectedRollCount, 1, snapshot.upgrades.multiRoll)
-	local requiredCost = EconomyConfig.getRollCost(batchCount) or EconomyConfig.ROLL_COST
+	local preserve = EconomyService.getActivePreserveBuff(snapshot.cellarBuffs)
+	local costMult = if preserve then preserve.rollCostMultiplier else 1.0
+	local requiredCost = EconomyConfig.getRollCost(batchCount, costMult) or EconomyConfig.ROLL_COST
 	if snapshot.balance < requiredCost then
 		return { ok = false, error = "InsufficientFunds" }
 	end

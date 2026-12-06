@@ -32,6 +32,7 @@ local PlateInventoryService = require(script.Parent.Services.PlateInventoryServi
 local GaragePlateService = require(script.Parent.Services.GaragePlateService)
 local UpgradeService = require(script.Parent.Services.UpgradeService)
 local AutoRollService = require(script.Parent.Services.AutoRollService)
+local BasementService = require(script.Parent.Services.BasementService)
 
 RemoteRegistry.init()
 EnvironmentSetup.apply()
@@ -49,3 +50,4 @@ PlateInventoryService.start()
 GaragePlateService.start()
 UpgradeService.start()
 AutoRollService.start()
+BasementService.start()
