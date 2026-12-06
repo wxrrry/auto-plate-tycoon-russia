@@ -260,13 +260,13 @@ local function refreshInspectorAndTree()
 
 	local nowText = def.describeLevel(currentLevel)
 	local targetText = def.describeLevel(selectedNodeLevel)
-	inspCompareLabel.Text = `Сейчас: {nowText}  ->  После (Ур. {selectedNodeLevel}): {targetText}`
+	inspCompareLabel.Text = `{nowText} -> {targetText}`
 
 	if selectedNodeLevel <= currentLevel then
-		inspPriceLabel.Text = "Статус: узел уже установлен в вашем боксе"
+		inspPriceLabel.Text = "Куплено!"
 		inspPriceLabel.TextColor3 = Theme.Colors.Success
 	else
-		inspPriceLabel.Text = `Стоимость узла: {Theme.formatCurrency(nodeCost)}`
+		inspPriceLabel.Text = `{Theme.formatCurrency(nodeCost)}`
 		inspPriceLabel.TextColor3 = if snapshot.balance >= nodeCost then Theme.Colors.AccentAmber else Theme.Colors.Danger
 	end
 
@@ -275,15 +275,14 @@ local function refreshInspectorAndTree()
 	inspFarNote.Visible = not cachedNearComputer
 
 	if not cachedNearComputer then
-		local boxTxt = if cachedGarageNumber and #cachedGarageNumber > 0 then ` №{cachedGarageNumber}` else ""
-		inspFarNote.Text = `Покупка улучшений и настройка автоматики доступны за ПК в боксе{boxTxt}.`
+		inspFarNote.Text = "К ПК!"
 	elseif cachedBusy then
-		inspBuyBtn.setStyle("Выполнение...", Theme.Colors.SurfaceElevated, Theme.Colors.TextMuted, Theme.Colors.Border, false)
+		inspBuyBtn.setStyle("...", Theme.Colors.SurfaceElevated, Theme.Colors.TextMuted, Theme.Colors.Border, false)
 	elseif selectedNodeLevel <= currentLevel then
-		inspBuyBtn.setStyle("УЖЕ КУПЛЕНО", Theme.Colors.SuccessBg, Theme.Colors.Success, Theme.Colors.Success, false)
+		inspBuyBtn.setStyle("Куплено", Theme.Colors.SuccessBg, Theme.Colors.Success, Theme.Colors.Success, false)
 	elseif selectedNodeLevel > currentLevel + 1 or not isUnlocked then
 		inspBuyBtn.setStyle(
-			`СНАЧАЛА КУПИТЕ УР. {currentLevel + 1}`,
+			`Ур. {currentLevel + 1}`,
 			Theme.Colors.LockedBg,
 			Theme.Colors.Locked,
 			Theme.Colors.Border,
@@ -291,15 +290,15 @@ local function refreshInspectorAndTree()
 		)
 	elseif canPurchase then
 		inspBuyBtn.setStyle(
-			`УЛУЧШИТЬ · {Theme.formatCurrency(nodeCost)}`,
+			`Купить · {Theme.formatCurrency(nodeCost)}`,
 			Theme.Colors.Success,
 			Theme.Colors.TextDark,
-			Theme.Colors.Success,
+			Theme.darkenColor(Theme.Colors.Success, 0.25),
 			true
 		)
 	else
 		inspBuyBtn.setStyle(
-			`МАЛО ₽ · НУЖНО {Theme.formatCurrency(nodeCost)}`,
+			`{Theme.formatCurrency(nodeCost)}`,
 			Theme.Colors.DangerBg,
 			Theme.Colors.Danger,
 			Theme.Colors.Danger,
@@ -325,8 +324,8 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, cb: UpgradesCallbacks)
 	treeCard.AutomaticSize = Enum.AutomaticSize.Y
 	treeCard.ClipsDescendants = true
 	treeCard.LayoutOrder = 1
-	Theme.addCorner(treeCard, Theme.Radii.Medium)
-	Theme.addStroke(treeCard, Theme.Colors.BorderLight, 1.5, 0.2)
+	Theme.addCorner(treeCard, Theme.Radii.Large)
+	Theme.addStroke(treeCard, Theme.Colors.BorderLight, 2, 0.15)
 	Theme.addBlueprintGrid(treeCard)
 	treeCard.Parent = parentScroll
 
@@ -348,11 +347,11 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, cb: UpgradesCallbacks)
 	local treeTitle = Instance.new("TextLabel")
 	treeTitle.Name = "TreeTitle"
 	treeTitle.BackgroundTransparency = 1
-	treeTitle.Size = UDim2.new(1, 0, 0, 20)
-	treeTitle.Text = "Схема модернизации бокса (нажмите на узел)"
+	treeTitle.Size = UDim2.new(1, 0, 0, 22)
+	treeTitle.Text = "Прокачка"
 	treeTitle.TextColor3 = Theme.Colors.TextPrimary
 	treeTitle.Font = Theme.Fonts.Bold
-	treeTitle.TextSize = 15
+	treeTitle.TextSize = 16
 	treeTitle.TextXAlignment = Enum.TextXAlignment.Left
 	treeTitle.TextTruncate = Enum.TextTruncate.AtEnd
 	treeTitle.LayoutOrder = 1
@@ -388,9 +387,9 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, cb: UpgradesCallbacks)
 	Theme.addStroke(rootHub, Theme.Colors.PrimaryAccent, 2, 0.1)
 	rootHub.Parent = treeCanvas
 
-	local rootIco = UiIcons.create("icon_garage_box", 24, Theme.Colors.PrimaryAccent)
+	local rootIco = UiIcons.create("icon_garage_box", 36, Theme.Colors.PrimaryAccent)
 	rootIco.AnchorPoint = Vector2.new(0.5, 0)
-	rootIco.Position = UDim2.new(0.5, 0, 0, 8)
+	rootIco.Position = UDim2.new(0.5, 0, 0, 4)
 	rootIco.Parent = rootHub
 
 	local rootLbl = Instance.new("TextLabel")
@@ -536,7 +535,7 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, cb: UpgradesCallbacks)
 	-- 2. Selected Node Inspector Panel
 	local inspCard, inspBody = UiWidgets.createSectionCard(
 		"NodeInspectorCard",
-		"Выбранный узел модернизации",
+		"Тюнинг",
 		2,
 		nil,
 		"Wrench",
@@ -556,7 +555,7 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, cb: UpgradesCallbacks)
 	iTitle.Text = "ПРЕСС · Мультикрутка (Ур. 2 / 5)"
 	iTitle.TextColor3 = Theme.Colors.TextPrimary
 	iTitle.Font = Theme.Fonts.Bold
-	iTitle.TextSize = 13
+	iTitle.TextSize = 17
 	iTitle.TextXAlignment = Enum.TextXAlignment.Left
 	iTitle.TextTruncate = Enum.TextTruncate.AtEnd
 	iTitle.Parent = inspTopRow
@@ -577,8 +576,8 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, cb: UpgradesCallbacks)
 	cmpLbl.TextWrapped = true
 	cmpLbl.Text = "Сейчас: ... -> После: ..."
 	cmpLbl.TextColor3 = Theme.Colors.TextPrimary
-	cmpLbl.Font = Theme.Fonts.SemiBold
-	cmpLbl.TextSize = 12
+	cmpLbl.Font = Theme.Fonts.Bold
+	cmpLbl.TextSize = 15
 	cmpLbl.TextXAlignment = Enum.TextXAlignment.Left
 	cmpLbl.LayoutOrder = 2
 	Theme.addCorner(cmpLbl, Theme.Radii.Small)
@@ -592,7 +591,7 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, cb: UpgradesCallbacks)
 	pLbl.Text = "Стоимость узла: —"
 	pLbl.TextColor3 = Theme.Colors.AccentAmber
 	pLbl.Font = Theme.Fonts.Bold
-	pLbl.TextSize = 12
+	pLbl.TextSize = 16
 	pLbl.TextXAlignment = Enum.TextXAlignment.Left
 	pLbl.LayoutOrder = 3
 	pLbl.Parent = inspBody
@@ -619,13 +618,15 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, cb: UpgradesCallbacks)
 
 	local buyBtn = UiWidgets.createButton({
 		name = "UpgradeConfirmButton",
-		text = "УЛУЧШИТЬ",
-		size = UDim2.new(1, 0, 0, 46),
+		text = "Купить",
+		size = UDim2.new(1, 0, 0, 52),
 		bgColor = Theme.Colors.Success,
 		textColor = Theme.Colors.TextDark,
-		borderColor = Theme.Colors.Success,
-		textSize = 14,
+		borderColor = Theme.darkenColor(Theme.Colors.Success, 0.25),
+		textSize = 16,
 		uiIconKey = "icon_upgrade_wrench",
+		iconSize = 32,
+		cornerRadius = Theme.Radii.Large,
 		layoutOrder = 5,
 	})
 	buyBtn.button.Parent = inspBody
@@ -640,12 +641,12 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, cb: UpgradesCallbacks)
 	end)
 	inspBuyBtn = buyBtn
 
-	-- 3. Merged Automation Console ("Пульт автоматики")
+	-- 3. Merged Automation Console
 	local autoCard, autoBody = UiWidgets.createSectionCard(
 		"AutomationConsoleCard",
-		"Пульт автоматики",
+		"Авто",
 		3,
-		"Управление автокруткой и фильтром автопродажи. Эпические и Легендарные номера всегда защищены.",
+		nil,
 		"Turbo",
 		Theme.Colors.Success
 	)
@@ -798,11 +799,11 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, cb: UpgradesCallbacks)
 	-- Rarity Filter Rows
 	local filterHeader = Instance.new("TextLabel")
 	filterHeader.BackgroundTransparency = 1
-	filterHeader.Size = UDim2.new(1, 0, 0, 18)
-	filterHeader.Text = "Фильтр автопродажи по редкостям:"
+	filterHeader.Size = UDim2.new(1, 0, 0, 20)
+	filterHeader.Text = "Автопродажа"
 	filterHeader.TextColor3 = Theme.Colors.TextPrimary
 	filterHeader.Font = Theme.Fonts.Bold
-	filterHeader.TextSize = 12
+	filterHeader.TextSize = 14
 	filterHeader.TextXAlignment = Enum.TextXAlignment.Left
 	filterHeader.LayoutOrder = 3
 	filterHeader.Parent = autoBody
@@ -834,7 +835,7 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, cb: UpgradesCallbacks)
 		rName.BackgroundTransparency = 1
 		rName.Position = UDim2.fromOffset(14, 4)
 		rName.Size = UDim2.new(0.52, -14, 0, 18)
-		rName.Text = `{if spec then spec.displayName else rarityId} ({rarityId})`
+		rName.Text = if spec then spec.displayName else rarityId
 		rName.TextColor3 = Theme.getReadableRarityTextColor(rarityId, Theme.Colors.SurfaceElevated)
 		rName.Font = Theme.Fonts.Bold
 		rName.TextSize = 12
@@ -963,15 +964,15 @@ function UpgradesPage.render(
 	if arStatusBadge and arStatusText then
 		if not arUnlocked then
 			arStatusBadge.BackgroundColor3 = Theme.Colors.LockedBg
-			arStatusText.Text = "ЗАБЛОКИРОВАНО"
+			arStatusText.Text = "ЗАКР"
 			arStatusText.TextColor3 = Theme.Colors.Locked
 		elseif autoRollActive then
 			arStatusBadge.BackgroundColor3 = Theme.Colors.SuccessBg
-			arStatusText.Text = `РАБОТАЕТ · ×{batch} каждые {string.format("%.1f", arInterval)}с`
+			arStatusText.Text = `ВКЛ · ×{batch}`
 			arStatusText.TextColor3 = Theme.Colors.Success
 		else
 			arStatusBadge.BackgroundColor3 = Theme.Colors.WarningBg
-			arStatusText.Text = "ОСТАНОВЛЕНА"
+			arStatusText.Text = "ВЫКЛ"
 			arStatusText.TextColor3 = Theme.Colors.Warning
 		end
 	end
@@ -981,16 +982,16 @@ function UpgradesPage.render(
 		arFarBadge.Visible = (not cachedNearComputer) or (not arUnlocked)
 		if not arUnlocked then
 			arFarBadge.BackgroundColor3 = Theme.Colors.LockedBg
-			arFarLabel.Text = "Откройте узел АВТОЛИНИЯ Ур. 1 выше"
+			arFarLabel.Text = "Ур. 1"
 			arFarLabel.TextColor3 = Theme.Colors.Locked
 		elseif not cachedNearComputer then
 			arFarBadge.BackgroundColor3 = Theme.Colors.WarningBg
-			arFarLabel.Text = if autoRollActive then "Автокрутка активна (тумблер у ПК)" else "Включение доступно у ПК"
+			arFarLabel.Text = "К ПК!"
 			arFarLabel.TextColor3 = Theme.Colors.AccentAmber
 		elseif autoRollActive then
-			arToggleBtn.setStyle("Остановить автокрутку", Theme.Colors.DangerBg, Theme.Colors.Danger, Theme.Colors.Danger, not isBusy)
+			arToggleBtn.setStyle("ВЫКЛ", Theme.Colors.Danger, Theme.Colors.TextPrimary, Theme.darkenColor(Theme.Colors.Danger, 0.25), not isBusy)
 		else
-			arToggleBtn.setStyle("Запустить автокрутку", Theme.Colors.Success, Theme.Colors.TextDark, Theme.Colors.Success, not isBusy)
+			arToggleBtn.setStyle("ВКЛ", Theme.Colors.Success, Theme.Colors.TextDark, Theme.darkenColor(Theme.Colors.Success, 0.25), not isBusy)
 		end
 	end
 
@@ -1003,15 +1004,15 @@ function UpgradesPage.render(
 	if asStatusBadge and asStatusText then
 		if not asUnlocked then
 			asStatusBadge.BackgroundColor3 = Theme.Colors.LockedBg
-			asStatusText.Text = "ЗАБЛОКИРОВАНО"
+			asStatusText.Text = "ЗАКР"
 			asStatusText.TextColor3 = Theme.Colors.Locked
 		elseif snapshot.automation.autoSellEnabled then
 			asStatusBadge.BackgroundColor3 = Theme.Colors.SuccessBg
-			asStatusText.Text = `АКТИВНА · +{bonusPct}%`
+			asStatusText.Text = `ВКЛ · +{bonusPct}%`
 			asStatusText.TextColor3 = Theme.Colors.Success
 		else
 			asStatusBadge.BackgroundColor3 = Theme.Colors.SurfaceMuted
-			asStatusText.Text = "ВЫКЛЮЧЕНА"
+			asStatusText.Text = "ВЫКЛ"
 			asStatusText.TextColor3 = Theme.Colors.TextSecondary
 		end
 	end
@@ -1021,16 +1022,16 @@ function UpgradesPage.render(
 		asFarBadge.Visible = (not cachedNearComputer) or (not asUnlocked)
 		if not asUnlocked then
 			asFarBadge.BackgroundColor3 = Theme.Colors.LockedBg
-			asFarLabel.Text = "Откройте узел СКУПЩИК Ур. 1 выше"
+			asFarLabel.Text = "Ур. 1"
 			asFarLabel.TextColor3 = Theme.Colors.Locked
 		elseif not cachedNearComputer then
 			asFarBadge.BackgroundColor3 = Theme.Colors.WarningBg
-			asFarLabel.Text = if snapshot.automation.autoSellEnabled then "Автопродажа включена (настройка у ПК)" else "Настройка доступна у ПК"
+			asFarLabel.Text = "К ПК!"
 			asFarLabel.TextColor3 = Theme.Colors.AccentAmber
 		elseif snapshot.automation.autoSellEnabled then
-			asToggleBtn.setStyle("Выключить автопродажу", Theme.Colors.WarningBg, Theme.Colors.Warning, Theme.Colors.Warning, not isBusy)
+			asToggleBtn.setStyle("ВЫКЛ", Theme.Colors.WarningBg, Theme.Colors.Warning, Theme.Colors.Warning, not isBusy)
 		else
-			asToggleBtn.setStyle("Включить автопродажу", Theme.Colors.Success, Theme.Colors.TextDark, Theme.Colors.Success, not isBusy)
+			asToggleBtn.setStyle("ВКЛ", Theme.Colors.Success, Theme.Colors.TextDark, Theme.darkenColor(Theme.Colors.Success, 0.25), not isBusy)
 		end
 	end
 
@@ -1042,21 +1043,21 @@ function UpgradesPage.render(
 		local estPrice = EconomyConfig.getPlateSellPrice(row.rarityId, asLvl, true, 0) or 0
 
 		if not allowedGlobally then
-			row.statusLabel.Text = "Защищено: Эпические и Легендарные не продаются"
+			row.statusLabel.Text = "Защита"
 			row.statusLabel.TextColor3 = Theme.Colors.TextMuted
 			row.toggleButton.button.Visible = false
 			row.readOnlyBadge.Visible = false
 			row.lockBadge.Visible = true
-			row.lockBadgeLabel.Text = "всегда защищены"
+			row.lockBadgeLabel.Text = "Защита"
 		elseif row.rarityId == "Rare" and asLvl < 2 then
-			row.statusLabel.Text = "Откроется на уровне СКУПЩИК Ур. 2"
+			row.statusLabel.Text = "Ур. 2"
 			row.statusLabel.TextColor3 = Theme.Colors.Warning
 			row.toggleButton.button.Visible = false
 			row.readOnlyBadge.Visible = false
 			row.lockBadge.Visible = true
-			row.lockBadgeLabel.Text = "Rare (с Ур. 2)"
+			row.lockBadgeLabel.Text = "Ур. 2"
 		elseif not asUnlocked or not allowedByLevel then
-			row.statusLabel.Text = "Откройте узел СКУПЩИК Ур. 1"
+			row.statusLabel.Text = "Ур. 1"
 			row.statusLabel.TextColor3 = Theme.Colors.TextMuted
 			row.toggleButton.button.Visible = false
 			row.readOnlyBadge.Visible = false
@@ -1066,10 +1067,10 @@ function UpgradesPage.render(
 			local active = snapshot.automation.autoSellRarities[row.rarityId] == true
 			row.lockBadge.Visible = false
 			if active then
-				row.statusLabel.Text = `Автопродажа (~{Theme.formatCurrency(estPrice)})`
+				row.statusLabel.Text = `+{Theme.formatCurrency(estPrice)}`
 				row.statusLabel.TextColor3 = Theme.Colors.AccentAmber
 			else
-				row.statusLabel.Text = "Сохраняется в коллекцию"
+				row.statusLabel.Text = "В гараж"
 				row.statusLabel.TextColor3 = Theme.Colors.Success
 			end
 
@@ -1078,7 +1079,7 @@ function UpgradesPage.render(
 				row.toggleButton.button.Visible = true
 				if active then
 					row.toggleButton.setStyle(
-						"[X] Продаётся",
+						"Продать",
 						Theme.Colors.WarningBg,
 						Theme.Colors.AccentAmber,
 						Theme.Colors.AccentAmber,
@@ -1086,7 +1087,7 @@ function UpgradesPage.render(
 					)
 				else
 					row.toggleButton.setStyle(
-						"[ ] Оставлять",
+						"Оставить",
 						Theme.Colors.SuccessBg,
 						Theme.Colors.Success,
 						Theme.Colors.Success,
@@ -1098,11 +1099,11 @@ function UpgradesPage.render(
 				row.readOnlyBadge.Visible = true
 				if active then
 					row.readOnlyBadge.BackgroundColor3 = Theme.Colors.WarningBg
-					row.readOnlyLabel.Text = "Продаётся"
+					row.readOnlyLabel.Text = "Продать"
 					row.readOnlyLabel.TextColor3 = Theme.Colors.AccentAmber
 				else
 					row.readOnlyBadge.BackgroundColor3 = Theme.Colors.SuccessBg
-					row.readOnlyLabel.Text = "Оставлять"
+					row.readOnlyLabel.Text = "Оставить"
 					row.readOnlyLabel.TextColor3 = Theme.Colors.Success
 				end
 			end

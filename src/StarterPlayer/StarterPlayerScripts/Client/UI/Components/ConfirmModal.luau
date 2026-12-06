@@ -1,11 +1,13 @@
 --!strict
 --[[
-	ConfirmModal: Reusable confirmation dialog inside the Laptop OS window
-	for high-impact actions such as manual plate sales or confirmation prompts.
-	Prevents accidental double submissions while awaiting server response.
+	ConfirmModal: Friendly toy-like confirmation popup with big visual icon,
+	price/plate highlight badge, and chunky red/green/blue 3D buttons.
 ]]
 
+local TweenService = game:GetService("TweenService")
+
 local Theme = require(script.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
+local UiIcons = require(script.Parent:WaitForChild("UiIcons") :: ModuleScript)
 local UiWidgets = require(script.Parent:WaitForChild("UiWidgets") :: ModuleScript)
 
 export type ConfirmConfig = {
@@ -13,214 +15,232 @@ export type ConfirmConfig = {
 	message: string,
 	highlightText: string?,
 	confirmText: string?,
+	cancelText: string?,
 	confirmColor: Color3?,
 	onConfirm: () -> (),
+	onCancel: (() -> ())?,
 }
 
 local ConfirmModal = {}
 
 local backdrop: TextButton? = nil
-local modalBox: Frame? = nil
+local cardFrame: Frame? = nil
+local cardScale: UIScale? = nil
 local titleLabel: TextLabel? = nil
-local messageLabel: TextLabel? = nil
-local highlightLabel: TextLabel? = nil
+local highlightChip: TextLabel? = nil
 local cancelBtn: UiWidgets.ButtonHandle? = nil
 local confirmBtn: UiWidgets.ButtonHandle? = nil
-local activeCallback: (() -> ())? = nil
-local busy = false
 
---- Mounts the hidden confirmation modal inside `parentContainer`.
+local activeConfirmCallback: (() -> ())? = nil
+local activeCancelCallback: (() -> ())? = nil
+
 function ConfirmModal.mount(parentContainer: GuiObject)
 	if backdrop then
 		return
 	end
 
 	local bg = Instance.new("TextButton")
-	bg.Name = "ConfirmBackdrop"
-	bg.Size = UDim2.fromScale(1, 1)
-	bg.BackgroundColor3 = Color3.fromRGB(10, 12, 16)
-	bg.BackgroundTransparency = 0.35
+	bg.Name = "ConfirmModalBackdrop"
 	bg.Text = ""
 	bg.AutoButtonColor = false
+	bg.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
+	bg.BackgroundTransparency = 0.28
 	bg.BorderSizePixel = 0
+	bg.Size = UDim2.fromScale(1, 1)
+	bg.ZIndex = 60
 	bg.Visible = false
-	bg.ZIndex = 40
+	bg.Parent = parentContainer
 
-	local box = Instance.new("Frame")
-	box.Name = "ConfirmBox"
-	box.AnchorPoint = Vector2.new(0.5, 0.5)
-	box.Position = UDim2.fromScale(0.5, 0.5)
-	box.Size = UDim2.new(0.88, 0, 0, 0)
-	box.AutomaticSize = Enum.AutomaticSize.Y
-	box.BackgroundColor3 = Theme.Colors.Surface
-	box.BorderSizePixel = 0
-	box.ZIndex = 41
-	box.Parent = bg
+	local card = Instance.new("Frame")
+	card.Name = "ConfirmCard"
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.fromScale(0.5, 0.5)
+	card.Size = UDim2.fromOffset(360, 260)
+	card.BackgroundColor3 = Theme.Colors.Surface
+	card.BorderSizePixel = 0
+	card.ZIndex = 62
+	Theme.addCorner(card, Theme.Radii.Large)
+	Theme.addStroke(card, Theme.Colors.BorderLight, 3, 0)
+	Theme.addShadow(card, 0.32)
+	Theme.addPadding(card, 18, 18)
+	card.Parent = bg
 
-	local sizeCap = Instance.new("UISizeConstraint")
-	sizeCap.MaxSize = Vector2.new(400, 340)
-	sizeCap.Parent = box
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.92
+	scale.Parent = card
 
-	Theme.addCorner(box, Theme.Radii.Large)
-	Theme.addStroke(box, Theme.Colors.BorderLight, 1.5, 0.1)
-	Theme.addShadow(box, 0.35)
-	Theme.addPadding(box, 16, 18)
+	local iconWrap = Instance.new("Frame")
+	iconWrap.Name = "HeroIcon"
+	iconWrap.AnchorPoint = Vector2.new(0.5, 0)
+	iconWrap.Position = UDim2.new(0.5, 0, 0, 0)
+	iconWrap.Size = UDim2.fromOffset(64, 64)
+	iconWrap.BackgroundColor3 = Theme.Colors.DangerBg
+	iconWrap.BorderSizePixel = 0
+	iconWrap.ZIndex = 63
+	Theme.addCorner(iconWrap, Theme.Radii.Pill)
+	Theme.addStroke(iconWrap, Theme.Colors.Danger, 2, 0.2)
+	iconWrap.Parent = card
 
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Vertical
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 10)
-	layout.Parent = box
+	local heroIcon = UiIcons.create("icon_sell_tag", 44, Theme.Colors.AccentAmber)
+	heroIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	heroIcon.Position = UDim2.fromScale(0.5, 0.5)
+	heroIcon.ZIndex = 64
+	heroIcon.Parent = iconWrap
 
-	local title = Instance.new("TextLabel")
-	title.Name = "Title"
-	title.BackgroundTransparency = 1
-	title.Size = UDim2.new(1, 0, 0, 22)
-	title.Text = "Подтверждение"
-	title.TextColor3 = Theme.Colors.TextPrimary
-	title.Font = Theme.Fonts.Bold
-	title.TextSize = 16
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.LayoutOrder = 1
-	title.ZIndex = 42
-	title.Parent = box
+	local tLbl = Instance.new("TextLabel")
+	tLbl.Name = "Title"
+	tLbl.BackgroundTransparency = 1
+	tLbl.Position = UDim2.fromOffset(0, 72)
+	tLbl.Size = UDim2.new(1, 0, 0, 30)
+	tLbl.Text = "Продать?"
+	tLbl.TextColor3 = Theme.Colors.TextPrimary
+	tLbl.Font = Theme.Fonts.Bold
+	tLbl.TextSize = 22
+	tLbl.ZIndex = 63
+	tLbl.Parent = card
 
-	local msg = Instance.new("TextLabel")
-	msg.Name = "Message"
-	msg.BackgroundTransparency = 1
-	msg.Size = UDim2.new(1, 0, 0, 0)
-	msg.AutomaticSize = Enum.AutomaticSize.Y
-	msg.TextWrapped = true
-	msg.Text = ""
-	msg.TextColor3 = Theme.Colors.TextSecondary
-	msg.Font = Theme.Fonts.Regular
-	msg.TextSize = 13
-	msg.TextXAlignment = Enum.TextXAlignment.Left
-	msg.LayoutOrder = 2
-	msg.ZIndex = 42
-	msg.Parent = box
-
-	local highlight = Instance.new("TextLabel")
-	highlight.Name = "Highlight"
-	highlight.BackgroundColor3 = Theme.Colors.SurfaceElevated
-	highlight.Size = UDim2.new(1, 0, 0, 36)
-	highlight.Text = ""
-	highlight.TextColor3 = Theme.Colors.AccentAmber
-	highlight.Font = Theme.Fonts.Bold
-	highlight.TextSize = 14
-	highlight.BorderSizePixel = 0
-	highlight.Visible = false
-	highlight.LayoutOrder = 3
-	highlight.ZIndex = 42
-	Theme.addCorner(highlight, Theme.Radii.Small)
-	Theme.addStroke(highlight, Theme.Colors.Border, 1, 0.2)
-	highlight.Parent = box
+	local hlLbl = Instance.new("TextLabel")
+	hlLbl.Name = "HighlightChip"
+	hlLbl.BackgroundColor3 = Theme.Colors.SurfaceMuted
+	hlLbl.BorderSizePixel = 0
+	hlLbl.Position = UDim2.fromOffset(0, 110)
+	hlLbl.Size = UDim2.new(1, 0, 0, 44)
+	hlLbl.Text = ""
+	hlLbl.TextColor3 = Theme.Colors.AccentAmber
+	hlLbl.Font = Theme.Fonts.Bold
+	hlLbl.TextSize = 18
+	hlLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	hlLbl.Visible = false
+	hlLbl.ZIndex = 63
+	Theme.addCorner(hlLbl, Theme.Radii.Medium)
+	Theme.addStroke(hlLbl, Theme.Colors.AccentAmber, 2, 0.2)
+	hlLbl.Parent = card
 
 	local btnRow = Instance.new("Frame")
-	btnRow.Name = "ButtonsRow"
+	btnRow.Name = "ButtonRow"
 	btnRow.BackgroundTransparency = 1
-	btnRow.Size = UDim2.new(1, 0, 0, 44)
-	btnRow.LayoutOrder = 4
-	btnRow.ZIndex = 42
-	btnRow.Parent = box
-
-	local rowLayout = Instance.new("UIListLayout")
-	rowLayout.FillDirection = Enum.FillDirection.Horizontal
-	rowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	rowLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	rowLayout.Padding = UDim.new(0, 8)
-	rowLayout.Parent = btnRow
+	btnRow.AnchorPoint = Vector2.new(0, 1)
+	btnRow.Position = UDim2.fromScale(0, 1)
+	btnRow.Size = UDim2.new(1, 0, 0, 54)
+	btnRow.ZIndex = 63
+	btnRow.Parent = card
 
 	local cancel = UiWidgets.createButton({
 		name = "CancelButton",
-		text = "Отмена",
-		size = UDim2.new(0.48, -4, 1, 0),
-		bgColor = Theme.Colors.SurfaceMuted,
-		textColor = Theme.Colors.TextSecondary,
-		layoutOrder = 1,
+		text = "Нет",
+		size = UDim2.new(0.46, -4, 1, 0),
+		bgColor = Theme.Colors.Primary,
+		textColor = Theme.Colors.TextPrimary,
+		borderColor = Theme.Colors.PrimaryAccent,
+		textSize = 16,
+		cornerRadius = Theme.Radii.Medium,
 	})
-	cancel.button.ZIndex = 43
+	cancel.button.Position = UDim2.fromScale(0, 0)
+	cancel.button.ZIndex = 64
 	cancel.button.Parent = btnRow
 
 	local confirm = UiWidgets.createButton({
 		name = "ConfirmButton",
-		text = "Подтвердить",
-		size = UDim2.new(0.52, -4, 1, 0),
-		bgColor = Theme.Colors.Success,
-		textColor = Theme.Colors.TextDark,
-		layoutOrder = 2,
+		text = "Да",
+		size = UDim2.new(0.54, -4, 1, 0),
+		bgColor = Theme.Colors.Danger,
+		textColor = Theme.Colors.TextPrimary,
+		borderColor = Theme.darkenColor(Theme.Colors.Danger, 0.25),
+		textSize = 16,
+		uiIconKey = "icon_coin_rub",
+		iconSize = 26,
+		cornerRadius = Theme.Radii.Medium,
 	})
-	confirm.button.ZIndex = 43
+	confirm.button.AnchorPoint = Vector2.new(1, 0)
+	confirm.button.Position = UDim2.fromScale(1, 0)
+	confirm.button.ZIndex = 64
 	confirm.button.Parent = btnRow
 
 	cancel.button.Activated:Connect(function()
-		if not busy then
-			ConfirmModal.hide()
+		local cb = activeCancelCallback
+		ConfirmModal.hide()
+		if cb then
+			cb()
+		end
+	end)
+
+	bg.Activated:Connect(function()
+		local cb = activeCancelCallback
+		ConfirmModal.hide()
+		if cb then
+			cb()
 		end
 	end)
 
 	confirm.button.Activated:Connect(function()
-		if busy or not activeCallback then
-			return
-		end
-		busy = true
-		confirm.setStyle("Выполнение...", Theme.Colors.LockedBg, Theme.Colors.TextMuted, Theme.Colors.Border, false)
-		local cb = activeCallback
-		activeCallback = nil
-		task.spawn(function()
+		local cb = activeConfirmCallback
+		ConfirmModal.hide()
+		if cb then
 			cb()
-			busy = false
-			ConfirmModal.hide()
-		end)
+		end
 	end)
 
-	bg.Parent = parentContainer
-
 	backdrop = bg
-	modalBox = box
-	titleLabel = title
-	messageLabel = msg
-	highlightLabel = highlight
+	cardFrame = card
+	cardScale = scale
+	titleLabel = tLbl
+	highlightChip = hlLbl
 	cancelBtn = cancel
 	confirmBtn = confirm
 end
 
---- Displays the confirmation dialog with the provided config.
 function ConfirmModal.show(config: ConfirmConfig)
-	if not backdrop or not titleLabel or not messageLabel or not highlightLabel or not confirmBtn then
+	if not backdrop then
 		return
 	end
-	busy = false
-	activeCallback = config.onConfirm
-	titleLabel.Text = config.title
-	messageLabel.Text = config.message
 
-	if config.highlightText and #config.highlightText > 0 then
-		highlightLabel.Text = config.highlightText
-		highlightLabel.Visible = true
-	else
-		highlightLabel.Visible = false
+	activeConfirmCallback = config.onConfirm
+	activeCancelCallback = config.onCancel
+
+	if titleLabel then
+		-- Keep title ultra-short and kid-friendly
+		local shortTitle = if string.find(config.title, "продаж") then "Продать?" else config.title
+		titleLabel.Text = shortTitle
 	end
 
-	local confirmColor = config.confirmColor or Theme.Colors.Success
-	confirmBtn.setStyle(
-		config.confirmText or "Подтвердить",
-		confirmColor,
-		Theme.Colors.TextDark,
-		confirmColor,
-		true
-	)
+	if highlightChip then
+		if config.highlightText and #config.highlightText > 0 then
+			highlightChip.Text = config.highlightText
+			highlightChip.Visible = true
+		else
+			highlightChip.Visible = false
+		end
+	end
+
+	if cancelBtn then
+		cancelBtn.label.Text = config.cancelText or "Нет"
+	end
+
+	if confirmBtn then
+		local col = config.confirmColor or Theme.Colors.Danger
+		local txt = config.confirmText or "Да"
+		confirmBtn.label.Text = txt
+		confirmBtn.setStyle(col, Theme.readableTextColor(col, Theme.Colors.TextPrimary), Theme.darkenColor(col, 0.25))
+	end
 
 	backdrop.Visible = true
+	if cardScale then
+		cardScale.Scale = 0.90
+		TweenService:Create(
+			cardScale,
+			TweenInfo.new(Theme.Motion.Fast, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Scale = 1 }
+		):Play()
+	end
 end
 
---- Hides the confirmation modal and clears pending callback state.
 function ConfirmModal.hide()
-	activeCallback = nil
-	busy = false
-	if backdrop then
-		backdrop.Visible = false
+	if not backdrop then
+		return
 	end
+	backdrop.Visible = false
+	activeConfirmCallback = nil
+	activeCancelCallback = nil
 end
 
 return ConfirmModal

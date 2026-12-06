@@ -13,8 +13,10 @@ local UiIcons = require(script.Parent:WaitForChild("UiIcons") :: ModuleScript)
 
 export type ButtonHandle = {
 	button: TextButton,
+	label: TextLabel,
 	stroke: UIStroke,
 	setStyle: (text: string, bgColor: Color3, textColor: Color3?, borderColor: Color3?, enabled: boolean?) -> (),
+	setEnabled: (enabled: boolean) -> (),
 }
 
 export type NavButtonHandle = {
@@ -57,6 +59,8 @@ function UiWidgets.createButton(options: {
 	iconKind: AutoIcons.IconKind?,
 	uiIconKey: string?,
 	iconColor: Color3?,
+	iconSize: number?,
+	tileLayout: boolean?,
 	cornerRadius: UDim?,
 }): ButtonHandle
 	local restBg = options.bgColor or Theme.Colors.Primary
@@ -95,48 +99,71 @@ function UiWidgets.createButton(options: {
 	bottomLip.Name = "BottomLip"
 	bottomLip.AnchorPoint = Vector2.new(0, 1)
 	bottomLip.Position = UDim2.fromScale(0, 1)
-	bottomLip.Size = UDim2.new(1, 0, 0.5, 0)
+	bottomLip.Size = UDim2.new(1, 0, 0.56, 0)
 	bottomLip.BackgroundColor3 = Theme.darkenColor(restBg, 0.25)
 	bottomLip.BorderSizePixel = 0
+	bottomLip.Visible = false
 	bottomLip.ZIndex = 1
 	Theme.addCorner(bottomLip, cornerRadius)
 	bottomLip.Parent = visualBody
 
 	local face = Instance.new("Frame")
 	face.Name = "Face"
-	face.Size = UDim2.new(1, 0, 1, -4)
+	face.Size = UDim2.fromScale(1, 1)
 	face.Position = UDim2.fromOffset(0, 0)
 	face.BackgroundColor3 = restBg
 	face.BorderSizePixel = 0
 	face.ClipsDescendants = true
 	face.ZIndex = 2
 	Theme.addCorner(face, cornerRadius)
-	local stroke = Theme.addStroke(face, restBorder, 1, 0.18)
+	local stroke = Theme.addStroke(face, restBorder, 1.5, 0.15)
 	face.Parent = visualBody
 
 	local resolvedTextColor = Theme.readableTextColor(restBg, options.textColor)
 	local hasIcon = (options.uiIconKey ~= nil and options.uiIconKey ~= "") or options.iconKind ~= nil
+	local isTile = options.tileLayout == true
+	local emptyText = options.text == ""
+	local icoPx = options.iconSize or (if isTile then 44 else 26)
+	local iconObj: GuiObject? = nil
 	if options.uiIconKey and options.uiIconKey ~= "" then
-		local icon = UiIcons.create(options.uiIconKey, 18, options.iconColor)
-		icon.AnchorPoint = Vector2.new(0, 0.5)
-		icon.Position = UDim2.new(0, 10, 0.5, 0)
-		icon.ZIndex = 3
-		icon.Parent = face
+		iconObj = UiIcons.create(options.uiIconKey, icoPx, options.iconColor)
 	elseif options.iconKind then
-		local icon = AutoIcons.create(options.iconKind, 18, options.iconColor or resolvedTextColor)
-		icon.AnchorPoint = Vector2.new(0, 0.5)
-		icon.Position = UDim2.new(0, 10, 0.5, 0)
-		icon.ZIndex = 3
-		icon.Parent = face
+		iconObj = AutoIcons.create(options.iconKind, icoPx, options.iconColor or resolvedTextColor)
+	end
+	if iconObj then
+		if emptyText then
+			iconObj.AnchorPoint = Vector2.new(0.5, 0.5)
+			iconObj.Position = UDim2.fromScale(0.5, 0.5)
+		elseif isTile then
+			iconObj.AnchorPoint = Vector2.new(0.5, 0)
+			iconObj.Position = UDim2.new(0.5, 0, 0, 6)
+		else
+			iconObj.AnchorPoint = Vector2.new(0, 0.5)
+			iconObj.Position = UDim2.new(0, 10, 0.5, 0)
+		end
+		iconObj.ZIndex = 3
+		iconObj.Parent = face
 	end
 
 	local label = Instance.new("TextLabel")
 	label.Name = "Label"
 	label.BackgroundTransparency = 1
-	label.Position = if hasIcon then UDim2.fromOffset(32, 0) else UDim2.fromOffset(8, 0)
-	label.Size = if hasIcon then UDim2.new(1, -40, 1, 0) else UDim2.new(1, -16, 1, 0)
+	if emptyText then
+		label.Visible = false
+	elseif isTile and hasIcon then
+		label.AnchorPoint = Vector2.new(0.5, 1)
+		label.Position = UDim2.new(0.5, 0, 1, -2)
+		label.Size = UDim2.new(1, -8, 0, 22)
+	elseif hasIcon then
+		local leftPad = icoPx + 14
+		label.Position = UDim2.fromOffset(leftPad, 0)
+		label.Size = UDim2.new(1, -(leftPad + 8), 1, 0)
+	else
+		label.Position = UDim2.fromOffset(8, 0)
+		label.Size = UDim2.new(1, -16, 1, 0)
+	end
 	label.Font = Theme.Fonts.Bold
-	label.TextSize = options.textSize or 13
+	label.TextSize = options.textSize or (if isTile then 16 else 17)
 	label.Text = options.text
 	label.TextColor3 = resolvedTextColor
 	label.TextTruncate = Enum.TextTruncate.AtEnd
@@ -223,18 +250,27 @@ function UiWidgets.createButton(options: {
 		face.Position = UDim2.fromOffset(0, 0)
 		label.Text = text
 		face.BackgroundColor3 = restBg
-		bottomLip.BackgroundColor3 = Theme.darkenColor(restBg, 0.25)
+		bottomLip.BackgroundColor3 = Theme.darkenColor(restBg, 0.34)
 		label.TextColor3 = Theme.readableTextColor(restBg, textColor)
 		btn.Active = isInteractable
 		btn.Interactable = isInteractable
 		stroke.Color = restBorder
-		stroke.Transparency = if isInteractable then 0.18 else 0.45
+		stroke.Transparency = if isInteractable then 0.1 else 0.45
+	end
+
+	local function setEnabled(enabled: boolean)
+		isInteractable = enabled
+		btn.Active = enabled
+		btn.Interactable = enabled
+		stroke.Transparency = if enabled then 0.1 else 0.45
 	end
 
 	return {
 		button = btn,
+		label = label,
 		stroke = stroke,
 		setStyle = setStyle,
+		setEnabled = setEnabled,
 	}
 end
 
@@ -400,10 +436,10 @@ function UiWidgets.createBadge(name: string, text: string, bgColor: Color3, text
 	frame.BackgroundColor3 = bgColor
 	frame.BorderSizePixel = 0
 	frame.AutomaticSize = Enum.AutomaticSize.X
-	frame.Size = UDim2.fromOffset(0, 24)
+	frame.Size = UDim2.fromOffset(0, 28)
 
 	Theme.addCorner(frame, Theme.Radii.Small)
-	Theme.addPadding(frame, 2, 9)
+	Theme.addPadding(frame, 2, 10)
 
 	local lbl = Instance.new("TextLabel")
 	lbl.Name = "Label"
@@ -413,7 +449,7 @@ function UiWidgets.createBadge(name: string, text: string, bgColor: Color3, text
 	lbl.Text = text
 	lbl.TextColor3 = textColor
 	lbl.Font = Theme.Fonts.Bold
-	lbl.TextSize = 11
+	lbl.TextSize = 14
 	lbl.Parent = frame
 
 	return frame, lbl
@@ -437,8 +473,7 @@ function UiWidgets.createSectionCard(
 	card.LayoutOrder = layoutOrder or 0
 
 	Theme.addCorner(card, Theme.Radii.Medium)
-	Theme.addStroke(card, Theme.Colors.Border, 1, 0.1)
-	Theme.addMetallicGradient(card, 90)
+	Theme.addStroke(card, Theme.Colors.Border, 1.5, 0.15)
 	Theme.addPadding(card, 14, 16)
 
 	local layout = Instance.new("UIListLayout")
@@ -465,16 +500,16 @@ function UiWidgets.createSectionCard(
 		local titleRow = Instance.new("Frame")
 		titleRow.Name = "TitleRow"
 		titleRow.BackgroundTransparency = 1
-		titleRow.Size = UDim2.new(1, 0, 0, 22)
+		titleRow.Size = UDim2.new(1, 0, 0, 34)
 		titleRow.LayoutOrder = 1
 		titleRow.Parent = headBox
 
 		local titleOffset = 0
 		if iconKind then
-			local icon = AutoIcons.create(iconKind, 20, accentColor or Theme.Colors.Info)
+			local icon = AutoIcons.create(iconKind, 32, accentColor or Theme.Colors.Info)
 			icon.Position = UDim2.fromOffset(0, 1)
 			icon.Parent = titleRow
-			titleOffset = 28
+			titleOffset = 40
 		end
 
 		local title = Instance.new("TextLabel")
@@ -485,25 +520,9 @@ function UiWidgets.createSectionCard(
 		title.Text = titleText
 		title.TextColor3 = Theme.Colors.TextPrimary
 		title.Font = Theme.Fonts.Bold
-		title.TextSize = 15
+		title.TextSize = 20
 		title.TextXAlignment = Enum.TextXAlignment.Left
 		title.Parent = titleRow
-
-		if subtitleText and #subtitleText > 0 then
-			local sub = Instance.new("TextLabel")
-			sub.Name = "CardSubtitle"
-			sub.BackgroundTransparency = 1
-			sub.Size = UDim2.new(1, 0, 0, 0)
-			sub.AutomaticSize = Enum.AutomaticSize.Y
-			sub.TextWrapped = true
-			sub.Text = subtitleText
-			sub.TextColor3 = Theme.Colors.TextMuted
-			sub.Font = Theme.Fonts.Regular
-			sub.TextSize = 11
-			sub.TextXAlignment = Enum.TextXAlignment.Left
-			sub.LayoutOrder = 2
-			sub.Parent = headBox
-		end
 	end
 
 	local body = Instance.new("Frame")

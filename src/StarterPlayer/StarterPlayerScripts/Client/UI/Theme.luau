@@ -16,35 +16,35 @@ local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: Modu
 local Theme = {}
 
 Theme.Colors = table.freeze({
-	-- Layered dark ГСК-Тюнинг graphite surfaces (clear elevation steps)
-	Background = Color3.fromRGB(17, 22, 31),
-	Surface = Color3.fromRGB(24, 32, 44),
-	SurfaceElevated = Color3.fromRGB(33, 43, 59),
-	SurfaceMuted = Color3.fromRGB(19, 24, 33),
-	Border = Color3.fromRGB(45, 57, 75),
-	BorderLight = Color3.fromRGB(72, 90, 118),
+	-- Modern Slate / Dark Gray Flat Desktop UI palette
+	Background = Color3.fromRGB(28, 32, 39),
+	Surface = Color3.fromRGB(36, 41, 50),
+	SurfaceElevated = Color3.fromRGB(48, 54, 66),
+	SurfaceMuted = Color3.fromRGB(24, 28, 34),
+	Border = Color3.fromRGB(64, 72, 86),
+	BorderLight = Color3.fromRGB(92, 104, 124),
 
-	-- Typography contrast hierarchy (all >= 4.5:1 against dark surfaces)
-	TextPrimary = Color3.fromRGB(244, 247, 252),
-	TextSecondary = Color3.fromRGB(192, 203, 220),
-	TextMuted = Color3.fromRGB(146, 160, 181),
+	-- Typography contrast hierarchy (high contrast on Slate surfaces)
+	TextPrimary = Color3.fromRGB(255, 255, 255),
+	TextSecondary = Color3.fromRGB(218, 226, 238),
+	TextMuted = Color3.fromRGB(168, 178, 194),
 	TextDark = Color3.fromRGB(14, 18, 24),
 
-	-- Brand & semantic statuses (ГСК-Тюнинг cobalt primary >= 4.5:1 + neon blue accent + amber)
-	Primary = Color3.fromRGB(24, 88, 198),
-	PrimaryHover = Color3.fromRGB(34, 105, 218),
-	PrimaryAccent = Color3.fromRGB(50, 130, 246),
-	AccentAmber = Color3.fromRGB(245, 190, 48),
-	Success = Color3.fromRGB(52, 202, 128),
-	SuccessBg = Color3.fromRGB(20, 56, 40),
-	Warning = Color3.fromRGB(244, 174, 48),
-	WarningBg = Color3.fromRGB(62, 45, 18),
-	Danger = Color3.fromRGB(248, 102, 98),
-	DangerBg = Color3.fromRGB(68, 24, 28),
-	Info = Color3.fromRGB(82, 164, 248),
-	InfoBg = Color3.fromRGB(22, 46, 76),
-	Locked = Color3.fromRGB(142, 154, 174),
-	LockedBg = Color3.fromRGB(26, 31, 41),
+	-- Semantic Flat Action Colors (teal-blue active tab, juicy green roll with >=4.5:1 white text, red close)
+	Primary = Color3.fromRGB(14, 148, 212),
+	PrimaryHover = Color3.fromRGB(26, 164, 230),
+	PrimaryAccent = Color3.fromRGB(56, 189, 248),
+	AccentAmber = Color3.fromRGB(245, 194, 46),
+	Success = Color3.fromRGB(18, 134, 58),
+	SuccessBg = Color3.fromRGB(20, 62, 38),
+	Warning = Color3.fromRGB(245, 176, 38),
+	WarningBg = Color3.fromRGB(70, 50, 18),
+	Danger = Color3.fromRGB(216, 46, 56),
+	DangerBg = Color3.fromRGB(76, 24, 30),
+	Info = Color3.fromRGB(56, 172, 246),
+	InfoBg = Color3.fromRGB(22, 52, 82),
+	Locked = Color3.fromRGB(154, 164, 180),
+	LockedBg = Color3.fromRGB(42, 47, 56),
 })
 
 Theme.Fonts = table.freeze({
@@ -56,8 +56,8 @@ Theme.Fonts = table.freeze({
 
 Theme.Radii = table.freeze({
 	Small = UDim.new(0, 6),
-	Medium = UDim.new(0, 10),
-	Large = UDim.new(0, 14),
+	Medium = UDim.new(0, 8),
+	Large = UDim.new(0, 10),
 	Pill = UDim.new(1, 0),
 })
 
@@ -144,6 +144,11 @@ end
 --- Returns a darkened copy of `color` blended toward black by `factor` (0..1).
 function Theme.darkenColor(color: Color3, factor: number): Color3
 	return color:Lerp(Color3.new(0, 0, 0), math.clamp(factor, 0, 1))
+end
+
+--- Returns a lightened copy of `color` blended toward white by `factor` (0..1).
+function Theme.lightenColor(color: Color3, factor: number): Color3
+	return color:Lerp(Color3.new(1, 1, 1), math.clamp(factor, 0, 1))
 end
 
 --- Adds a subtle brushed-metal / dashboard UIGradient sheen to `parent`.

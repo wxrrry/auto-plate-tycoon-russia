@@ -195,19 +195,19 @@ function NotificationsView.showToast(spec: ToastSpec)
 	minSizeConstraint.Parent = card
 
 	local isHighlighted = spec.highlight == true
-	Theme.addCorner(card, Theme.Radii.Medium)
+	Theme.addCorner(card, Theme.Radii.Large)
 	Theme.addStroke(
 		card,
-		if isHighlighted then spec.accentColor else Theme.Colors.Border,
-		if isHighlighted then 1.5 else 1,
-		if isHighlighted then 0.12 else 0.15
+		if isHighlighted then spec.accentColor else Theme.Colors.BorderLight,
+		2,
+		if isHighlighted then 0 else 0.12
 	)
-	Theme.addShadow(card, 0.5)
+	Theme.addShadow(card, 0.42)
 	Theme.addMetallicGradient(card, 90)
 
 	local accentBar = Instance.new("Frame")
 	accentBar.Name = "AccentBar"
-	accentBar.Size = UDim2.new(0, 4, 1, 0)
+	accentBar.Size = UDim2.new(0, 5, 1, 0)
 	accentBar.BackgroundColor3 = spec.accentColor
 	accentBar.BorderSizePixel = 0
 	accentBar.Parent = card
@@ -216,18 +216,18 @@ function NotificationsView.showToast(spec: ToastSpec)
 	if hasIcon then
 		local iconSlot = Instance.new("Frame")
 		iconSlot.Name = "IconSlot"
-		iconSlot.Size = UDim2.fromOffset(30, 30)
+		iconSlot.Size = UDim2.fromOffset(42, 42)
 		iconSlot.AnchorPoint = Vector2.new(0, 0.5)
 		iconSlot.Position = UDim2.new(0, 12, 0.5, 0)
 		iconSlot.BackgroundColor3 = Theme.Colors.SurfaceElevated
 		iconSlot.BorderSizePixel = 0
-		Theme.addCorner(iconSlot, Theme.Radii.Small)
-		Theme.addStroke(iconSlot, spec.accentColor, 1, if isHighlighted then 0.15 else 0.4)
+		Theme.addCorner(iconSlot, Theme.Radii.Medium)
+		Theme.addStroke(iconSlot, spec.accentColor, 2, if isHighlighted then 0.08 else 0.3)
 
 		local iconTint = if Theme.Colors.SurfaceElevated:GetContrastRatio(spec.accentColor) < 3.0
 			then spec.accentColor:Lerp(Theme.Colors.TextPrimary, 0.35)
 			else spec.accentColor
-		local icon = UiIcons.create(spec.iconKey :: string, 20, iconTint)
+		local icon = UiIcons.create(spec.iconKey :: string, 32, iconTint)
 		icon.AnchorPoint = Vector2.new(0.5, 0.5)
 		icon.Position = UDim2.fromScale(0.5, 0.5)
 		icon.Parent = iconSlot
@@ -235,7 +235,7 @@ function NotificationsView.showToast(spec: ToastSpec)
 		iconSlot.Parent = card
 	end
 
-	local contentLeft = if hasIcon then 48 else 10
+	local contentLeft = if hasIcon then 60 else 12
 	local content = Instance.new("Frame")
 	content.Name = "Content"
 	content.BackgroundTransparency = 1

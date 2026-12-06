@@ -1,8 +1,7 @@
 --!strict
 --[[
-	FarActionBar: Shared bottom bar shown in Laptop pages when the player is > 22
-	studs from their owned garage computer. Replaces action buttons with a clear
-	box indicator and a 44px+ "ТЕЛЕПОРТ К ПК" button.
+	FarActionBar: Kid-friendly banner shown when the player is away from their Garage PC.
+	Minimal copy ("ПК №47" + big chunky teleport button with large icon).
 ]]
 
 local Theme = require(script.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
@@ -12,171 +11,100 @@ local UiWidgets = require(script.Parent:WaitForChild("UiWidgets") :: ModuleScrip
 export type FarActionBarHandle = {
 	frame: Frame,
 	setVisible: (visible: boolean) -> (),
-	setGarageNumber: (garageNum: string?) -> (),
+	setGarageNumber: (num: string?) -> (),
 	setBusy: (busy: boolean) -> (),
 }
 
 local FarActionBar = {}
 
-local function formatPromptText(garageNum: string?): string
-	if garageNum and #garageNum > 0 then
-		return `Действия доступны за компьютером в боксе №{garageNum}`
-	end
-	return "Действия доступны за компьютером в вашем боксе"
-end
-
---- Builds a FarActionBar inside `options.parent` and returns its control handle.
 function FarActionBar.create(options: {
-	parent: Instance,
+	parent: GuiObject,
 	layoutOrder: number?,
 	onTeleport: () -> (),
 }): FarActionBarHandle
-	local isBusy = false
+	local bar = Instance.new("Frame")
+	bar.Name = "FarActionBar"
+	bar.BackgroundColor3 = Theme.Colors.WarningBg
+	bar.BorderSizePixel = 0
+	bar.Size = UDim2.new(1, 0, 0, 56)
+	bar.LayoutOrder = options.layoutOrder or 90
+	bar.Visible = false
+	Theme.addCorner(bar, Theme.Radii.Medium)
+	Theme.addStroke(bar, Theme.Colors.AccentAmber, 2, 0.1)
+	Theme.addPadding(bar, 6, 10)
+	bar.Parent = options.parent
 
-	local frame = Instance.new("Frame")
-	frame.Name = "FarActionBar"
-	frame.Size = UDim2.new(1, 0, 0, 0)
-	frame.AutomaticSize = Enum.AutomaticSize.Y
-	frame.BackgroundColor3 = Theme.Colors.SurfaceElevated
-	frame.BorderSizePixel = 0
-	frame.LayoutOrder = options.layoutOrder or 999
-	frame.Visible = false
+	local badge = Instance.new("Frame")
+	badge.Name = "GarageTag"
+	badge.AnchorPoint = Vector2.new(0, 0.5)
+	badge.Position = UDim2.new(0, 0, 0.5, 0)
+	badge.AutomaticSize = Enum.AutomaticSize.X
+	badge.Size = UDim2.fromOffset(0, 40)
+	badge.BackgroundColor3 = Theme.Colors.Surface
+	badge.BorderSizePixel = 0
+	Theme.addCorner(badge, Theme.Radii.Small)
+	Theme.addPadding(badge, 4, 10)
+	badge.Parent = bar
 
-	local sizeConstraint = Instance.new("UISizeConstraint")
-	sizeConstraint.MinSize = Vector2.new(0, 62)
-	sizeConstraint.Parent = frame
+	local bLayout = Instance.new("UIListLayout")
+	bLayout.FillDirection = Enum.FillDirection.Horizontal
+	bLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	bLayout.Padding = UDim.new(0, 8)
+	bLayout.Parent = badge
 
-	Theme.addCorner(frame, Theme.Radii.Medium)
-	Theme.addStroke(frame, Theme.Colors.AccentAmber, 1.5, 0.25)
-	Theme.addPadding(frame, 8, 12)
+	local icon = UiIcons.create("icon_garage_box", 30, Theme.Colors.AccentAmber)
+	icon.LayoutOrder = 1
+	icon.Parent = badge
 
-	local frameLayout = Instance.new("UIListLayout")
-	frameLayout.FillDirection = Enum.FillDirection.Horizontal
-	frameLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	frameLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	frameLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	frameLayout.Padding = UDim.new(0, 10)
-	frameLayout.Parent = frame
-
-	local promptRow = Instance.new("Frame")
-	promptRow.Name = "PromptRow"
-	promptRow.BackgroundTransparency = 1
-	promptRow.BorderSizePixel = 0
-	promptRow.Size = UDim2.new(1, -186, 0, 0)
-	promptRow.AutomaticSize = Enum.AutomaticSize.Y
-	promptRow.LayoutOrder = 1
-	promptRow.Parent = frame
-
-	local icon = UiIcons.create("icon_teleport", 20, Theme.Colors.AccentAmber)
-	icon.AnchorPoint = Vector2.new(0, 0.5)
-	icon.Position = UDim2.new(0, 0, 0.5, 0)
-	icon.Parent = promptRow
-
-	local messageLabel = Instance.new("TextLabel")
-	messageLabel.Name = "MessageLabel"
-	messageLabel.BackgroundTransparency = 1
-	messageLabel.Position = UDim2.fromOffset(28, 0)
-	messageLabel.Size = UDim2.new(1, -28, 0, 0)
-	messageLabel.AutomaticSize = Enum.AutomaticSize.Y
-	messageLabel.Text = formatPromptText(nil)
-	messageLabel.TextColor3 = Theme.Colors.TextPrimary
-	messageLabel.Font = Theme.Fonts.SemiBold
-	messageLabel.TextSize = 13
-	messageLabel.TextWrapped = true
-	messageLabel.TextXAlignment = Enum.TextXAlignment.Left
-	messageLabel.TextYAlignment = Enum.TextYAlignment.Center
-	messageLabel.Parent = promptRow
-
-	local msgMinConstraint = Instance.new("UISizeConstraint")
-	msgMinConstraint.MinSize = Vector2.new(0, 24)
-	msgMinConstraint.Parent = messageLabel
+	local msgLabel = Instance.new("TextLabel")
+	msgLabel.Name = "Message"
+	msgLabel.BackgroundTransparency = 1
+	msgLabel.AutomaticSize = Enum.AutomaticSize.X
+	msgLabel.Size = UDim2.fromScale(0, 1)
+	msgLabel.Text = "ПК"
+	msgLabel.TextColor3 = Theme.Colors.AccentAmber
+	msgLabel.Font = Theme.Fonts.Bold
+	msgLabel.TextSize = 15
+	msgLabel.LayoutOrder = 2
+	msgLabel.Parent = badge
 
 	local teleportBtn = UiWidgets.createButton({
 		name = "TeleportButton",
-		text = "ТЕЛЕПОРТ К ПК",
-		size = UDim2.fromOffset(176, 44),
+		text = "В бокс",
+		size = UDim2.fromOffset(146, 44),
 		bgColor = Theme.Colors.Primary,
 		textColor = Theme.Colors.TextPrimary,
-		borderColor = Theme.Colors.PrimaryHover,
-		textSize = 12,
+		borderColor = Theme.Colors.PrimaryAccent,
+		textSize = 15,
 		uiIconKey = "icon_teleport",
-		iconColor = Theme.Colors.TextPrimary,
-		layoutOrder = 2,
+		iconSize = 28,
+		cornerRadius = Theme.Radii.Medium,
 	})
-	teleportBtn.button.Parent = frame
+	teleportBtn.button.AnchorPoint = Vector2.new(1, 0.5)
+	teleportBtn.button.Position = UDim2.new(1, 0, 0.5, 0)
+	teleportBtn.button.Parent = bar
 
-	local isStacked: boolean? = nil
-	local function updateResponsiveLayout()
-		local absWidth = frame.AbsoluteSize.X
-		if absWidth <= 0 then
-			return
-		end
-		local shouldStack = absWidth < 420
-		if isStacked == shouldStack then
-			return
-		end
-		isStacked = shouldStack
-		if shouldStack then
-			frameLayout.FillDirection = Enum.FillDirection.Vertical
-			frameLayout.VerticalAlignment = Enum.VerticalAlignment.Top
-			promptRow.Size = UDim2.new(1, 0, 0, 0)
-			teleportBtn.button.Size = UDim2.new(1, 0, 0, 44)
-		else
-			frameLayout.FillDirection = Enum.FillDirection.Horizontal
-			frameLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-			promptRow.Size = UDim2.new(1, -186, 0, 0)
-			teleportBtn.button.Size = UDim2.fromOffset(176, 44)
-		end
-	end
-
-	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateResponsiveLayout)
-
+	local currentBusy = false
 	teleportBtn.button.Activated:Connect(function()
-		if not isBusy then
-			options.onTeleport()
+		if currentBusy then
+			return
 		end
+		options.onTeleport()
 	end)
 
-	frame.Parent = options.parent
-	updateResponsiveLayout()
-
-	local function setVisible(visible: boolean)
-		frame.Visible = visible
-		if visible then
-			updateResponsiveLayout()
-		end
-	end
-
-	local function setGarageNumber(garageNum: string?)
-		messageLabel.Text = formatPromptText(garageNum)
-	end
-
-	local function setBusy(busy: boolean)
-		isBusy = busy
-		if busy then
-			teleportBtn.setStyle(
-				"ТЕЛЕПОРТ...",
-				Theme.Colors.LockedBg,
-				Theme.Colors.TextMuted,
-				Theme.Colors.Border,
-				false
-			)
-		else
-			teleportBtn.setStyle(
-				"ТЕЛЕПОРТ К ПК",
-				Theme.Colors.Primary,
-				Theme.Colors.TextPrimary,
-				Theme.Colors.PrimaryHover,
-				true
-			)
-		end
-	end
-
 	return {
-		frame = frame,
-		setVisible = setVisible,
-		setGarageNumber = setGarageNumber,
-		setBusy = setBusy,
+		frame = bar,
+		setVisible = function(visible: boolean)
+			bar.Visible = visible
+		end,
+		setGarageNumber = function(num: string?)
+			local numText = if num and #num > 0 then `ПК №{num}` else "ПК"
+			msgLabel.Text = numText
+		end,
+		setBusy = function(busy: boolean)
+			currentBusy = busy
+			teleportBtn.setEnabled(not busy)
+		end,
 	}
 end
 

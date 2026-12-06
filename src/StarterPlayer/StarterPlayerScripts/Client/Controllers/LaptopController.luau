@@ -6,9 +6,11 @@
 	across all 4 Laptop OS pages ("Выпуск", "Коллекция", "Прокачка и авто", "Отчёты").
 ]]
 
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -58,6 +60,140 @@ local actionLock = false
 local controlsDisabled = false
 local trackedGarages: { [Model]: boolean } = {}
 local connections: { RBXScriptConnection } = {}
+
+local monitorCameraActive = false
+local savedCameraType: Enum.CameraType? = nil
+local savedCameraCFrame: CFrame? = nil
+local savedFieldOfView: number? = nil
+local activeCameraTween: Tween? = nil
+local activeFovTween: Tween? = nil
+local monitorDofEffect: DepthOfFieldEffect? = nil
+local hiddenCharItems: { Instance } = {}
+
+local CAMERA_TWEEN_INFO = TweenInfo.new(0.36, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+local function getMonitorScreenPart(garage: Model?): BasePart?
+	local targetGarage = garage or ownedGarage
+	if not targetGarage then
+		return nil
+	end
+	local scr = targetGarage:FindFirstChild("MonitorScreen")
+	if scr and scr:IsA("BasePart") then
+		return scr
+	end
+	return nil
+end
+
+local function setLocalCharacterHidden(hidden: boolean)
+	if hidden then
+		table.clear(hiddenCharItems)
+		local char = localPlayer.Character
+		if char then
+			for _, desc in char:GetDescendants() do
+				if desc:IsA("BasePart") then
+					table.insert(hiddenCharItems, desc)
+					desc.LocalTransparencyModifier = 1
+				end
+			end
+		end
+		if ownedGarage then
+			for _, part in ownedGarage:GetChildren() do
+				if part:IsA("BasePart") and string.sub(part.Name, 1, 5) == "Chair" then
+					table.insert(hiddenCharItems, part)
+					part.LocalTransparencyModifier = 1
+				end
+			end
+		end
+	else
+		for _, desc in hiddenCharItems do
+			if desc.Parent and desc:IsA("BasePart") then
+				desc.LocalTransparencyModifier = 0
+			end
+		end
+		table.clear(hiddenCharItems)
+	end
+end
+
+local function enterMonitorCamera(monitorScreen: BasePart)
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	if not monitorCameraActive then
+		savedCameraType = camera.CameraType
+		savedCameraCFrame = camera.CFrame
+		savedFieldOfView = camera.FieldOfView
+	end
+	monitorCameraActive = true
+
+	if activeCameraTween then
+		activeCameraTween:Cancel()
+	end
+	if activeFovTween then
+		activeFovTween:Cancel()
+	end
+
+	camera.CameraType = Enum.CameraType.Scriptable
+
+	-- Straight-on close-up framing perpendicular to MonitorScreen (NormalId.Right = +X)
+	local cf = monitorScreen.CFrame
+	local camPos = cf:PointToWorldSpace(Vector3.new(1.86, -0.02, 0))
+	local lookAt = cf:PointToWorldSpace(Vector3.new(0, -0.02, 0))
+	local targetCF = CFrame.lookAt(camPos, lookAt)
+
+	activeCameraTween = TweenService:Create(camera, CAMERA_TWEEN_INFO, { CFrame = targetCF })
+	activeFovTween = TweenService:Create(camera, CAMERA_TWEEN_INFO, { FieldOfView = 52 })
+	if activeCameraTween then
+		activeCameraTween:Play()
+	end
+	if activeFovTween then
+		activeFovTween:Play()
+	end
+
+	if not monitorDofEffect then
+		local dof = Instance.new("DepthOfFieldEffect")
+		dof.Name = "MonitorDepthOfField"
+		dof.FarIntensity = 0.55
+		dof.FocusDistance = 1.86
+		dof.InFocusRadius = 2.2
+		dof.NearIntensity = 0
+		dof.Parent = Lighting
+		monitorDofEffect = dof
+	end
+
+	setLocalCharacterHidden(true)
+end
+
+local function exitMonitorCamera()
+	if activeCameraTween then
+		activeCameraTween:Cancel()
+		activeCameraTween = nil
+	end
+	if activeFovTween then
+		activeFovTween:Cancel()
+		activeFovTween = nil
+	end
+	if monitorDofEffect then
+		monitorDofEffect:Destroy()
+		monitorDofEffect = nil
+	end
+	setLocalCharacterHidden(false)
+
+	if monitorCameraActive then
+		monitorCameraActive = false
+		local camera = Workspace.CurrentCamera
+		if camera then
+			camera.CameraType = savedCameraType or Enum.CameraType.Custom
+			camera.FieldOfView = savedFieldOfView or 70
+			if savedCameraCFrame and camera.CameraType == Enum.CameraType.Scriptable then
+				camera.CFrame = savedCameraCFrame
+			end
+		end
+	end
+	savedCameraType = nil
+	savedCameraCFrame = nil
+	savedFieldOfView = nil
+end
 
 local function isRareOrBetter(rarity: string): boolean
 	return rarity == "Rare" or rarity == "Epic" or rarity == "Legendary"
@@ -192,7 +328,12 @@ function LaptopController.openForGarage(garage: Model)
 	ProximityController.refresh()
 	LaptopWindow.setActivePage("Roll")
 	setCharacterControlsEnabled(false)
-	LaptopWindow.open(ownedGarageNumber)
+	HudView.setLaptopOpen(true)
+	local monitorScreen = getMonitorScreenPart(garage)
+	LaptopWindow.open(ownedGarageNumber, monitorScreen)
+	if monitorScreen then
+		enterMonitorCamera(monitorScreen)
+	end
 	renderFromState()
 end
 
@@ -215,17 +356,24 @@ function LaptopController.openToPage(pageId: LaptopWindow.PageId)
 	LaptopWindow.setActivePage(pageId)
 	if not LaptopWindow.isOpen() then
 		setCharacterControlsEnabled(false)
-		LaptopWindow.open(ownedGarageNumber)
+		HudView.setLaptopOpen(true)
+		local monitorScreen = if ProximityController.isNearComputer() then getMonitorScreenPart(garage) else nil
+		LaptopWindow.open(ownedGarageNumber, monitorScreen)
+		if monitorScreen then
+			enterMonitorCamera(monitorScreen)
+		end
 	end
 	renderFromState()
 end
 
---- Closes the Garage PC window and restores player movement & prompt state.
+--- Closes the Garage PC window and restores player camera, movement & HUD state.
 function LaptopController.close()
-	if not LaptopWindow.isOpen() and not controlsDisabled then
+	if not LaptopWindow.isOpen() and not controlsDisabled and not monitorCameraActive then
 		return
 	end
+	exitMonitorCamera()
 	LaptopWindow.close()
+	HudView.setLaptopOpen(false)
 	setCharacterControlsEnabled(true)
 end
 
@@ -310,6 +458,24 @@ local function mountPages()
 	LaptopWindow.setOnCloseRequested(function()
 		LaptopController.close()
 	end)
+	LaptopWindow.setOnAutoToggleRequested(function()
+		local snap = StateController.getSnapshot()
+		if not snap then
+			return
+		end
+		if not snap.unlocks.autoRoll or snap.upgrades.autoRoll < 1 then
+			LaptopWindow.setActivePage("Upgrades")
+			renderFromState()
+			return
+		end
+		runExclusiveAction(function()
+			local nextEnabled = not StateController.isAutoRollActive()
+			local res = LaptopApi.setAutoRollEnabled(nextEnabled)
+			if not res.ok then
+				reportApiError(res.error)
+			end
+		end)
+	end)
 	LaptopWindow.setOnTeleportRequested(function()
 		runExclusiveAction(function()
 			local res = LaptopApi.teleportToGarage()
@@ -319,11 +485,27 @@ local function mountPages()
 					then (res.garageNumber :: string)
 					else (ProximityController.getGarageNumber() or ownedGarageNumber)
 				NotificationController.notifyTeleported(garageNum)
-				LaptopWindow.showStatusMessage("Вы перемещены к компьютеру своего бокса.", false)
+				local monitorScreen = getMonitorScreenPart(ownedGarage)
+				if LaptopWindow.isOpen() and monitorScreen then
+					LaptopWindow.setDisplayMode(monitorScreen)
+					enterMonitorCamera(monitorScreen)
+				end
 			else
 				reportApiError(res.error)
 			end
 		end)
+	end)
+	LaptopWindow.setOnMaximizeToggle(function()
+		if LaptopWindow.isOnMonitor() then
+			exitMonitorCamera()
+			LaptopWindow.setDisplayMode(nil)
+		elseif ProximityController.isNearComputer() then
+			local monitorScreen = getMonitorScreenPart(ownedGarage)
+			if monitorScreen then
+				LaptopWindow.setDisplayMode(monitorScreen)
+				enterMonitorCamera(monitorScreen)
+			end
+		end
 	end)
 
 	local rollScroll = LaptopWindow.registerPage("Roll", RollPage.render)

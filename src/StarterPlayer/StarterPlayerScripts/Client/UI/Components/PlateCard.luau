@@ -22,6 +22,7 @@ local PlateGuiBuilder = require(PlatesFolder:WaitForChild("PlateGuiBuilder") :: 
 local PlateStyles = require(PlatesFolder:WaitForChild("PlateStyles") :: ModuleScript)
 
 local Theme = require(script.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
+local AutoIcons = require(script.Parent:WaitForChild("AutoIcons") :: ModuleScript)
 local UiIcons = require(script.Parent:WaitForChild("UiIcons") :: ModuleScript)
 
 type PlateRecord = GameTypes.PlateRecord
@@ -32,6 +33,7 @@ export type PlateCardOptions = {
 	statusColor: Color3?,
 	selected: boolean?,
 	compact: boolean?,
+	hero: boolean?,
 	layoutOrder: number?,
 	onClick: ((plate: PlateRecord) -> ())?,
 	showSunburst: boolean?,
@@ -75,7 +77,7 @@ function PlateCard.createGostPlateStrip(
 	plateFrame.Name = "GostPlate"
 	plateFrame.BackgroundTransparency = 1
 	plateFrame.BorderSizePixel = 0
-	plateFrame.Size = UDim2.new(1, 0, 0, if isLarge then 82 elseif isCompact then 48 else 56)
+	plateFrame.Size = UDim2.new(1, 0, 0, if isLarge then 104 elseif isCompact then 52 else 62)
 
 	local face = PlateGuiBuilder.buildFace(plateFrame, {
 		letters = letters,
@@ -86,7 +88,7 @@ function PlateCard.createGostPlateStrip(
 		glyphStrokeThickness = 0,
 		showBoltHoles = true,
 		showHolograms = not isCompact,
-		borderThicknessScale = if isLarge then 3.2 elseif isCompact then 2.2 else 2.6,
+		borderThicknessScale = if isLarge then 2.2 elseif isCompact then 1.8 else 2.0,
 	})
 	face.AnchorPoint = Vector2.new(0.5, 0.5)
 	face.Position = UDim2.fromScale(0.5, 0.5)
@@ -107,6 +109,7 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 	local rarityName = if raritySpec then raritySpec.displayName else plate.rarity
 	local highRarity = isRareOrBetter(plate.rarity)
 	local isCompact = options.compact == true
+	local isHero = options.hero == true
 	local showTags = options.showComboTags == true
 	local showPrice = options.showApproxPrice == true
 	local showBurst = options.showSunburst == true and highRarity
@@ -114,19 +117,22 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 	local evalPrice, evalTags = PlateCard.getApproxSellPrice(plate)
 	local resolvedPrice = options.approxPrice or evalPrice
 
-	local cardHeight = if isCompact then 132 elseif showTags then 154 else 146
+	local cardWidth = if isHero then 560 elseif isCompact then 246 else 292
+	local cardHeight = if isHero then 244 elseif isCompact then 148 else if showTags then 178 else 164
 
 	local wrapper = Instance.new("Frame")
 	wrapper.Name = `PlateCard_{plate.id}`
 	wrapper.BackgroundTransparency = 1
-	wrapper.Size = UDim2.fromOffset(if isCompact then 236 else 272, cardHeight)
+	wrapper.Size = UDim2.fromOffset(cardWidth, cardHeight)
 	wrapper.LayoutOrder = options.layoutOrder or 0
 
 	local cardBg = if options.selected
-		then Color3.fromRGB(24, 33, 46)
-		elseif highRarity then Color3.fromRGB(32, 38, 48)
-		else Theme.Colors.SurfaceElevated
-	local rarityTextColor = Theme.getReadableRarityTextColor(plate.rarity, cardBg)
+		then Color3.fromRGB(40, 48, 62)
+		else Theme.Colors.Surface
+	local neonColor = if options.selected
+		then Theme.Colors.AccentAmber
+		elseif plate.rarity == "Rare" then Color3.fromRGB(192, 82, 245)
+		else rarityColor
 
 	local card = Instance.new("CanvasGroup")
 	card.Name = "CardGroup"
@@ -138,161 +144,215 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 	card.BorderSizePixel = 0
 	card.Parent = wrapper
 
-	Theme.addCorner(card, Theme.Radii.Medium)
+	Theme.addCorner(card, Theme.Radii.Large)
 	local stroke = Theme.addStroke(
 		card,
-		if options.selected then Theme.Colors.AccentAmber else rarityColor,
-		if options.selected or highRarity then 2 else 1,
-		if options.selected then 0 elseif highRarity then 0.08 else 0.35
+		neonColor,
+		if isHero or highRarity or options.selected then 2.8 else 1.8,
+		if isHero or highRarity then 0.05 else 0.25
 	)
-	Theme.addPadding(card, 8, 10)
+	Theme.addPadding(card, if isHero then 14 else 10, if isHero then 18 else 12)
 
-	-- Optional fx_sunburst behind GostPlate for Rare+
+	-- Soft sunburst glow behind GostPlate
 	local sunburstObj: GuiObject? = nil
 	if showBurst then
-		local burst = UiIcons.create("fx_sunburst", 156, rarityColor)
+		local burst = UiIcons.create("fx_sunburst", if isHero then 220 else 140, neonColor)
 		burst.AnchorPoint = Vector2.new(0.5, 0.5)
-		burst.Position = UDim2.new(0.5, 0, 0, 50)
+		burst.Position = UDim2.new(0.5, 0, 0.44, 0)
 		burst.ZIndex = 1
 		if burst:IsA("ImageLabel") then
-			burst.ImageTransparency = 0.62
+			burst.ImageTransparency = 0.82
+		else
+			for _, desc in burst:GetDescendants() do
+				if desc:IsA("Frame") then
+					desc.BackgroundTransparency = math.max(desc.BackgroundTransparency, 0.88)
+				end
+			end
 		end
 		burst.Parent = card
 		sunburstObj = burst
 	end
 
-	-- Top row: rarity tag + approx price + lock
+	-- Top row: Rarity pill ("* РЕДКИЙ") + lock icon
+	local topH = if isHero then 30 else 24
 	local topRow = Instance.new("Frame")
 	topRow.Name = "TopRow"
 	topRow.BackgroundTransparency = 1
-	topRow.Size = UDim2.new(1, 0, 0, 18)
+	topRow.Size = UDim2.new(1, 0, 0, topH)
 	topRow.ZIndex = 3
 	topRow.Parent = card
 
-	local rarityDot = Instance.new("Frame")
-	rarityDot.Name = "RarityDot"
-	rarityDot.Size = UDim2.fromOffset(7, 7)
-	rarityDot.Position = UDim2.fromOffset(0, 5)
-	rarityDot.BackgroundColor3 = rarityColor
-	rarityDot.BorderSizePixel = 0
-	rarityDot.ZIndex = 3
-	Theme.addCorner(rarityDot, Theme.Radii.Pill)
-	rarityDot.Parent = topRow
+	local badgeBg = if plate.rarity == "Rare"
+		then Color3.fromRGB(36, 132, 238)
+		elseif plate.rarity == "Common" then Color3.fromRGB(72, 82, 98)
+		else rarityColor
+	local badgeTextCol = Theme.readableTextColor(badgeBg, Theme.Colors.TextPrimary)
 
-	local rightWidth = 0
-	if showPrice then
-		local priceLbl = Instance.new("TextLabel")
-		priceLbl.Name = "ApproxPrice"
-		priceLbl.BackgroundTransparency = 1
-		priceLbl.AnchorPoint = Vector2.new(1, 0)
-		priceLbl.Position = UDim2.fromScale(1, 0)
-		priceLbl.Size = UDim2.fromOffset(76, 18)
-		priceLbl.Text = `~{Theme.formatCurrency(resolvedPrice)}`
-		priceLbl.TextColor3 = Theme.Colors.AccentAmber
-		priceLbl.Font = Theme.Fonts.Bold
-		priceLbl.TextSize = 11
-		priceLbl.TextXAlignment = Enum.TextXAlignment.Right
-		priceLbl.ZIndex = 3
-		priceLbl.Parent = topRow
-		rightWidth += 78
-	end
+	local rarityPill = Instance.new("Frame")
+	rarityPill.Name = "RarityBadge"
+	rarityPill.AnchorPoint = Vector2.new(if isHero then 0.5 else 0, 0.5)
+	rarityPill.Position = if isHero then UDim2.fromScale(0.5, 0.5) else UDim2.new(0, 0, 0.5, 0)
+	rarityPill.AutomaticSize = Enum.AutomaticSize.X
+	rarityPill.Size = UDim2.fromOffset(0, topH)
+	rarityPill.BackgroundColor3 = badgeBg
+	rarityPill.BorderSizePixel = 0
+	rarityPill.ZIndex = 3
+	Theme.addCorner(rarityPill, Theme.Radii.Small)
+	Theme.addPadding(rarityPill, 2, if isHero then 12 else 8)
+	rarityPill.Parent = topRow
 
-	if plate.locked == true then
-		local lockLbl = Instance.new("TextLabel")
-		lockLbl.Name = "LockTag"
-		lockLbl.BackgroundTransparency = 1
-		lockLbl.AnchorPoint = Vector2.new(1, 0)
-		lockLbl.Position = UDim2.new(1, -rightWidth, 0, 0)
-		lockLbl.Size = UDim2.fromOffset(52, 18)
-		lockLbl.Text = "ЗАМОК"
-		lockLbl.TextColor3 = Theme.Colors.AccentAmber
-		lockLbl.Font = Theme.Fonts.Bold
-		lockLbl.TextSize = 9
-		lockLbl.TextXAlignment = Enum.TextXAlignment.Right
-		lockLbl.ZIndex = 3
-		lockLbl.Parent = topRow
-		rightWidth += 54
-	end
+	local rpLayout = Instance.new("UIListLayout")
+	rpLayout.FillDirection = Enum.FillDirection.Horizontal
+	rpLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	rpLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	rpLayout.Padding = UDim.new(0, 6)
+	rpLayout.Parent = rarityPill
+
+	local starIcon = AutoIcons.create("Star", if isHero then 15 else 12, badgeTextCol)
+	starIcon.LayoutOrder = 1
+	starIcon.ZIndex = 4
+	starIcon.Parent = rarityPill
 
 	local rarityLbl = Instance.new("TextLabel")
 	rarityLbl.Name = "RarityLabel"
 	rarityLbl.BackgroundTransparency = 1
-	rarityLbl.Position = UDim2.fromOffset(12, 0)
-	rarityLbl.Size = UDim2.new(1, -(14 + rightWidth), 1, 0)
+	rarityLbl.AutomaticSize = Enum.AutomaticSize.X
+	rarityLbl.Size = UDim2.fromScale(0, 1)
 	rarityLbl.Text = string.upper(rarityName)
-	rarityLbl.TextColor3 = rarityTextColor
+	rarityLbl.TextColor3 = badgeTextCol
 	rarityLbl.Font = Theme.Fonts.Bold
-	rarityLbl.TextSize = 10
-	rarityLbl.TextXAlignment = Enum.TextXAlignment.Left
-	rarityLbl.TextTruncate = Enum.TextTruncate.AtEnd
-	rarityLbl.ZIndex = 3
-	rarityLbl.Parent = topRow
+	rarityLbl.TextSize = if isHero then 16 else 12
+	rarityLbl.LayoutOrder = 2
+	rarityLbl.ZIndex = 4
+	rarityLbl.Parent = rarityPill
 
-	-- Plate strip
-	local strip = PlateCard.createGostPlateStrip(plate.letters, plate.digits, plate.region, isCompact, plate.plateType)
-	strip.Position = UDim2.fromOffset(0, 22)
-	strip.ZIndex = 2
-	strip.Parent = card
-
-	local bottomY = if isCompact then 76 else 84
-
-	if showTags then
-		local tagsLbl = Instance.new("TextLabel")
-		tagsLbl.Name = "ComboTags"
-		tagsLbl.BackgroundTransparency = 1
-		tagsLbl.Position = UDim2.fromOffset(0, 82)
-		tagsLbl.Size = UDim2.new(1, 0, 0, 14)
-		tagsLbl.Text = if #evalTags > 0 then table.concat(evalTags, " · ") else "Стандартная серия"
-		tagsLbl.TextColor3 = if highRarity then rarityTextColor else Theme.Colors.Info
-		tagsLbl.Font = Theme.Fonts.SemiBold
-		tagsLbl.TextSize = 10
-		tagsLbl.TextXAlignment = Enum.TextXAlignment.Left
-		tagsLbl.TextTruncate = Enum.TextTruncate.AtEnd
-		tagsLbl.ZIndex = 3
-		tagsLbl.Parent = card
-		bottomY = 98
+	if plate.locked == true then
+		local lockIcon = UiIcons.create("icon_lock", if isHero then 22 else 18, Theme.Colors.AccentAmber)
+		lockIcon.AnchorPoint = Vector2.new(1, 0.5)
+		lockIcon.Position = UDim2.new(1, 0, 0.5, 0)
+		lockIcon.ZIndex = 3
+		lockIcon.Parent = topRow
 	end
 
-	local regionName = PlateFormatter.getRegionName(plate.region)
-	local regionLbl = Instance.new("TextLabel")
-	regionLbl.Name = "RegionName"
-	regionLbl.BackgroundTransparency = 1
-	regionLbl.Position = UDim2.fromOffset(0, bottomY)
-	regionLbl.Size = UDim2.new(1, 0, 0, 14)
-	regionLbl.Text = `{regionName} ({plate.region})`
-	regionLbl.TextColor3 = Theme.Colors.TextSecondary
-	regionLbl.Font = Theme.Fonts.SemiBold
-	regionLbl.TextSize = 10
-	regionLbl.TextXAlignment = Enum.TextXAlignment.Left
-	regionLbl.TextTruncate = Enum.TextTruncate.AtEnd
-	regionLbl.ZIndex = 3
-	regionLbl.Parent = card
+	-- Realistic stretched GOST plate strip
+	local strip = PlateCard.createGostPlateStrip(
+		plate.letters,
+		plate.digits,
+		plate.region,
+		isCompact and not isHero,
+		if isHero then true else plate.plateType,
+		if isHero then plate.plateType else nil
+	)
+	strip.AnchorPoint = Vector2.new(0.5, 0)
+	strip.Position = UDim2.new(0.5, 0, 0, topH + (if isHero then 12 else 6))
+	strip.Size = UDim2.new(1, 0, 0, if isHero then 116 else if isCompact then 54 else 64)
+	strip.ZIndex = 2
+	strip.Parent = card
 
 	local statusText = options.statusText
 	if not statusText then
 		if plate.placement then
 			statusText = if plate.placement.kind == "Wall"
-				then `Стена · место №{plate.placement.slot}`
-				else `Стеллаж · слот №{plate.placement.slot}`
+				then `Стена {plate.placement.slot}`
+				else `Стеллаж {plate.placement.slot}`
 		else
-			statusText = "На складе"
+			statusText = "Склад"
 		end
 	end
 
-	local statusLbl = Instance.new("TextLabel")
-	statusLbl.Name = "StatusText"
-	statusLbl.BackgroundTransparency = 1
-	statusLbl.Position = UDim2.fromOffset(0, bottomY + 15)
-	statusLbl.Size = UDim2.new(1, 0, 0, 14)
-	statusLbl.Text = statusText
-	statusLbl.TextColor3 = options.statusColor
-		or (if plate.placement then Theme.Colors.Success else Theme.Colors.TextMuted)
-	statusLbl.Font = Theme.Fonts.Bold
-	statusLbl.TextSize = 10
-	statusLbl.TextXAlignment = Enum.TextXAlignment.Left
-	statusLbl.TextTruncate = Enum.TextTruncate.AtEnd
-	statusLbl.ZIndex = 3
-	statusLbl.Parent = card
+	-- Bottom clean tag chips row: Gold ("Бонус +... ₽"), Gray ("Стеллаж ..."), Gray (Combo trait)
+	local tagsRow = Instance.new("Frame")
+	tagsRow.Name = "TagsRow"
+	tagsRow.BackgroundTransparency = 1
+	tagsRow.AnchorPoint = Vector2.new(0.5, 1)
+	tagsRow.Position = UDim2.new(0.5, 0, 1, 0)
+	tagsRow.Size = UDim2.new(1, 0, 0, if isHero then 34 else 26)
+	tagsRow.ZIndex = 3
+	tagsRow.Parent = card
+
+	local tagsLayout = Instance.new("UIListLayout")
+	tagsLayout.FillDirection = Enum.FillDirection.Horizontal
+	tagsLayout.HorizontalAlignment = if isHero then Enum.HorizontalAlignment.Center else Enum.HorizontalAlignment.Left
+	tagsLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	tagsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	tagsLayout.Padding = UDim.new(0, if isHero then 8 else 5)
+	tagsLayout.Parent = tagsRow
+
+	local function makeBottomTag(name: string, text: string, bg: Color3, fg: Color3, border: Color3?, order: number)
+		local chip = Instance.new("Frame")
+		chip.Name = name
+		chip.BackgroundColor3 = bg
+		chip.BorderSizePixel = 0
+		chip.AutomaticSize = Enum.AutomaticSize.X
+		chip.Size = UDim2.fromOffset(0, if isHero then 30 else 24)
+		chip.LayoutOrder = order
+		chip.ZIndex = 3
+		Theme.addCorner(chip, Theme.Radii.Small)
+		if border then
+			Theme.addStroke(chip, border, 1, 0.25)
+		end
+		Theme.addPadding(chip, 2, if isHero then 10 else 7)
+		chip.Parent = tagsRow
+
+		local lbl = Instance.new("TextLabel")
+		lbl.BackgroundTransparency = 1
+		lbl.AutomaticSize = Enum.AutomaticSize.X
+		lbl.Size = UDim2.fromScale(0, 1)
+		lbl.Text = text
+		lbl.TextColor3 = fg
+		lbl.Font = Theme.Fonts.Bold
+		lbl.TextSize = if isHero then 14 else 11
+		lbl.ZIndex = 4
+		lbl.Parent = chip
+	end
+
+	if showPrice then
+		makeBottomTag(
+			"BonusPriceTag",
+			`Бонус +{Theme.formatCurrency(resolvedPrice)}`,
+			Color3.fromRGB(58, 46, 20),
+			Theme.Colors.AccentAmber,
+			Theme.Colors.AccentAmber,
+			1
+		)
+	end
+
+	makeBottomTag(
+		"PlacementTag",
+		statusText,
+		Theme.Colors.SurfaceElevated,
+		options.statusColor or Theme.Colors.TextSecondary,
+		Theme.Colors.Border,
+		2
+	)
+
+	if showTags and #evalTags > 0 then
+		makeBottomTag(
+			"ComboTraitTag",
+			evalTags[1],
+			Theme.Colors.SurfaceElevated,
+			Theme.Colors.TextSecondary,
+			Theme.Colors.Border,
+			3
+		)
+	end
+
+	-- Keep compatibility reference name if any external code expects StatusText
+	local compatStatus = Instance.new("TextLabel")
+	compatStatus.Name = "StatusText"
+	compatStatus.Visible = false
+	compatStatus.Text = statusText
+	compatStatus.Parent = card
+
+	-- Subtle neon border shimmer tween on Hero / Rare+ cards
+	if isHero or highRarity then
+		local shimmerTween = TweenService:Create(
+			stroke,
+			TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+			{ Transparency = 0.36 }
+		)
+		shimmerTween:Play()
+	end
 
 	if options.onClick then
 		local clickHandler = options.onClick

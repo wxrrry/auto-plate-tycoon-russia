@@ -74,6 +74,7 @@ type TileHandles = {
 local HudView = {}
 
 local screenGui: ScreenGui? = nil
+local laptopOpenState = false
 local teleportBtnHandle: UiWidgets.ButtonHandle? = nil
 local leftTileDock: Frame? = nil
 local leftTileGrid: UIGridLayout? = nil
@@ -214,8 +215,8 @@ local function updateResponsiveLayout(vp: Vector2)
 		if isMobileLayout then
 			leftTileDock.AnchorPoint = Vector2.new(0, 0)
 			leftTileDock.Position = UDim2.fromOffset(10, 52)
-			leftTileDock.Size = UDim2.fromOffset(138, 0)
-			leftTileGrid.CellSize = UDim2.fromOffset(66, 46)
+			leftTileDock.Size = UDim2.fromOffset(146, 0)
+			leftTileGrid.CellSize = UDim2.fromOffset(70, 54)
 			leftTileGrid.CellPadding = UDim2.fromOffset(6, 4)
 			for _, handle in tileHandles do
 				handle.iconSlot.Size = UDim2.fromOffset(20, 20)
@@ -227,8 +228,8 @@ local function updateResponsiveLayout(vp: Vector2)
 		else
 			leftTileDock.AnchorPoint = Vector2.new(0, 0.5)
 			leftTileDock.Position = UDim2.new(0, 16, 0.5, 0)
-			leftTileDock.Size = UDim2.fromOffset(172, 0)
-			leftTileGrid.CellSize = UDim2.fromOffset(82, 82)
+			leftTileDock.Size = UDim2.fromOffset(192, 0)
+			leftTileGrid.CellSize = UDim2.fromOffset(92, 92)
 			leftTileGrid.CellPadding = UDim2.fromOffset(8, 8)
 			for _, handle in tileHandles do
 				handle.iconSlot.Size = UDim2.fromOffset(32, 32)
@@ -259,12 +260,21 @@ local function updateResponsiveLayout(vp: Vector2)
 	end
 end
 
+local TILE_THEME_COLORS: { [string]: Color3 } = {
+	Roll = Theme.Colors.Success,
+	Collection = Theme.Colors.Primary,
+	Upgrades = Theme.Colors.AccentAmber,
+	Stats = Color3.fromRGB(162, 92, 246),
+}
+
 local function createNavTile(
 	pageId: string,
 	titleText: string,
 	iconKey: string,
 	layoutOrder: number
 ): (TextButton, Frame)
+	local tileAccent = TILE_THEME_COLORS[pageId] or Theme.Colors.PrimaryAccent
+
 	local btn = Instance.new("TextButton")
 	btn.Name = `Tile_{pageId}`
 	btn.BackgroundTransparency = 1
@@ -278,13 +288,35 @@ local function createNavTile(
 	visualBody.AnchorPoint = Vector2.new(0.5, 0.5)
 	visualBody.Position = UDim2.fromScale(0.5, 0.5)
 	visualBody.Size = UDim2.fromScale(1, 1)
+	visualBody.BackgroundColor3 = Theme.darkenColor(tileAccent, 0.65)
 	visualBody.BorderSizePixel = 0
 	visualBody.ClipsDescendants = true
 	visualBody.Parent = btn
 
-	Theme.addCorner(visualBody, Theme.Radii.Medium)
-	Theme.addCardGradient(visualBody, 90)
-	local stroke = Theme.addStroke(visualBody, Theme.Colors.BorderLight, 1, 0.25)
+	Theme.addCorner(visualBody, Theme.Radii.Large)
+	local stroke = Theme.addStroke(visualBody, tileAccent, 2, 0.08)
+
+	local bottomLip = Instance.new("Frame")
+	bottomLip.Name = "BottomLip"
+	bottomLip.AnchorPoint = Vector2.new(0, 1)
+	bottomLip.Position = UDim2.fromScale(0, 1)
+	bottomLip.Size = UDim2.new(1, 0, 0, 8)
+	bottomLip.BackgroundColor3 = Theme.darkenColor(tileAccent, 0.45)
+	bottomLip.BorderSizePixel = 0
+	bottomLip.ZIndex = 1
+	bottomLip.Parent = visualBody
+
+	local gloss = Instance.new("Frame")
+	gloss.Name = "GlossShine"
+	gloss.AnchorPoint = Vector2.new(0.5, 0)
+	gloss.Position = UDim2.new(0.5, 0, 0, 3)
+	gloss.Size = UDim2.new(1, -14, 0.3, 0)
+	gloss.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	gloss.BackgroundTransparency = 0.88
+	gloss.BorderSizePixel = 0
+	gloss.ZIndex = 1
+	Theme.addCorner(gloss, Theme.Radii.Large)
+	gloss.Parent = visualBody
 
 	local scale = Instance.new("UIScale")
 	scale.Scale = 1
@@ -294,13 +326,16 @@ local function createNavTile(
 	iconSlot.Name = "IconSlot"
 	iconSlot.BackgroundTransparency = 1
 	iconSlot.AnchorPoint = Vector2.new(0.5, 0)
-	iconSlot.Position = UDim2.new(0.5, 0, 0, 14)
-	iconSlot.Size = UDim2.fromOffset(32, 32)
+	iconSlot.Position = UDim2.new(0.5, 0, 0, 6)
+	iconSlot.Size = UDim2.fromScale(0.74, 0.68)
+	iconSlot.ZIndex = 2
 	iconSlot.Parent = visualBody
 
-	local icon = UiIcons.create(iconKey, UDim2.fromScale(1, 1), nil)
+	local icon = UiIcons.create(iconKey, 56, nil)
+	icon.Size = UDim2.fromScale(1, 1)
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
 	icon.Position = UDim2.fromScale(0.5, 0.5)
+	icon.ZIndex = 2
 	icon.Parent = iconSlot
 
 	local label = Instance.new("TextLabel")
@@ -311,8 +346,9 @@ local function createNavTile(
 	label.Text = titleText
 	label.TextColor3 = Theme.Colors.TextPrimary
 	label.Font = Theme.Fonts.Bold
-	label.TextSize = 11
+	label.TextSize = 12
 	label.TextTruncate = Enum.TextTruncate.AtEnd
+	label.ZIndex = 3
 	label.Parent = visualBody
 
 	local pressTween: Tween? = nil
@@ -340,11 +376,11 @@ local function createNavTile(
 	end
 
 	btn.MouseEnter:Connect(function()
-		animateStroke(0, Theme.Colors.PrimaryAccent)
+		animateStroke(0, Theme.Colors.TextPrimary)
 	end)
 	btn.MouseLeave:Connect(function()
 		animateScale(1)
-		animateStroke(0.25, Theme.Colors.BorderLight)
+		animateStroke(0.08, tileAccent)
 	end)
 	btn.MouseButton1Down:Connect(function()
 		animateScale(0.96)
@@ -578,25 +614,25 @@ local function styleAutoRollToggle(model: HudRenderModel)
 	local interactable = true
 
 	if not model.autoRollUnlocked then
-		labelText = "АВТО: ЗАКР."
+		labelText = "ЗАКР."
 		bgColor = Theme.Colors.LockedBg
 		borderColor = Theme.Colors.Border
 		dotColor = Theme.Colors.Locked
 		textColor = Theme.Colors.TextMuted
 	elseif model.autoRollActive then
-		labelText = "АВТО: ВКЛ"
+		labelText = "ВКЛ"
 		bgColor = Theme.Colors.SuccessBg
 		borderColor = Theme.Colors.Success
 		dotColor = Theme.Colors.Success
 		textColor = Theme.Colors.TextPrimary
 	elseif model.isNearComputer then
-		labelText = "АВТО: ПУСК"
+		labelText = "АВТО"
 		bgColor = Theme.Colors.Primary
 		borderColor = Theme.Colors.PrimaryAccent
 		dotColor = Theme.Colors.AccentAmber
 		textColor = Theme.Colors.TextPrimary
 	else
-		labelText = "АВТО: У ПК"
+		labelText = "У ПК"
 		bgColor = Theme.Colors.SurfaceMuted
 		borderColor = Theme.Colors.BorderLight
 		dotColor = Theme.Colors.TextMuted
@@ -665,7 +701,7 @@ local function renderLastDropChips(model: HudRenderModel)
 		emptyLbl.Name = "EmptyDropLabel"
 		emptyLbl.BackgroundTransparency = 1
 		emptyLbl.Size = UDim2.fromScale(1, 1)
-		emptyLbl.Text = "Последний выпуск продан"
+		emptyLbl.Text = "Продано"
 		emptyLbl.TextColor3 = Theme.Colors.TextSecondary
 		emptyLbl.Font = Theme.Fonts.SemiBold
 		emptyLbl.TextSize = 11
@@ -828,6 +864,17 @@ function HudView.setOnQuickAction(cb: (actionId: string) -> ())
 	onTileClicked = cb
 end
 
+--- Hides side dock tiles and bottom HUD bar while the LaptopWindow is open.
+function HudView.setLaptopOpen(isOpen: boolean)
+	laptopOpenState = isOpen
+	if leftTileDock then
+		leftTileDock.Visible = not isOpen
+	end
+	if bottomCenterStack then
+		bottomCenterStack.Visible = not isOpen
+	end
+end
+
 --- Builds the ГСК-Тюнинг HUD ScreenGui under LocalPlayer.PlayerGui.
 function HudView.mount()
 	if screenGui then
@@ -848,14 +895,15 @@ function HudView.mount()
 	local tpHandle = UiWidgets.createButton({
 		name = "TeleportToBoxButton",
 		text = "В бокс",
-		size = UDim2.fromOffset(124, 44),
+		size = UDim2.fromOffset(146, 48),
 		bgColor = Theme.Colors.Primary,
 		textColor = Theme.Colors.TextPrimary,
 		borderColor = Theme.Colors.PrimaryAccent,
-		textSize = 13,
+		textSize = 15,
 		uiIconKey = "icon_teleport",
+		iconSize = 30,
 		iconColor = Theme.Colors.TextPrimary,
-		cornerRadius = Theme.Radii.Medium,
+		cornerRadius = Theme.Radii.Large,
 	})
 	tpHandle.button.AnchorPoint = Vector2.new(0, 0)
 	tpHandle.button.Position = UDim2.fromOffset(14, 10)
@@ -892,10 +940,10 @@ function HudView.mount()
 
 	table.clear(tileHandles)
 
-	local rollTile, _ = createNavTile("Roll", "Выпуск", "icon_roll_press", 1)
+	local rollTile, _ = createNavTile("Roll", "Крутка", "icon_roll_press", 1)
 	rollTile.Parent = tileDock
 
-	local colTile, colBody = createNavTile("Collection", "Коллекция", "icon_garage_box", 2)
+	local colTile, colBody = createNavTile("Collection", "Гараж", "icon_garage_box", 2)
 	colTile.Parent = tileDock
 
 	local colBadge = Instance.new("Frame")
@@ -924,7 +972,7 @@ function HudView.mount()
 	colBadgeLbl.ZIndex = 5
 	colBadgeLbl.Parent = colBadge
 
-	local upgTile, upgBody = createNavTile("Upgrades", "Прокачка", "icon_upgrade_wrench", 3)
+	local upgTile, upgBody = createNavTile("Upgrades", "Тюнинг", "icon_upgrade_wrench", 3)
 	upgTile.Parent = tileDock
 
 	local upgDot = Instance.new("Frame")
@@ -940,7 +988,7 @@ function HudView.mount()
 	Theme.addStroke(upgDot, Theme.Colors.Background, 1.5, 0)
 	upgDot.Parent = upgBody
 
-	local statTile, _ = createNavTile("Stats", "Отчёты", "icon_stats_chart", 4)
+	local statTile, _ = createNavTile("Stats", "Инфо", "icon_stats_chart", 4)
 	statTile.Parent = tileDock
 
 	-- 3. Bottom-Center Stack (LastDropWidget + AutomotiveHudDock)
@@ -1049,7 +1097,7 @@ function HudView.mount()
 	local arBtnStroke = Theme.addStroke(arFace, Theme.Colors.Border, 1, 0.15)
 	arFace.Parent = arBody
 
-	local arIcon = UiIcons.create("icon_auto_turbo", 16, nil)
+	local arIcon = UiIcons.create("icon_auto_turbo", 24, nil)
 	arIcon.AnchorPoint = Vector2.new(0, 0.5)
 	arIcon.Position = UDim2.new(0, 8, 0.5, 0)
 	arIcon.ZIndex = 3
@@ -1071,7 +1119,7 @@ function HudView.mount()
 	arLbl.BackgroundTransparency = 1
 	arLbl.Position = UDim2.fromOffset(27, 0)
 	arLbl.Size = UDim2.new(1, -43, 1, 0)
-	arLbl.Text = "АВТО: ЗАКР."
+	arLbl.Text = "ЗАКР."
 	arLbl.TextColor3 = Theme.Colors.TextMuted
 	arLbl.Font = Theme.Fonts.Bold
 	arLbl.TextSize = 10
@@ -1217,7 +1265,7 @@ function HudView.mount()
 	boxNumLbl.BackgroundTransparency = 1
 	boxNumLbl.Position = UDim2.fromOffset(48, 8)
 	boxNumLbl.Size = UDim2.new(1, -48, 0, 18)
-	boxNumLbl.Text = "Бокс ..."
+	boxNumLbl.Text = "№..."
 	boxNumLbl.TextColor3 = Theme.Colors.TextPrimary
 	boxNumLbl.Font = Theme.Fonts.Bold
 	boxNumLbl.TextSize = 12
@@ -1230,7 +1278,7 @@ function HudView.mount()
 	proxHintLbl.BackgroundTransparency = 1
 	proxHintLbl.Position = UDim2.fromOffset(48, 28)
 	proxHintLbl.Size = UDim2.new(1, -48, 0, 14)
-	proxHintLbl.Text = "Вне ПК"
+	proxHintLbl.Text = "Далеко"
 	proxHintLbl.TextColor3 = Theme.Colors.TextMuted
 	proxHintLbl.Font = Theme.Fonts.SemiBold
 	proxHintLbl.TextSize = 10
@@ -1250,7 +1298,7 @@ function HudView.mount()
 	Theme.addPadding(balCluster, 6, 8)
 	balCluster.Parent = dockBody
 
-	local coinIcon = UiIcons.create("icon_coin_rub", 24, nil)
+	local coinIcon = UiIcons.create("icon_coin_rub", 32, nil)
 	coinIcon.AnchorPoint = Vector2.new(0, 0.5)
 	coinIcon.Position = UDim2.new(0, 0, 0.5, 0)
 	coinIcon.Parent = balCluster
@@ -1260,7 +1308,8 @@ function HudView.mount()
 	balTitle.BackgroundTransparency = 1
 	balTitle.Position = UDim2.fromOffset(30, 3)
 	balTitle.Size = UDim2.new(1, -30, 0, 12)
-	balTitle.Text = "БАЛАНС"
+	balTitle.Text = ""
+	balTitle.Visible = false
 	balTitle.TextColor3 = Theme.Colors.TextMuted
 	balTitle.Font = Theme.Fonts.Bold
 	balTitle.TextSize = 9
@@ -1270,8 +1319,8 @@ function HudView.mount()
 	local balVal = Instance.new("TextLabel")
 	balVal.Name = "BalanceValue"
 	balVal.BackgroundTransparency = 1
-	balVal.Position = UDim2.fromOffset(30, 16)
-	balVal.Size = UDim2.new(1, -30, 0, 22)
+	balVal.Position = UDim2.fromOffset(38, 12)
+	balVal.Size = UDim2.new(1, -40, 0, 24)
 	balVal.Text = "0 ₽"
 	balVal.TextColor3 = Theme.Colors.AccentAmber
 	balVal.Font = Theme.Fonts.Bold
@@ -1399,15 +1448,15 @@ function HudView.render(model: HudRenderModel)
 	-- Box number & near/far status
 	if boxNumberLabel then
 		boxNumberLabel.Text = if model.garageNumber and #model.garageNumber > 0
-			then `Бокс №{model.garageNumber}`
-			else "Бокс ..."
+			then `№{model.garageNumber}`
+			else "№..."
 	end
 	if proximityHintLabel then
 		if model.isNearComputer then
 			proximityHintLabel.Text = "У ПК"
 			proximityHintLabel.TextColor3 = Theme.Colors.Success
 		else
-			proximityHintLabel.Text = "Вне ПК"
+			proximityHintLabel.Text = "Далеко"
 			proximityHintLabel.TextColor3 = Theme.Colors.TextMuted
 		end
 	end
@@ -1423,16 +1472,16 @@ function HudView.render(model: HudRenderModel)
 		local autoText: string
 		local autoTone: "Active" | "Stopped" | "Warning" | "Locked"
 		if not model.autoRollUnlocked then
-			autoText = "АВТО · ЗАКР"
+			autoText = "ЗАКР"
 			autoTone = "Locked"
 		elseif model.autoRollActive then
-			autoText = "АВТО · ВКЛ"
+			autoText = "АВТО"
 			autoTone = "Active"
 		elseif not model.hasEnoughMoney then
-			autoText = "АВТО · НЕТ ₽"
+			autoText = "НЕТ ₽"
 			autoTone = "Warning"
 		else
-			autoText = "АВТО · СТОП"
+			autoText = "СТОП"
 			autoTone = "Stopped"
 		end
 		autoPillLabel.Text = autoText
@@ -1443,13 +1492,13 @@ function HudView.render(model: HudRenderModel)
 		local sellText: string
 		local sellTone: "Active" | "Stopped" | "Warning" | "Locked"
 		if not model.autoSellUnlocked then
-			sellText = "СКУП · ЗАКР"
+			sellText = "ЗАКР"
 			sellTone = "Locked"
 		elseif model.autoSellActive then
-			sellText = "СКУП · ВКЛ"
+			sellText = "СКУП"
 			sellTone = "Active"
 		else
-			sellText = "СКУП · ВЫКЛ"
+			sellText = "ВЫКЛ"
 			sellTone = "Stopped"
 		end
 		sellPillLabel.Text = sellText

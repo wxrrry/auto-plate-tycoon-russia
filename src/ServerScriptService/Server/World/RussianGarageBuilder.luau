@@ -2094,7 +2094,7 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 	-- Placed on the left side right after entering the garage (-X, +Z)
 	local deskX = -OUTER_WIDTH / 2 + WALL_THICKNESS + 1.15 -- -12.85
 	local deskZ = 12.4
-	local deskWidthZ = 4.2
+	local deskWidthZ = 4.6
 	local deskDepthX = 2.1
 	local deskTopY = SLAB_TOP_Y + 2.5
 
@@ -2128,8 +2128,8 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 		Parent = model,
 	})
 
-	-- PC Tower (системный блок) on the left end of the desk
-	local towerPos = origin + Vector3.new(deskX - 0.15, deskTopY + 0.78, deskZ - 1.35)
+	-- PC Tower (системный блок) tucked cleanly left of the monitor
+	local towerPos = origin + Vector3.new(deskX - 0.15, deskTopY + 0.78, deskZ - 1.68)
 	BuildUtils.createPart({
 		Name = "PCTower",
 		Size = Vector3.new(1.3, 1.4, 0.68),
@@ -2147,12 +2147,12 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 		Parent = model,
 	})
 
-	-- Monitor stand + screen facing +X (into the garage)
+	-- 16:9 Modern Monitor + stand facing +X (into the garage)
 	local monitorX = deskX - 0.45
-	local monitorZ = deskZ + 0.3
+	local monitorZ = deskZ + 0.25
 	BuildUtils.createPart({
 		Name = "MonitorBase",
-		Size = Vector3.new(0.65, 0.06, 0.85),
+		Size = Vector3.new(0.70, 0.06, 0.96),
 		Position = origin + Vector3.new(monitorX, deskTopY + 0.11, monitorZ),
 		Color = DARK_STEEL_COLOR,
 		Material = Enum.Material.Metal,
@@ -2160,18 +2160,26 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 	})
 	BuildUtils.createPart({
 		Name = "MonitorNeck",
-		Size = Vector3.new(0.12, 0.55, 0.16),
-		Position = origin + Vector3.new(monitorX - 0.15, deskTopY + 0.38, monitorZ),
+		Size = Vector3.new(0.12, 0.62, 0.18),
+		Position = origin + Vector3.new(monitorX - 0.16, deskTopY + 0.42, monitorZ),
 		Color = DARK_STEEL_COLOR,
 		Material = Enum.Material.Metal,
+		Parent = model,
+	})
+	BuildUtils.createPart({
+		Name = "MonitorBezel",
+		Size = Vector3.new(0.08, 1.46, 2.52),
+		Position = origin + Vector3.new(monitorX - 0.02, deskTopY + 1.06, monitorZ),
+		Color = Color3.fromRGB(28, 32, 38),
+		Material = Enum.Material.SmoothPlastic,
 		Parent = model,
 	})
 
 	local screenPart = BuildUtils.createPart({
 		Name = "MonitorScreen",
-		Size = Vector3.new(0.12, 1.15, 1.95),
-		Position = origin + Vector3.new(monitorX, deskTopY + 0.95, monitorZ),
-		Color = Color3.fromRGB(28, 32, 38),
+		Size = Vector3.new(0.06, 1.35, 2.40),
+		Position = origin + Vector3.new(monitorX + 0.01, deskTopY + 1.06, monitorZ),
+		Color = Color3.fromRGB(20, 24, 30),
 		Material = Enum.Material.SmoothPlastic,
 		Parent = model,
 	})
@@ -2181,7 +2189,7 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 		local computerPrompt = Instance.new("ProximityPrompt")
 		computerPrompt.Name = "ComputerPrompt"
 		computerPrompt.ActionText = "Открыть компьютер"
-		computerPrompt.ObjectText = `ПК ГСК · Бокс № {garageNumber}`
+		computerPrompt.ObjectText = `ПК · Бокс № {garageNumber}`
 		computerPrompt.KeyboardKeyCode = Enum.KeyCode.E
 		computerPrompt.MaxActivationDistance = 10
 		computerPrompt.HoldDuration = 0
@@ -2191,6 +2199,7 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 	end
 
 	local screenGui = Instance.new("SurfaceGui")
+	screenGui.Name = "IdleMonitorGui"
 	screenGui.Face = Enum.NormalId.Right
 	screenGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	screenGui.PixelsPerStud = 80
@@ -2199,23 +2208,23 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 
 	local desktopBg = Instance.new("Frame")
 	desktopBg.Size = UDim2.fromScale(1, 1)
-	desktopBg.BackgroundColor3 = Color3.fromRGB(20, 34, 54)
+	desktopBg.BackgroundColor3 = Color3.fromRGB(24, 28, 36)
 	desktopBg.BorderSizePixel = 0
 	desktopBg.Parent = screenGui
 
 	local appWindow = Instance.new("Frame")
 	appWindow.Size = UDim2.fromScale(0.76, 0.72)
-	appWindow.Position = UDim2.fromScale(0.12, 0.12)
-	appWindow.BackgroundColor3 = Color3.fromRGB(30, 38, 48)
+	appWindow.Position = UDim2.fromScale(0.12, 0.14)
+	appWindow.BackgroundColor3 = Color3.fromRGB(36, 42, 52)
 	appWindow.BorderSizePixel = 0
 	appWindow.Parent = desktopBg
 
 	local titleLabel = Instance.new("TextLabel")
 	titleLabel.Size = UDim2.fromScale(1, 0.28)
-	titleLabel.BackgroundColor3 = Color3.fromRGB(44, 96, 168)
+	titleLabel.BackgroundColor3 = Color3.fromRGB(14, 148, 212)
 	titleLabel.BorderSizePixel = 0
-	titleLabel.Text = "ГСК-47 // УЧЁТ НОМЕРОВ"
-	titleLabel.TextColor3 = Color3.fromRGB(240, 244, 250)
+	titleLabel.Text = "ГЕНЕРАТОР НОМЕРОВ"
+	titleLabel.TextColor3 = Color3.fromRGB(248, 250, 255)
 	titleLabel.Font = Enum.Font.GothamBold
 	titleLabel.TextScaled = true
 	titleLabel.Parent = appWindow
@@ -2224,9 +2233,9 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 	statusLabel.Size = UDim2.fromScale(0.9, 0.55)
 	statusLabel.Position = UDim2.fromScale(0.05, 0.35)
 	statusLabel.BackgroundTransparency = 1
-	statusLabel.Text = string.format("СИСТЕМА ГОТОВА\nБОКС № %s: АКТИВЕН", garageNumber)
+	statusLabel.Text = string.format("БОКС № %s\n[E] ОТКРЫТЬ", garageNumber)
 	statusLabel.TextColor3 = Color3.fromRGB(160, 225, 185)
-	statusLabel.Font = Enum.Font.Code
+	statusLabel.Font = Enum.Font.GothamBold
 	statusLabel.TextScaled = true
 	statusLabel.Parent = appWindow
 
@@ -2246,11 +2255,11 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 		Enum.Material.SmoothPlastic,
 		model
 	)
-	for _, spkZ in { monitorZ - 1.05, monitorZ + 1.05 } do
+	for _, spkZ in { monitorZ - 1.38, monitorZ + 1.40 } do
 		BuildUtils.createPart({
 			Name = "DeskSpeaker",
-			Size = Vector3.new(0.32, 0.52, 0.26),
-			Position = origin + Vector3.new(monitorX - 0.1, deskTopY + 0.34, spkZ),
+			Size = Vector3.new(0.28, 0.42, 0.22),
+			Position = origin + Vector3.new(monitorX - 0.05, deskTopY + 0.29, spkZ),
 			Color = Color3.fromRGB(36, 38, 44),
 			Material = Enum.Material.SmoothPlastic,
 			Parent = model,

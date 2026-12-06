@@ -285,35 +285,27 @@ local function refreshInspector()
 		estText = Theme.formatCurrency(estPrice)
 	end
 
-	inspectorMetaLabel.Text = table.concat({
-		`Номер: {PlateFormatter.formatFull(plate.letters, plate.digits, plate.region)}`,
-		`Регион: {plate.region} — {regionName}`,
-		`Редкость: {rarityName}`,
-		`Признаки: {traitsStr}`,
-		`Размещение: {placementText}`,
-		`Получен: {dateText} · Оценка: {estText}`,
-	}, "\n")
+	inspectorMetaLabel.Text = `{PlateFormatter.formatFull(plate.letters, plate.digits, plate.region)}\n{rarityName} · {estText}`
 
 	-- Hide mutating buttons when > 22 studs away (LaptopWindow displays FarActionBar)
 	inspectorActionsBox.Visible = cachedNearComputer
 	inspectorFarNoteLabel.Visible = not cachedNearComputer
 	if not cachedNearComputer then
-		local boxTxt = if cachedGarageNumber and #cachedGarageNumber > 0 then ` №{cachedGarageNumber}` else ""
-		inspectorFarNoteLabel.Text = `Действия с номером (Стена, Стеллаж, Замок, Продажа) доступны за ПК в боксе{boxTxt}.`
+		inspectorFarNoteLabel.Text = "К ПК!"
 		return
 	end
 
 	if plate.placement then
 		if plate.placement.kind == "Rack" then
 			inspectorPlaceBtn.setStyle(
-				"На склад",
+				"Убрать",
 				Theme.Colors.SurfaceMuted,
 				Theme.Colors.TextSecondary,
 				Theme.Colors.Border,
 				not cachedBusy
 			)
 			inspectorWallBtn.setStyle(
-				if wallFull then `Стена ({wallCount}/{ProfileConfig.MAX_WALL_SLOTS})` else "На стену",
+				if wallFull then `{wallCount}/{ProfileConfig.MAX_WALL_SLOTS}` else "Стена",
 				if wallFull then Theme.Colors.LockedBg else Theme.Colors.InfoBg,
 				if wallFull then Theme.Colors.Locked else Theme.Colors.Info,
 				if wallFull then Theme.Colors.Border else Theme.Colors.Info,
@@ -321,14 +313,14 @@ local function refreshInspector()
 			)
 		else
 			inspectorPlaceBtn.setStyle(
-				if rackFull then `Стеллаж ({rackCount}/{ProfileConfig.MAX_RACK_SLOTS})` else "На стеллаж",
-				if rackFull then Theme.Colors.LockedBg else Theme.Colors.SurfaceElevated,
+				if rackFull then `{rackCount}/{ProfileConfig.MAX_RACK_SLOTS}` else "Стеллаж",
+				if rackFull then Theme.Colors.LockedBg else Theme.Colors.Primary,
 				if rackFull then Theme.Colors.Locked else Theme.Colors.TextPrimary,
-				if rackFull then Theme.Colors.Border else Theme.Colors.BorderLight,
+				if rackFull then Theme.Colors.Border else Theme.Colors.PrimaryAccent,
 				(not cachedBusy) and (not rackFull)
 			)
 			inspectorWallBtn.setStyle(
-				"На склад",
+				"Убрать",
 				Theme.Colors.SurfaceMuted,
 				Theme.Colors.TextSecondary,
 				Theme.Colors.Border,
@@ -337,14 +329,14 @@ local function refreshInspector()
 		end
 	else
 		inspectorPlaceBtn.setStyle(
-			if rackFull then `Стеллаж ({rackCount}/{ProfileConfig.MAX_RACK_SLOTS})` else "На стеллаж",
-			if rackFull then Theme.Colors.LockedBg else Theme.Colors.SurfaceElevated,
+			if rackFull then `{rackCount}/{ProfileConfig.MAX_RACK_SLOTS}` else "Стеллаж",
+			if rackFull then Theme.Colors.LockedBg else Theme.Colors.Primary,
 			if rackFull then Theme.Colors.Locked else Theme.Colors.TextPrimary,
-			if rackFull then Theme.Colors.Border else Theme.Colors.BorderLight,
+			if rackFull then Theme.Colors.Border else Theme.Colors.PrimaryAccent,
 			(not cachedBusy) and (not rackFull)
 		)
 		inspectorWallBtn.setStyle(
-			if wallFull then `Стена ({wallCount}/{ProfileConfig.MAX_WALL_SLOTS})` else "На стену",
+			if wallFull then `{wallCount}/{ProfileConfig.MAX_WALL_SLOTS}` else "Стена",
 			if wallFull then Theme.Colors.LockedBg else Theme.Colors.InfoBg,
 			if wallFull then Theme.Colors.Locked else Theme.Colors.Info,
 			if wallFull then Theme.Colors.Border else Theme.Colors.Info,
@@ -421,7 +413,7 @@ local function updateResponsiveSplitLayout(parentScroll: ScrollingFrame)
 		end
 	end
 
-	local compact = absW < 680 or absH < 360
+	local compact = absW < 680 or absH < 260
 	isCompactSplit = compact
 
 	if compact then
@@ -512,7 +504,7 @@ local function rebuildCatalog()
 	local plates = cachedSnapshot.plates
 	local _, wallCount = countPlacements(plates)
 
-	wallCounterLabel.Text = `Стена: {wallCount} / {ProfileConfig.MAX_WALL_SLOTS}`
+	wallCounterLabel.Text = `Стена {wallCount}/{ProfileConfig.MAX_WALL_SLOTS}`
 	if wallCount >= ProfileConfig.MAX_WALL_SLOTS then
 		wallCounterBadge.BackgroundColor3 = Theme.Colors.WarningBg
 		wallCounterLabel.TextColor3 = Theme.Colors.AccentAmber
@@ -588,7 +580,7 @@ local function rebuildCatalog()
 		end
 	end
 
-	countHeaderLabel.Text = `Показано: {#filtered} · Всего: {#plates} / {ProfileConfig.MAX_COLLECTION_SIZE}`
+	countHeaderLabel.Text = `{#filtered} / {#plates}`
 
 	local keyParts: { string } = { activeFilter, activeSort, searchQuery, selectedPlateId or "none" }
 	for _, p in filtered do
@@ -677,35 +669,25 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 
 	local emptyHeading = Instance.new("TextLabel")
 	emptyHeading.BackgroundTransparency = 1
-	emptyHeading.Size = UDim2.new(1, 0, 0, 22)
-	emptyHeading.Text = "Коллекция пока пуста"
+	emptyHeading.Size = UDim2.new(1, 0, 0, 26)
+	emptyHeading.Text = "Пусто!"
 	emptyHeading.TextColor3 = Theme.Colors.TextPrimary
 	emptyHeading.Font = Theme.Fonts.Bold
-	emptyHeading.TextSize = 16
+	emptyHeading.TextSize = 20
 	emptyHeading.LayoutOrder = 2
 	emptyHeading.Parent = emptyCard
 
-	local emptySub = Instance.new("TextLabel")
-	emptySub.BackgroundTransparency = 1
-	emptySub.Size = UDim2.new(1, 0, 0, 0)
-	emptySub.AutomaticSize = Enum.AutomaticSize.Y
-	emptySub.TextWrapped = true
-	emptySub.Text = "Выпустите первые российские номера в терминале — они появятся здесь и на стеллаже в гараже."
-	emptySub.TextColor3 = Theme.Colors.TextSecondary
-	emptySub.Font = Theme.Fonts.Regular
-	emptySub.TextSize = 12
-	emptySub.LayoutOrder = 3
-	emptySub.Parent = emptyCard
-
 	local toRollBtn = UiWidgets.createButton({
 		name = "EmptyGoToRollBtn",
-		text = "К выпуску",
-		size = UDim2.fromOffset(220, 44),
+		text = "Крутить!",
+		size = UDim2.fromOffset(220, 54),
 		bgColor = Theme.Colors.Success,
 		textColor = Theme.Colors.TextDark,
-		borderColor = Theme.Colors.Success,
-		textSize = 14,
+		borderColor = Theme.darkenColor(Theme.Colors.Success, 0.25),
+		textSize = 18,
 		uiIconKey = "icon_roll_press",
+		iconSize = 36,
+		cornerRadius = Theme.Radii.Large,
 		layoutOrder = 4,
 	})
 	toRollBtn.button.Parent = emptyCard
@@ -718,7 +700,7 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	-- 1. Filter, Search, Wall Counter & Sort Card
 	local filterCard, filterBody = UiWidgets.createSectionCard(
 		"CollectionFilters",
-		"Каталог и фильтрация номеров",
+		"Гараж",
 		1,
 		nil,
 		"Filter",
@@ -737,16 +719,16 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	local countLbl = Instance.new("TextLabel")
 	countLbl.BackgroundTransparency = 1
 	countLbl.Size = UDim2.new(1, -124, 1, 0)
-	countLbl.Text = "Загрузка коллекции..."
+	countLbl.Text = "..."
 	countLbl.TextColor3 = Theme.Colors.TextSecondary
-	countLbl.Font = Theme.Fonts.SemiBold
-	countLbl.TextSize = 12
+	countLbl.Font = Theme.Fonts.Bold
+	countLbl.TextSize = 14
 	countLbl.TextXAlignment = Enum.TextXAlignment.Left
 	countLbl.TextTruncate = Enum.TextTruncate.AtEnd
 	countLbl.Parent = topMetaRow
 	countHeaderLabel = countLbl
 
-	local wBadge, wLbl = UiWidgets.createBadge("WallCounterBadge", "Стена: 0 / 6", Theme.Colors.InfoBg, Theme.Colors.Info)
+	local wBadge, wLbl = UiWidgets.createBadge("WallCounterBadge", "Стена 0/6", Theme.Colors.InfoBg, Theme.Colors.Info)
 	wBadge.AnchorPoint = Vector2.new(1, 0.5)
 	wBadge.Position = UDim2.new(1, 0, 0.5, 0)
 	wBadge.Parent = topMetaRow
@@ -774,7 +756,7 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	searchBox.BackgroundColor3 = Theme.Colors.SurfaceMuted
 	searchBox.BorderSizePixel = 0
 	searchBox.Size = UDim2.new(0, 250, 0, 40)
-	searchBox.PlaceholderText = "Поиск по номеру или региону (А777АА, 77, Москва)..."
+	searchBox.PlaceholderText = "Поиск (777, 77)..."
 	searchBox.PlaceholderColor3 = Theme.Colors.TextMuted
 	searchBox.Text = ""
 	searchBox.TextColor3 = Theme.Colors.TextPrimary
@@ -817,10 +799,10 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 		local btn = UiWidgets.createButton({
 			name = `Sort_{item.id}`,
 			text = item.label,
-			size = UDim2.fromOffset(96, 44),
+			size = UDim2.fromOffset(108, 44),
 			bgColor = Theme.Colors.SurfaceMuted,
 			textColor = Theme.Colors.TextSecondary,
-			textSize = 11,
+			textSize = 15,
 			layoutOrder = idx,
 		})
 		btn.button.Parent = sortScroll
@@ -854,10 +836,10 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 		local btn = UiWidgets.createButton({
 			name = `Filter_{item.id}`,
 			text = item.label,
-			size = UDim2.fromOffset(104, 44),
+			size = UDim2.fromOffset(116, 44),
 			bgColor = Theme.Colors.SurfaceMuted,
 			textColor = Theme.Colors.TextSecondary,
-			textSize = 11,
+			textSize = 15,
 			layoutOrder = idx,
 		})
 		btn.button.Parent = filterScroll
@@ -901,7 +883,7 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	local catHeader = Instance.new("TextLabel")
 	catHeader.BackgroundTransparency = 1
 	catHeader.Size = UDim2.new(1, 0, 0, 20)
-	catHeader.Text = "Номера в наличии"
+	catHeader.Text = "Номера"
 	catHeader.TextColor3 = Theme.Colors.TextPrimary
 	catHeader.Font = Theme.Fonts.Bold
 	catHeader.TextSize = 14
@@ -950,20 +932,21 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	local feLbl = Instance.new("TextLabel")
 	feLbl.BackgroundTransparency = 1
 	feLbl.Size = UDim2.new(1, 0, 0, 20)
-	feLbl.Text = "Номера по фильтру не найдены"
+	feLbl.Text = "Пусто"
 	feLbl.TextColor3 = Theme.Colors.TextMuted
-	feLbl.Font = Theme.Fonts.SemiBold
-	feLbl.TextSize = 12
+	feLbl.Font = Theme.Fonts.Bold
+	feLbl.TextSize = 14
 	feLbl.LayoutOrder = 1
 	feLbl.Parent = filtEmpty
 
 	local resetFiltBtn = UiWidgets.createButton({
 		name = "ResetFiltersBtn",
-		text = "Сбросить фильтры",
-		size = UDim2.fromOffset(180, 44),
+		text = "Сброс",
+		size = UDim2.fromOffset(150, 44),
 		bgColor = Theme.Colors.Primary,
 		textColor = Theme.Colors.TextPrimary,
-		textSize = 12,
+		textSize = 14,
+		cornerRadius = Theme.Radii.Medium,
 		layoutOrder = 2,
 	})
 	resetFiltBtn.button.Parent = filtEmpty
@@ -996,7 +979,7 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	-- Right: Inspector Card with PlatePreview3D
 	local inspCard, inspBody = UiWidgets.createSectionCard(
 		"PlateInspector",
-		"3D-инспектор номера",
+		"Номер",
 		2,
 		nil,
 		"Plate",
@@ -1052,8 +1035,8 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	metaLbl.TextWrapped = true
 	metaLbl.Text = ""
 	metaLbl.TextColor3 = Theme.Colors.TextPrimary
-	metaLbl.Font = Theme.Fonts.SemiBold
-	metaLbl.TextSize = 12
+	metaLbl.Font = Theme.Fonts.Bold
+	metaLbl.TextSize = 16
 	metaLbl.TextXAlignment = Enum.TextXAlignment.Left
 	metaLbl.LayoutOrder = 2
 	metaLbl.Parent = inspContent
@@ -1107,10 +1090,12 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 
 	local placeBtn = UiWidgets.createButton({
 		name = "PlaceOrRemoveBtn",
-		text = "На стеллаж",
-		size = UDim2.new(0.5, -4, 0, 44),
-		textSize = 12,
+		text = "Стеллаж",
+		size = UDim2.new(0.5, -4, 0, 48),
+		textSize = 14,
 		uiIconKey = "icon_garage_box",
+		iconSize = 28,
+		cornerRadius = Theme.Radii.Medium,
 		layoutOrder = 1,
 	})
 	placeBtn.button.Parent = actionRow1
@@ -1136,10 +1121,12 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 
 	local wallBtn = UiWidgets.createButton({
 		name = "PlaceWallBtn",
-		text = "На стену",
-		size = UDim2.new(0.5, -4, 0, 44),
-		textSize = 12,
+		text = "Стена",
+		size = UDim2.new(0.5, -4, 0, 48),
+		textSize = 14,
 		iconKind = "Wall",
+		iconSize = 28,
+		cornerRadius = Theme.Radii.Medium,
 		layoutOrder = 2,
 	})
 	wallBtn.button.Parent = actionRow1
@@ -1175,9 +1162,11 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	local lockBtn = UiWidgets.createButton({
 		name = "ToggleLockBtn",
 		text = "Замок",
-		size = UDim2.new(0.42, -4, 0, 44),
-		textSize = 12,
+		size = UDim2.new(0.42, -4, 0, 48),
+		textSize = 14,
 		uiIconKey = "icon_lock",
+		iconSize = 26,
+		cornerRadius = Theme.Radii.Medium,
 		layoutOrder = 1,
 	})
 	lockBtn.button.Parent = actionRow2
@@ -1195,12 +1184,14 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	local sellBtn = UiWidgets.createButton({
 		name = "SellSelectedBtn",
 		text = "Продать",
-		size = UDim2.new(0.58, -4, 0, 44),
+		size = UDim2.new(0.58, -4, 0, 48),
 		bgColor = Theme.Colors.Danger,
 		textColor = Theme.Colors.TextPrimary,
-		borderColor = Theme.Colors.Danger,
-		textSize = 12,
+		borderColor = Theme.darkenColor(Theme.Colors.Danger, 0.25),
+		textSize = 14,
 		uiIconKey = "icon_autosell_tag",
+		iconSize = 28,
+		cornerRadius = Theme.Radii.Medium,
 		layoutOrder = 2,
 	})
 	sellBtn.button.Parent = actionRow2

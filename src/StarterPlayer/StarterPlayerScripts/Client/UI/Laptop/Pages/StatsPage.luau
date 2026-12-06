@@ -128,7 +128,7 @@ local function createPngStatTile(
 	Theme.addCorner(accentBar, Theme.Radii.Pill)
 	accentBar.Parent = tile
 
-	local icon = UiIcons.create(uiIconKey, 24, accentColor)
+	local icon = UiIcons.create(uiIconKey, 40, accentColor)
 	icon.AnchorPoint = Vector2.new(1, 0)
 	icon.Position = UDim2.new(1, -10, 0, 8)
 	icon.Parent = tile
@@ -136,18 +136,18 @@ local function createPngStatTile(
 	local inner = Instance.new("Frame")
 	inner.Name = "Content"
 	inner.BackgroundTransparency = 1
-	inner.Position = UDim2.fromOffset(16, 8)
-	inner.Size = UDim2.new(1, -42, 1, -16)
+	inner.Position = UDim2.fromOffset(16, 10)
+	inner.Size = UDim2.new(1, -56, 1, -20)
 	inner.Parent = tile
 
 	local title = Instance.new("TextLabel")
 	title.Name = "Title"
 	title.BackgroundTransparency = 1
-	title.Size = UDim2.new(1, 0, 0, 14)
+	title.Size = UDim2.new(1, 0, 0, 20)
 	title.Text = titleText
-	title.TextColor3 = Theme.Colors.TextMuted
-	title.Font = Theme.Fonts.SemiBold
-	title.TextSize = 11
+	title.TextColor3 = Theme.Colors.TextSecondary
+	title.Font = Theme.Fonts.Bold
+	title.TextSize = 15
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextTruncate = Enum.TextTruncate.AtEnd
 	title.Parent = inner
@@ -155,12 +155,12 @@ local function createPngStatTile(
 	local val = Instance.new("TextLabel")
 	val.Name = "Value"
 	val.BackgroundTransparency = 1
-	val.Position = UDim2.fromOffset(0, 18)
-	val.Size = UDim2.new(1, 0, 0, 24)
+	val.Position = UDim2.fromOffset(0, 24)
+	val.Size = UDim2.new(1, 0, 0, 32)
 	val.Text = "—"
 	val.TextColor3 = Theme.Colors.TextPrimary
 	val.Font = Theme.Fonts.Bold
-	val.TextSize = 17
+	val.TextSize = 25
 	val.TextXAlignment = Enum.TextXAlignment.Left
 	val.TextTruncate = Enum.TextTruncate.AtEnd
 	val.Parent = inner
@@ -232,9 +232,9 @@ function StatsPage.mount(parentScroll: ScrollingFrame)
 	-- 1. Core Economy & Activity KPIs (PNG-backed UiIcons + 3/2/1 responsive grid)
 	local kpiCard, kpiBody = UiWidgets.createSectionCard(
 		"StatsKpis",
-		"Отчёт по профилю",
+		"Профиль",
 		1,
-		"Реальные серверные данные о крутках, затратах и доходах с продаж.",
+		nil,
 		"Stats",
 		Theme.Colors.Info
 	)
@@ -254,34 +254,34 @@ function StatsPage.mount(parentScroll: ScrollingFrame)
 	gridLayout.Parent = grid
 	kpiGridLayout = gridLayout
 
-	local tRolls = createPngStatTile("TotalRollsTile", "Выполнено круток", Theme.Colors.Info, 1, "icon_roll_press")
+	local tRolls = createPngStatTile("TotalRollsTile", "Крутки", Theme.Colors.Info, 1, "icon_roll_press")
 	tRolls.frame.Parent = grid
 	tileRolls = tRolls
 
-	local tCol = createPngStatTile("InCollectionTile", "Номеров в коллекции", Theme.Colors.PrimaryAccent, 2, "icon_garage_box")
+	local tCol = createPngStatTile("InCollectionTile", "Номера", Theme.Colors.PrimaryAccent, 2, "icon_garage_box")
 	tCol.frame.Parent = grid
 	tileCollection = tCol
 
-	local tSold = createPngStatTile("TotalSoldTile", "Продано номеров", Theme.Colors.Success, 3, "icon_autosell_tag")
+	local tSold = createPngStatTile("TotalSoldTile", "Продано", Theme.Colors.Success, 3, "icon_autosell_tag")
 	tSold.frame.Parent = grid
 	tileSold = tSold
 
-	local tSpend = createPngStatTile("RollSpendTile", "Затраты на крутки", Theme.Colors.Warning, 4, "icon_auto_turbo")
+	local tSpend = createPngStatTile("RollSpendTile", "Крутки ₽", Theme.Colors.Warning, 4, "icon_auto_turbo")
 	tSpend.frame.Parent = grid
 	tileRollSpend = tSpend
 
-	local tEarn = createPngStatTile("SalesIncomeTile", "Доход от продаж", Theme.Colors.AccentAmber, 5, "icon_coin_rub")
+	local tEarn = createPngStatTile("SalesIncomeTile", "Доход", Theme.Colors.AccentAmber, 5, "icon_coin_rub")
 	tEarn.frame.Parent = grid
 	tileEarned = tEarn
 
-	local tTotal = createPngStatTile("AllSpentTile", "Все траты (вкл. апгрейды)", Theme.Colors.Danger, 6, "icon_upgrade_wrench")
+	local tTotal = createPngStatTile("AllSpentTile", "Траты", Theme.Colors.Danger, 6, "icon_upgrade_wrench")
 	tTotal.frame.Parent = grid
 	tileTotalSpent = tTotal
 
 	-- 2. Rarity Distribution in Collection
 	local rarityCard, rarityBody = UiWidgets.createSectionCard(
 		"RarityBreakdown",
-		"Распределение коллекции по редкостям",
+		"Редкости",
 		2,
 		nil,
 		"Plate",
@@ -343,7 +343,7 @@ function StatsPage.mount(parentScroll: ScrollingFrame)
 	-- 3. Current Equipment Summary
 	local upgCard, upgBody = UiWidgets.createSectionCard(
 		"UpgradesSnapshot",
-		"Текущие уровни оборудования",
+		"Тюнинг",
 		3,
 		nil,
 		"Wrench",
@@ -358,20 +358,18 @@ function StatsPage.mount(parentScroll: ScrollingFrame)
 	upgLbl.TextWrapped = true
 	upgLbl.Text = "—"
 	upgLbl.TextColor3 = Theme.Colors.TextPrimary
-	upgLbl.Font = Theme.Fonts.SemiBold
-	upgLbl.TextSize = 12
+	upgLbl.Font = Theme.Fonts.Bold
+	upgLbl.TextSize = 14
 	upgLbl.TextXAlignment = Enum.TextXAlignment.Left
 	upgLbl.Parent = upgBody
 	upgradesSummaryLabel = upgLbl
 
-	-- 4. Codex ("Кодекс комбинаций") — PlateEvaluator + EconomyConfig, no wall income / special series
-	local perTagPct = math.round(EconomyConfig.TRAIT_BONUS_PER_TAG * 100)
-	local maxBonusPct = math.round(EconomyConfig.MAX_TRAIT_BONUS * 100)
+	-- 4. Codex — clean visual plate rarity examples
 	local codexCard, codexBody = UiWidgets.createSectionCard(
 		"CodexCard",
-		"Кодекс комбинаций (ГОСТ Р 50577)",
+		"Редкости и цены",
 		4,
-		`Редкость определяется сочетанием букв и цифр. Каждый дополнительный признак добавляет +{perTagPct}% к цене продажи (до +{maxBonusPct}%).`,
+		nil,
 		"Plate",
 		Theme.Colors.Info
 	)
@@ -432,44 +430,14 @@ function StatsPage.mount(parentScroll: ScrollingFrame)
 		local headerLine = Instance.new("TextLabel")
 		headerLine.BackgroundTransparency = 1
 		headerLine.Size = UDim2.new(1, 0, 0, 18)
-		headerLine.Text = `{if spec then spec.displayName else rarityId} · Шанс {pctText} · База {Theme.formatCurrency(basePrice)}`
+		headerLine.Text = `{if spec then spec.displayName else rarityId} · {pctText} · {Theme.formatCurrency(basePrice)}`
 		headerLine.TextColor3 = Theme.getReadableRarityTextColor(rarityId, Theme.Colors.SurfaceElevated)
 		headerLine.Font = Theme.Fonts.Bold
-		headerLine.TextSize = 12
+		headerLine.TextSize = 15
 		headerLine.TextXAlignment = Enum.TextXAlignment.Left
 		headerLine.TextTruncate = Enum.TextTruncate.AtEnd
 		headerLine.LayoutOrder = 1
 		headerLine.Parent = infoBox
-
-		local ruleLbl = Instance.new("TextLabel")
-		ruleLbl.BackgroundTransparency = 1
-		ruleLbl.Size = UDim2.new(1, 0, 0, 0)
-		ruleLbl.AutomaticSize = Enum.AutomaticSize.Y
-		ruleLbl.TextWrapped = true
-		ruleLbl.Text = if ex then ex.ruleText else ""
-		ruleLbl.TextColor3 = Theme.Colors.TextSecondary
-		ruleLbl.Font = Theme.Fonts.Regular
-		ruleLbl.TextSize = 11
-		ruleLbl.TextXAlignment = Enum.TextXAlignment.Left
-		ruleLbl.LayoutOrder = 2
-		ruleLbl.Parent = infoBox
-
-		if ex then
-			local eval = PlateEvaluator.evaluate(ex.letters, ex.digits, ex.region)
-			local tagText = if #eval.tags > 0 then table.concat(eval.tags, " · ") else "Без бонусных признаков"
-			local exTagLbl = Instance.new("TextLabel")
-			exTagLbl.BackgroundTransparency = 1
-			exTagLbl.Size = UDim2.new(1, 0, 0, 0)
-			exTagLbl.AutomaticSize = Enum.AutomaticSize.Y
-			exTagLbl.TextWrapped = true
-			exTagLbl.Text = `Пример: {tagText}`
-			exTagLbl.TextColor3 = Theme.Colors.TextMuted
-			exTagLbl.Font = Theme.Fonts.SemiBold
-			exTagLbl.TextSize = 10
-			exTagLbl.TextXAlignment = Enum.TextXAlignment.Left
-			exTagLbl.LayoutOrder = 3
-			exTagLbl.Parent = infoBox
-		end
 
 		local plateSlot = Instance.new("Frame")
 		plateSlot.Name = "ExamplePlateSlot"
@@ -490,23 +458,6 @@ function StatsPage.mount(parentScroll: ScrollingFrame)
 			plateSlot = plateSlot,
 		})
 	end
-
-	local lettersLbl = Instance.new("TextLabel")
-	lettersLbl.Name = "AllowedLettersInfo"
-	lettersLbl.BackgroundColor3 = Theme.Colors.SurfaceMuted
-	lettersLbl.BorderSizePixel = 0
-	lettersLbl.Size = UDim2.new(1, 0, 0, 0)
-	lettersLbl.AutomaticSize = Enum.AutomaticSize.Y
-	lettersLbl.TextWrapped = true
-	lettersLbl.Text = `Допустимые буквы ГОСТ (12): {table.concat(PlateConfig.ALLOWED_LETTERS, ", ")} · Стеллаж: до {ProfileConfig.MAX_RACK_SLOTS} номеров, Стена славы: до {ProfileConfig.MAX_WALL_SLOTS} номеров.`
-	lettersLbl.TextColor3 = Theme.Colors.TextSecondary
-	lettersLbl.Font = Theme.Fonts.SemiBold
-	lettersLbl.TextSize = 11
-	lettersLbl.TextXAlignment = Enum.TextXAlignment.Left
-	lettersLbl.LayoutOrder = 99
-	Theme.addCorner(lettersLbl, Theme.Radii.Small)
-	Theme.addPadding(lettersLbl, 8, 10)
-	lettersLbl.Parent = codexBody
 
 	parentScroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		updateResponsiveStatsLayout(parentScroll.AbsoluteSize.X - 28)
@@ -532,25 +483,25 @@ function StatsPage.render(
 	local collectionCount = #snapshot.plates
 
 	if tileRolls then
-		tileRolls.setValues(Theme.formatNumber(totalRolled), "Всего сгенерировано номеров")
+		tileRolls.setValues(Theme.formatNumber(totalRolled), "")
 	end
 	if tileCollection then
 		tileCollection.setValues(
 			`{collectionCount} / {ProfileConfig.MAX_COLLECTION_SIZE}`,
-			"На складе и в гараже"
+			""
 		)
 	end
 	if tileSold then
-		tileSold.setValues(Theme.formatNumber(stats.totalSold), "Ручные и автопродажи")
+		tileSold.setValues(Theme.formatNumber(stats.totalSold), "")
 	end
 	if tileRollSpend then
-		tileRollSpend.setValues(Theme.formatCurrency(rollSpendExact), `{Theme.formatCurrency(EconomyConfig.ROLL_COST)} за попытку`)
+		tileRollSpend.setValues(Theme.formatCurrency(rollSpendExact), "")
 	end
 	if tileEarned then
-		tileEarned.setValues(Theme.formatCurrency(stats.totalEarned), "Суммарный доход профиля")
+		tileEarned.setValues(Theme.formatCurrency(stats.totalEarned), "")
 	end
 	if tileTotalSpent then
-		tileTotalSpent.setValues(Theme.formatCurrency(stats.totalSpent), "Крутки + модернизация бокса")
+		tileTotalSpent.setValues(Theme.formatCurrency(stats.totalSpent), "")
 	end
 
 	local rarityCounts: { [string]: number } = {}
@@ -573,12 +524,7 @@ function StatsPage.render(
 			then `Ур. {snapshot.upgrades.autoSell} / {EconomyConfig.MAX_AUTO_SELL_LEVEL}`
 			else "Закрыто"
 
-		upgradesSummaryLabel.Text = table.concat({
-			`- Мультикрутка (Пресс): Ур. {snapshot.upgrades.multiRoll} / {EconomyConfig.MAX_MULTI_ROLL_LEVEL} (до ×{snapshot.upgrades.multiRoll})`,
-			`- Автокрутка (Автолиния): {arText}`,
-			`- Автопродажа (Скупщик): {asText}`,
-			`- Профиль создан: {os.date("%d.%m.%Y %H:%M", stats.createdAt)}`,
-		}, "\n")
+		upgradesSummaryLabel.Text = `×{snapshot.upgrades.multiRoll} · Авто: {arText} · Скупщик: {asText}`
 	end
 end
 
