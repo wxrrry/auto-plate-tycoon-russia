@@ -18,6 +18,25 @@
         "Use2022Materials": true
       }
     },
+    "Players": {
+      "$className": "Players",
+      "$properties": {
+        "MaxPlayers": 8,
+        "CharacterAutoLoads": true
+      }
+    },
+    "SoundService": {
+      "$className": "SoundService",
+      "$properties": {
+        "RespectFilteringEnabled": true
+      }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "StreamingEnabled": false
+      }
+    },
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "Shared": {

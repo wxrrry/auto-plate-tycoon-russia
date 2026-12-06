@@ -137,6 +137,26 @@ function LaptopApi.setAutoRollEnabled(enabled: boolean): ApiResponse
 	return invokeMutating(RemotesSchema.Functions.SetAutoRollEnabled, enabled, nextRequestId())
 end
 
+--- Activates a Lucky Preserve ("Закатка удачи") buff from the basement shelf.
+function LaptopApi.activatePreserve(preserveId: string): ApiResponse
+	return invokeMutating(RemotesSchema.Functions.ActivatePreserve, preserveId, nextRequestId())
+end
+
+--- Moves an unplaced inventory plate into basement collection crate `crateIndex` (`1..4`).
+function LaptopApi.storePlateInCrate(crateIndex: number, plateId: string, ruleKind: string?): ApiResponse
+	return invokeMutating(RemotesSchema.Functions.StorePlateInCrate, crateIndex, plateId, ruleKind, nextRequestId())
+end
+
+--- Moves all matching unplaced plates from inventory into basement collection crate `crateIndex`.
+function LaptopApi.storeMatchingInCrate(crateIndex: number): ApiResponse
+	return invokeMutating(RemotesSchema.Functions.StoreMatchingInCrate, crateIndex, nextRequestId())
+end
+
+--- Withdraws `plateId` from basement crate `crateIndex` back to the upper collection inventory.
+function LaptopApi.withdrawPlateFromCrate(crateIndex: number, plateId: string): ApiResponse
+	return invokeMutating(RemotesSchema.Functions.WithdrawPlateFromCrate, crateIndex, plateId, nextRequestId())
+end
+
 --- Teleports the player's character to their owned garage computer desk.
 function LaptopApi.teleportToGarage(): ApiResponse
 	return invokeMutating(RemotesSchema.Functions.TeleportToGarage)

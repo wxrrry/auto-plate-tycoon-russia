@@ -39,6 +39,7 @@ local function buildBirchTree(parent: Instance, pos: Vector3, idx: number)
 			Color = Color3.fromRGB(42, 40, 38),
 			Material = Enum.Material.Wood,
 			CanCollide = false,
+			CastShadow = false,
 			Parent = parent,
 		})
 	end
@@ -58,6 +59,7 @@ local function buildBirchTree(parent: Instance, pos: Vector3, idx: number)
 			Color = f.Col,
 			Material = Enum.Material.Snow,
 			CanCollide = false,
+			CastShadow = false,
 			Parent = parent,
 		})
 		local cm = Instance.new("SpecialMesh")
@@ -92,6 +94,7 @@ local function buildSpruceTree(parent: Instance, pos: Vector3, idx: number)
 				Color = Color3.fromRGB(28 + tier * 3, 68 + tier * 4, 42),
 				Material = Enum.Material.LeafyGrass,
 				CanCollide = false,
+				CastShadow = false,
 				Parent = parent,
 			})
 			BuildUtils.createPart({
@@ -101,6 +104,7 @@ local function buildSpruceTree(parent: Instance, pos: Vector3, idx: number)
 				Color = Color3.fromRGB(208, 218, 232),
 				Material = Enum.Material.Snow,
 				CanCollide = false,
+				CastShadow = false,
 				Parent = parent,
 			})
 		end
@@ -112,6 +116,7 @@ local function buildSpruceTree(parent: Instance, pos: Vector3, idx: number)
 		Color = Color3.fromRGB(208, 218, 232),
 		Material = Enum.Material.Snow,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = parent,
 	})
 	local topMesh = Instance.new("SpecialMesh")
@@ -124,10 +129,10 @@ function CityAndNatureBuilder.buildNature(parent: Instance)
 	local natureFolder = BuildUtils.getOrCreateFolder(parent, "Nature")
 
 	local treeSpecs = {
-		{ Pos = Vector3.new(-88, 0, -45), Type = "Spruce" },
-		{ Pos = Vector3.new(-88, 0, -19), Type = "Birch" },
-		{ Pos = Vector3.new(-88, 0, 21), Type = "Birch" },
-		{ Pos = Vector3.new(-88, 0, 48), Type = "Spruce" },
+		{ Pos = Vector3.new(-83.5, 0, -48), Type = "Spruce" },
+		{ Pos = Vector3.new(-83.5, 0, -22), Type = "Birch" },
+		{ Pos = Vector3.new(-83.5, 0, 22), Type = "Birch" },
+		{ Pos = Vector3.new(-83.5, 0, 48), Type = "Spruce" },
 		{ Pos = Vector3.new(-58, 0, -70), Type = "Birch" },
 		{ Pos = Vector3.new(-22, 0, -72), Type = "Spruce" },
 		{ Pos = Vector3.new(14, 0, -70), Type = "Birch" },
@@ -141,6 +146,14 @@ function CityAndNatureBuilder.buildNature(parent: Instance)
 		{ Pos = Vector3.new(90, 0, 36), Type = "Birch" },
 		{ Pos = Vector3.new(-122, 0, -72), Type = "Spruce" },
 		{ Pos = Vector3.new(-122, 0, 74), Type = "Birch" },
+		{ Pos = Vector3.new(-126, 0, -8), Type = "Birch" },
+		{ Pos = Vector3.new(-126, 0, 44), Type = "Spruce" },
+		{ Pos = Vector3.new(96, 0, -74), Type = "Spruce" },
+		{ Pos = Vector3.new(104, 0, -22), Type = "Birch" },
+		{ Pos = Vector3.new(104, 0, 22), Type = "Spruce" },
+		{ Pos = Vector3.new(96, 0, 74), Type = "Birch" },
+		{ Pos = Vector3.new(-66, 0, -82), Type = "Spruce" },
+		{ Pos = Vector3.new(28, 0, 82), Type = "Spruce" },
 	}
 
 	for idx, spec in treeSpecs do
@@ -174,6 +187,7 @@ function CityAndNatureBuilder.buildNature(parent: Instance)
 				Color = Color3.fromRGB(204, 214, 228),
 				Material = Enum.Material.Snow,
 				CanCollide = false,
+				CastShadow = false,
 				Parent = natureFolder,
 			})
 			local bm = Instance.new("SpecialMesh")
@@ -211,12 +225,21 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		})
 	end
 
-	-- Highway concrete curbs & outer sidewalks
-	for _, xPos in { -115.2, -88.8 } do
+	-- Highway concrete curbs (East curb splits around the ГСК driveway Z = -18..18)
+	BuildUtils.createPart({
+		Name = "OuterRoadCurb_West",
+		Size = Vector3.new(0.55, 0.32, 360),
+		Position = Vector3.new(-115.2, 0.16, 0),
+		Color = Color3.fromRGB(148, 146, 140),
+		Material = Enum.Material.Concrete,
+		Parent = bgFolder,
+	})
+	for _, span in { { -180, -18.2 }, { 18.2, 180 } } do
+		local len = span[2] - span[1]
 		BuildUtils.createPart({
-			Name = "OuterRoadCurb",
-			Size = Vector3.new(0.55, 0.32, 360),
-			Position = Vector3.new(xPos, 0.16, 0),
+			Name = "OuterRoadCurb_East",
+			Size = Vector3.new(0.55, 0.32, len),
+			Position = Vector3.new(-88.8, 0.16, (span[1] + span[2]) / 2),
 			Color = Color3.fromRGB(148, 146, 140),
 			Material = Enum.Material.Concrete,
 			Parent = bgFolder,
@@ -248,12 +271,141 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 			Position = Vector3.new(-112.8, 17.6, zPos),
 			Color = Color3.fromRGB(255, 224, 170),
 			Material = Enum.Material.Neon,
+			CastShadow = false,
 			Parent = bgFolder,
 		})
 	end
 
+	-- Crosswalk at the outer Bus Stop (Z = -28)
+	for xStripe = -112, -92, 4 do
+		BuildUtils.createPart({
+			Name = "OuterCrosswalkStripe",
+			Size = Vector3.new(2.2, 0.02, 5.2),
+			Position = Vector3.new(xStripe, 0.14, -28),
+			Color = Color3.fromRGB(228, 232, 238),
+			Material = Enum.Material.Concrete,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = bgFolder,
+		})
+	end
+
+	-- 3 Stylized Winter Cars on the Outer Highway (with headlights & taillights)
+	local highwayCars = {
+		{ Pos = Vector3.new(-107.5, 0.13, -58), DirZ = 1, Color = Color3.fromRGB(168, 52, 48) },
+		{ Pos = Vector3.new(-96.5, 0.13, -84), DirZ = -1, Color = Color3.fromRGB(54, 96, 146) },
+		{ Pos = Vector3.new(-107.5, 0.13, 56), DirZ = 1, Color = Color3.fromRGB(214, 218, 224) },
+	}
+	for idx, car in highwayCars do
+		local cPos = car.Pos
+		local dz = car.DirZ
+		BuildUtils.createPart({
+			Name = string.format("HighwayCarBody_%d", idx),
+			Size = Vector3.new(5.2, 2.0, 11.4),
+			Position = cPos + Vector3.new(0, 1.4, 0),
+			Color = car.Color,
+			Material = Enum.Material.SmoothPlastic,
+			Parent = bgFolder,
+		})
+		BuildUtils.createPart({
+			Name = string.format("HighwayCarCabin_%d", idx),
+			Size = Vector3.new(4.6, 1.6, 6.2),
+			Position = cPos + Vector3.new(0, 3.2, -dz * 0.6),
+			Color = car.Color,
+			Material = Enum.Material.SmoothPlastic,
+			Parent = bgFolder,
+		})
+		BuildUtils.createPart({
+			Name = string.format("HighwayCarRoofSnow_%d", idx),
+			Size = Vector3.new(4.3, 0.22, 5.8),
+			Position = cPos + Vector3.new(0, 4.11, -dz * 0.6),
+			Color = Color3.fromRGB(208, 218, 232),
+			Material = Enum.Material.Snow,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = bgFolder,
+		})
+		for _, xWheel in { -2.4, 2.4 } do
+			for _, zWheel in { -3.5, 3.5 } do
+				BuildUtils.createCylinder({
+					Name = "HighwayCarWheel",
+					Size = Vector3.new(0.65, 1.9, 1.9),
+					Position = cPos + Vector3.new(xWheel, 0.95, zWheel),
+					Color = Color3.fromRGB(26, 28, 32),
+					Material = Enum.Material.Rubber,
+					Parent = bgFolder,
+				})
+			end
+			-- Headlights (front = +dz) and Taillights (rear = -dz)
+			BuildUtils.createPart({
+				Name = "HighwayCarHeadlight",
+				Size = Vector3.new(0.85, 0.45, 0.14),
+				Position = cPos + Vector3.new(xWheel * 0.72, 1.55, dz * 5.75),
+				Color = Color3.fromRGB(255, 244, 210),
+				Material = Enum.Material.Neon,
+				CastShadow = false,
+				Parent = bgFolder,
+			})
+			BuildUtils.createPart({
+				Name = "HighwayCarTaillight",
+				Size = Vector3.new(0.85, 0.45, 0.14),
+				Position = cPos + Vector3.new(xWheel * 0.72, 1.55, -dz * 5.75),
+				Color = Color3.fromRGB(255, 48, 42),
+				Material = Enum.Material.Neon,
+				CastShadow = false,
+				Parent = bgFolder,
+			})
+		end
+	end
+
+	-- Roadside Tire Shop Pavilion ("ШИНОМОНТАЖ 24") across the highway
+	local tireShopPos = Vector3.new(-126, 0, -34)
+	BuildUtils.createPart({
+		Name = "TireShopBody",
+		Size = Vector3.new(12, 8.2, 16),
+		Position = tireShopPos + Vector3.new(0, 4.1, 0),
+		Color = Color3.fromRGB(58, 72, 92),
+		Material = Enum.Material.Metal,
+		Parent = bgFolder,
+	})
+	BuildUtils.createPart({
+		Name = "TireShopRoof",
+		Size = Vector3.new(13.2, 0.6, 17.2),
+		Position = tireShopPos + Vector3.new(0, 8.5, 0),
+		Color = Color3.fromRGB(42, 46, 52),
+		Material = Enum.Material.Metal,
+		Parent = bgFolder,
+	})
+	BuildUtils.createPart({
+		Name = "TireShopRoofSnow",
+		Size = Vector3.new(12.8, 0.45, 16.8),
+		Position = tireShopPos + Vector3.new(0, 9.025, 0),
+		Color = Color3.fromRGB(208, 218, 232),
+		Material = Enum.Material.Snow,
+		CanCollide = false,
+		CastShadow = false,
+		Parent = bgFolder,
+	})
+	local tireSign = BuildUtils.createPart({
+		Name = "TireShopSign",
+		Size = Vector3.new(0.24, 2.0, 12.6),
+		Position = tireShopPos + Vector3.new(6.18, 6.8, 0),
+		Color = Color3.fromRGB(242, 188, 42),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = bgFolder,
+	})
+	BuildUtils.attachSignGui(
+		tireSign,
+		Enum.NormalId.Right,
+		"ШИНОМОНТАЖ 24 · БАЛАНСИРОВКА",
+		Color3.fromRGB(242, 188, 42),
+		Color3.fromRGB(22, 26, 36),
+		Color3.fromRGB(28, 62, 118),
+		Vector2.new(560, 96)
+	)
+
 	-- Russian Bus Stop Pavilion ("ОСТАНОВКА: ГСК АВТОЛЮБИТЕЛЬ") outside KPP
-	local busPos = Vector3.new(-87.2, 0, -28)
+	local busPos = Vector3.new(-86.0, 0, -28)
 	local busFolder = BuildUtils.getOrCreateFolder(bgFolder, "BusStopPavilion")
 	BuildUtils.createPart({
 		Name = "BusPad",
@@ -287,6 +439,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		Color = Color3.fromRGB(208, 218, 232),
 		Material = Enum.Material.Snow,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = busFolder,
 	})
 	for _, zOff in { -4.6, 4.6 } do
@@ -459,6 +612,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 					Color = Color3.fromRGB(204, 214, 228),
 					Material = Enum.Material.Snow,
 					CanCollide = false,
+					CastShadow = false,
 					Parent = bgFolder,
 				})
 			end
@@ -482,6 +636,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 					Color = Color3.fromRGB(204, 214, 228),
 					Material = Enum.Material.Snow,
 					CanCollide = false,
+					CastShadow = false,
 					Parent = bgFolder,
 				})
 			end
@@ -539,6 +694,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 				Color = Color3.fromRGB(204, 214, 228),
 				Material = Enum.Material.Snow,
 				CanCollide = false,
+				CastShadow = false,
 				Parent = bgFolder,
 			})
 			BuildUtils.createPart({
@@ -563,6 +719,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 				CFrame = baseCF * CFrame.new(spec.Width * 0.28, totalHeight + 13.85, 0),
 				Color = Color3.fromRGB(255, 65, 55),
 				Material = Enum.Material.Neon,
+				CastShadow = false,
 				Parent = bgFolder,
 			})
 		else
@@ -607,6 +764,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 				CFrame = baseCF * CFrame.new(0, totalHeight + 2.41, 0),
 				Color = Color3.fromRGB(255, 214, 148),
 				Material = Enum.Material.Neon,
+				CastShadow = false,
 				Parent = bgFolder,
 			})
 			BuildUtils.createPart({
@@ -624,6 +782,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 				Color = Color3.fromRGB(204, 214, 228),
 				Material = Enum.Material.Snow,
 				CanCollide = false,
+				CastShadow = false,
 				Parent = bgFolder,
 			})
 			for _, xSign in { -1, 1 } do
@@ -641,6 +800,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 					CFrame = baseCF * CFrame.new(xSign * (spec.Width * 0.25), totalHeight + 16.55, 0),
 					Color = Color3.fromRGB(255, 58, 52),
 					Material = Enum.Material.Neon,
+					CastShadow = false,
 					Parent = bgFolder,
 				})
 			end
@@ -673,6 +833,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 				CFrame = baseCF * CFrame.new(0, 5.4, spec.Depth / 2 + 1.45),
 				Color = Color3.fromRGB(64, 68, 76),
 				Material = Enum.Material.Metal,
+				CastShadow = false,
 				Parent = bgFolder,
 			})
 			BuildUtils.createPart({
@@ -1015,6 +1176,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		Color = Color3.fromRGB(204, 214, 228),
 		Material = Enum.Material.Snow,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = bgFolder,
 	})
 	for w = -9, 9, 6 do

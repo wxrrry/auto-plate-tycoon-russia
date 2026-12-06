@@ -16,5 +16,7 @@ ProfileConfig.STARTING_XP = 0
 ProfileConfig.MAX_RACK_SLOTS = 50
 ProfileConfig.MAX_WALL_SLOTS = 6
 ProfileConfig.MAX_COLLECTION_SIZE = 200
+ProfileConfig.MAX_BASEMENT_CRATES = 4
+ProfileConfig.MAX_PLATES_PER_CRATE = 100
 
 return table.freeze(ProfileConfig)

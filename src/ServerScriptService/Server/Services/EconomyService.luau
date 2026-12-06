@@ -12,6 +12,7 @@ local TypesFolder = Shared:WaitForChild("Types")
 local ConfigFolder = Shared:WaitForChild("Config")
 local PlatesFolder = Shared:WaitForChild("Plates")
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
+local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local PlateEvaluator = require(PlatesFolder:WaitForChild("PlateEvaluator") :: ModuleScript)
 local PlayerDataService = require(script.Parent:WaitForChild("PlayerDataService") :: ModuleScript)
@@ -19,6 +20,7 @@ local PlayerDataService = require(script.Parent:WaitForChild("PlayerDataService"
 type PlayerProfile = GameTypes.PlayerProfile
 type PlateRecord = GameTypes.PlateRecord
 type UpgradeKind = GameTypes.UpgradeKind
+type CellarBuffState = GameTypes.CellarBuffState
 
 local EconomyService = {}
 
@@ -55,26 +57,48 @@ function EconomyService.hasEnough(player: Player, amount: number): boolean
 	return balance ~= nil and balance >= validAmount
 end
 
---- Computes the authoritative cost of a roll batch of `rollCount` plates.
-function EconomyService.getRollCost(rollCount: number): number?
-	return EconomyConfig.getRollCost(rollCount)
+--- Returns active basement preserve buff spec if active and not expired, otherwise nil.
+function EconomyService.getActivePreserveBuff(
+	buffState: CellarBuffState?,
+	now: number?
+): BasementConfig.PreserveSpec?
+	if not buffState or not buffState.activeId then
+		return nil
+	end
+	local currentTime = now or os.time()
+	if (buffState.expiresAt or 0) <= currentTime then
+		return nil
+	end
+	return BasementConfig.getPreserve(buffState.activeId)
+end
+
+--- Computes the authoritative cost of a roll batch of `rollCount` plates (with optional discount multiplier).
+function EconomyService.getRollCost(rollCount: number, costMultiplier: number?): number?
+	return EconomyConfig.getRollCost(rollCount, costMultiplier)
 end
 
 --- Computes the authoritative sell value for `rarityId` (applying auto-sell bonus if applicable).
 function EconomyService.getPlateSellValue(rarityId: string, autoSellLevel: number?, isAutoSell: boolean?): number?
-	return EconomyConfig.getPlateSellPrice(rarityId, autoSellLevel, isAutoSell, 0)
+	return EconomyConfig.getPlateSellPrice(rarityId, autoSellLevel, isAutoSell, 0, 0)
 end
 
 --- Computes the authoritative sell price for a concrete PlateRecord, factoring in
---- both evaluated rarity and combination trait characteristics (tags count).
+--- evaluated rarity, combination traits, auto-sell bonus, and active preserve buff bonus.
 function EconomyService.getPlateSellPriceForRecord(
 	plate: PlateRecord,
 	autoSellLevel: number?,
-	isAutoSell: boolean?
+	isAutoSell: boolean?,
+	extraBonusMultiplier: number?
 ): (number?, string?)
 	local eval = PlateEvaluator.evaluate(plate.letters, plate.digits, plate.region)
 	local bonusTraitCount = math.max(0, #eval.tags - 1)
-	local price = EconomyConfig.getPlateSellPrice(eval.rarity, autoSellLevel, isAutoSell, bonusTraitCount)
+	local price = EconomyConfig.getPlateSellPrice(
+		eval.rarity,
+		autoSellLevel,
+		isAutoSell,
+		bonusTraitCount,
+		extraBonusMultiplier
+	)
 	return price, eval.rarity
 end
 
@@ -84,7 +108,14 @@ function EconomyService.applySaleCreditToProfile(
 	plate: PlateRecord,
 	isAutoSell: boolean?
 ): (boolean, number?, string?)
-	local sellPrice = EconomyService.getPlateSellPriceForRecord(plate, profile.upgrades.autoSell, isAutoSell)
+	local preserve = EconomyService.getActivePreserveBuff(profile.cellarBuffs)
+	local extraSellBonus = if preserve then preserve.sellBonusMultiplier else 0
+	local sellPrice = EconomyService.getPlateSellPriceForRecord(
+		plate,
+		profile.upgrades.autoSell,
+		isAutoSell,
+		extraSellBonus
+	)
 	if not sellPrice or sellPrice <= 0 then
 		return false, nil, "InvalidSellPrice"
 	end
@@ -147,7 +178,9 @@ end
 --- Deducts the authoritative cost for `rollCount` rolls inside an already-open atomic profile mutation.
 --- Keeps all balance/stats accounting inside EconomyService while enabling multi-step atomic transactions.
 function EconomyService.applyRollSpendToProfile(profile: PlayerProfile, rollCount: number): (boolean, number?, string?)
-	local cost = EconomyConfig.getRollCost(rollCount)
+	local preserve = EconomyService.getActivePreserveBuff(profile.cellarBuffs)
+	local costMultiplier = if preserve then preserve.rollCostMultiplier else 1.0
+	local cost = EconomyConfig.getRollCost(rollCount, costMultiplier)
 	if not cost then
 		return false, nil, "InvalidRollCount"
 	end

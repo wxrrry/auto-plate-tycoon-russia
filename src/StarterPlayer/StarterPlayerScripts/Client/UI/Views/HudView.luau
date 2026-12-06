@@ -52,6 +52,9 @@ export type HudRenderModel = {
 	hasEnoughMoney: boolean,
 	hasCollectionSpace: boolean,
 	isActionBusy: boolean,
+	preserveBuffVisible: boolean,
+	preserveBuffText: string,
+	preserveBuffColor: Color3?,
 }
 
 export type HudCallbacks = {
@@ -118,6 +121,10 @@ local ringLeftFill: Frame? = nil
 local ringRightGrad: UIGradient? = nil
 local ringLeftGrad: UIGradient? = nil
 local ringCenterLabel: TextLabel? = nil
+
+local preserveBuffBanner: Frame? = nil
+local preserveBuffStroke: UIStroke? = nil
+local preserveBuffLabel: TextLabel? = nil
 
 -- Mini status pills
 local autoPillFrame: Frame? = nil
@@ -1233,6 +1240,31 @@ function HudView.mount()
 	dockLayout.Padding = UDim.new(0, 8)
 	dockLayout.Parent = dockBody
 
+	-- Optional Active Basement Preserve / Night Luck Buff Strip above LastDropWidget
+	local buffBanner = Instance.new("Frame")
+	buffBanner.Name = "PreserveBuffBanner"
+	buffBanner.BackgroundColor3 = Theme.Colors.WarningBg
+	buffBanner.BorderSizePixel = 0
+	buffBanner.Size = UDim2.new(1, 0, 0, 22)
+	buffBanner.Visible = false
+	buffBanner.LayoutOrder = 0
+	Theme.addCorner(buffBanner, Theme.Radii.Small)
+	local buffStroke = Theme.addStroke(buffBanner, Theme.Colors.AccentAmber, 1, 0.1)
+	Theme.addPadding(buffBanner, 2, 10)
+
+	local buffLbl = Instance.new("TextLabel")
+	buffLbl.Name = "PreserveBuffText"
+	buffLbl.BackgroundTransparency = 1
+	buffLbl.Size = UDim2.fromScale(1, 1)
+	buffLbl.Text = "ЗАКАТКА УДАЧИ"
+	buffLbl.TextColor3 = Theme.Colors.AccentAmber
+	buffLbl.Font = Theme.Fonts.Bold
+	buffLbl.TextSize = 11
+	buffLbl.TextXAlignment = Enum.TextXAlignment.Center
+	buffLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	buffLbl.Parent = buffBanner
+	buffBanner.Parent = bStack
+
 	-- Cluster 1: Avatar + Box № + Near/Far indicator (114x54)
 	local boxCluster = Instance.new("Frame")
 	boxCluster.Name = "BoxCluster"
@@ -1409,6 +1441,10 @@ function HudView.mount()
 	proximityHintLabel = proxHintLbl
 	balanceValueLabel = balVal
 
+	preserveBuffBanner = buffBanner
+	preserveBuffStroke = buffStroke
+	preserveBuffLabel = buffLbl
+
 	autoPillFrame = aPill
 	autoPillStroke = aStroke
 	autoPillDot = aDot
@@ -1443,6 +1479,16 @@ function HudView.render(model: HudRenderModel)
 	end
 	if upgradeDot then
 		upgradeDot.Visible = model.hasAffordableUpgrade
+	end
+
+	if preserveBuffBanner and preserveBuffLabel then
+		preserveBuffBanner.Visible = model.preserveBuffVisible
+		preserveBuffLabel.Text = model.preserveBuffText
+		local buffCol = model.preserveBuffColor or Theme.Colors.AccentAmber
+		preserveBuffLabel.TextColor3 = buffCol
+		if preserveBuffStroke then
+			preserveBuffStroke.Color = buffCol
+		end
 	end
 
 	-- Box number & near/far status
@@ -1511,6 +1557,13 @@ function HudView.render(model: HudRenderModel)
 	end
 	renderLastDropChips(model)
 	styleAutoRollToggle(model)
+end
+
+--- Shows or hides the gameplay HUD (used by MainMenuController during the intro screen).
+function HudView.setVisible(visible: boolean)
+	if screenGui then
+		screenGui.Enabled = visible
+	end
 end
 
 return HudView

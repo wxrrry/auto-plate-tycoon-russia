@@ -15,6 +15,7 @@ local ConfigFolder = Shared:WaitForChild("Config")
 local NetFolder = Shared:WaitForChild("Net")
 
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
+local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
 local RemotesSchema = require(NetFolder:WaitForChild("RemotesSchema") :: ModuleScript)
@@ -149,7 +150,13 @@ local function executeRollInternal(player: Player, explicitCount: number?, useSe
 		end
 
 		local now = os.time()
-		local batch, nextSeq = PlateGenerator.generateBatch(profile.nextPlateSeq, count, now)
+		local activePreserve = EconomyService.getActivePreserveBuff(profile.cellarBuffs, now)
+		local nightMult = if BasementConfig.isNightHour(BasementConfig.getMoscowClockTime())
+			then BasementConfig.NIGHT_LUCK_MULTIPLIER
+			else 1.0
+		local rareMult = (if activePreserve then activePreserve.rareWeightMultiplier else 1.0) * nightMult
+		local eliteMult = (if activePreserve then activePreserve.eliteWeightMultiplier else 1.0) * nightMult
+		local batch, nextSeq = PlateGenerator.generateBatch(profile.nextPlateSeq, count, now, rareMult, eliteMult)
 		profile.nextPlateSeq = nextSeq
 		profile.stats.totalRolled += count
 

@@ -15,6 +15,7 @@ local NetFolder = Shared:WaitForChild("Net")
 
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
+local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: ModuleScript)
 local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
 local RemotesSchema = require(NetFolder:WaitForChild("RemotesSchema") :: ModuleScript)
@@ -38,6 +39,8 @@ export type NotificationCategory =
 	| "MultiRollChanged"
 	| "AutoRollStarted"
 	| "AutoRollStopped"
+	| "PreserveActivated"
+	| "CrateUpdated"
 	| "Teleport"
 	| "OperationError"
 
@@ -59,18 +62,21 @@ local CATEGORY_STYLES: { [NotificationCategory]: CategoryStyle } = {
 	MultiRollChanged = { tag = "МОЩНОСТЬ", color = Theme.Colors.Info, duration = 2.8, iconKey = "icon_roll_press" },
 	AutoRollStarted = { tag = "АВТОКРУТКА", color = Theme.Colors.Success, duration = 3.0, iconKey = "icon_auto_turbo" },
 	AutoRollStopped = { tag = "АВТОКРУТКА", color = Theme.Colors.Warning, duration = 3.6, iconKey = "icon_auto_turbo" },
+	PreserveActivated = { tag = "ЗАКАТКА", color = Theme.Colors.AccentAmber, duration = 4.0, iconKey = "icon_auto_turbo" },
+	CrateUpdated = { tag = "ЯЩИК ПОДВАЛА", color = Theme.Colors.Info, duration = 3.0, iconKey = "icon_garage_box" },
 	Teleport = { tag = "БОКС", color = Theme.Colors.PrimaryAccent, duration = 2.6, iconKey = "icon_teleport" },
 	OperationError = { tag = "ОШИБКА", color = Theme.Colors.Danger, duration = 3.8, iconKey = "icon_lock" },
 }
 
 local ERROR_MESSAGES: { [string]: string } = {
 	InsufficientFunds = "Недостаточно рублей для выполнения операции.",
-	CollectionFull = "Коллекция заполнена — продайте лишние номера.",
+	CollectionFull = "Коллекция заполнена — продайте лишние номера или сложите в ящики подвала.",
 	NotAtGarageComputer = "Подойдите к компьютеру внутри своего гаража.",
+	NotInOwnBasement = "Спуститесь в подвал собственного гаража.",
 	MultiRollLevelTooLow = "Требуется повысить уровень мультикрутки.",
 	AutoRollLocked = "Сначала разблокируйте автокрутку в улучшениях.",
 	AutoSellLocked = "Сначала разблокируйте автопродажу в улучшениях.",
-	PlateIsPlacedInGarage = "Сначала снимите номер со слота в гараже.",
+	PlateIsPlacedInGarage = "Сначала снимите номер со стеллажа или стены.",
 	PlateIsLocked = "Номер защищён от продажи (снимите замок).",
 	PlateAlreadyPlaced = "Этот номер уже размещён в гараже.",
 	SlotOccupied = "Выбранный слот уже занят другим номером.",
@@ -78,6 +84,14 @@ local ERROR_MESSAGES: { [string]: string } = {
 	NoFreeWallSlot = "Все 6 мест на стене славы уже заняты.",
 	SlotIndexRequired = "Не указано свободное место на стене.",
 	MaxLevelReached = "Достигнут максимальный уровень улучшения.",
+	PreserveOnCooldown = "Эта закатка ещё настаивается — подождите окончания таймера.",
+	UnknownPreserve = "Выбран неизвестный рецепт закатки.",
+	CrateFull = "Ящик заполнен (максимум 100 номеров).",
+	CrateRuleMismatch = "Номер не подходит под серию или критерий этого ящика.",
+	CrateRuleNotSet = "Сначала положите первый номер, чтобы задать серию ящика.",
+	PlateNotTripleLetters = "Для этого критерия у номера должны быть 3 одинаковые буквы.",
+	PlateNotTripleDigits = "Для этого критерия у номера должны быть 3 одинаковые цифры.",
+	NoMatchingPlates = "На складе нет подходящих неразмещённых номеров.",
 	RateLimited = "Слишком частые запросы. Подождите секунду.",
 	DuplicateRequest = "Операция уже была обработана.",
 	NoOwnedGarage = "У вас ещё нет назначенного гаража в ГСК.",
@@ -270,6 +284,40 @@ function NotificationController.notifyMultiRollChanged(newCount: number)
 		"MultiRollChanged",
 		`Мощность крутки: ×{newCount}`,
 		`Стоимость одной операции: {Theme.formatCurrency(cost)}`
+	)
+end
+
+--- Pushes a notification when a Lucky Preserve buff is activated in the basement.
+function NotificationController.notifyPreserveActivated(preserveId: string)
+	local spec = BasementConfig.getPreserve(preserveId)
+	if not spec then
+		return
+	end
+	local mins = math.floor(spec.durationSeconds / 60)
+	local secs = spec.durationSeconds % 60
+	NotificationController.push(
+		"PreserveActivated",
+		`Закатка открыта: {spec.title}`,
+		`{spec.shortHudLabel} (действует {string.format("%02d:%02d", mins, secs)})`,
+		spec.jarColor
+	)
+end
+
+--- Pushes a notification when plate(s) are stored in a basement collection crate.
+function NotificationController.notifyCrateStored(crateIndex: number, movedCount: number, crateCount: number)
+	NotificationController.push(
+		"CrateUpdated",
+		`Ящик №{crateIndex} обновлён`,
+		`Убрано номеров: {movedCount} · В ящике: {crateCount}/100`
+	)
+end
+
+--- Pushes a notification when a plate is returned from a basement crate to inventory.
+function NotificationController.notifyCrateWithdrawn(crateIndex: number, plateText: string)
+	NotificationController.push(
+		"CrateUpdated",
+		`Номер возвращён на склад`,
+		`{plateText} перенесён из ящика №{crateIndex} в основную коллекцию`
 	)
 end
 

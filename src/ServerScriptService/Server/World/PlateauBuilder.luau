@@ -72,7 +72,7 @@ end
 local function buildDetailedStreet(parent: Instance)
 	local streetFolder = BuildUtils.getOrCreateFolder(parent, "StreetDetails")
 
-	local streetMinX = -96
+	local streetMinX = -88.8
 	local streetMaxX = 76
 	local streetWidthZ = 36
 	local streetLengthX = streetMaxX - streetMinX
@@ -92,8 +92,8 @@ local function buildDetailedStreet(parent: Instance)
 	for _, zOff in { -13.2, 13.2 } do
 		BuildUtils.createPart({
 			Name = "RoadSnowShoulder",
-			Size = Vector3.new(148, 0.04, 2.2),
-			Position = Vector3.new(-6, STREET_TOP_Y + 0.015, zOff),
+			Size = Vector3.new(146, 0.04, 2.2),
+			Position = Vector3.new(-4, STREET_TOP_Y + 0.02, zOff),
 			Color = Color3.fromRGB(198, 210, 226),
 			Material = Enum.Material.Snow,
 			CanCollide = false,
@@ -106,8 +106,8 @@ local function buildDetailedStreet(parent: Instance)
 	for _, zOff in { -4.2, -1.6, 1.6, 4.2 } do
 		BuildUtils.createPart({
 			Name = "TireTrack",
-			Size = Vector3.new(146, 0.02, 1.35),
-			Position = Vector3.new(-8, STREET_TOP_Y + 0.005, zOff),
+			Size = Vector3.new(144, 0.02, 1.35),
+			Position = Vector3.new(-6, STREET_TOP_Y + 0.01, zOff),
 			Color = Color3.fromRGB(50, 54, 60),
 			Material = Enum.Material.Asphalt,
 			CanCollide = false,
@@ -268,6 +268,7 @@ local function createSnowMound(name: string, pos: Vector3, size: Vector3, rotY: 
 		Color = color,
 		Material = Enum.Material.Snow,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = parent,
 	})
 	local mesh = Instance.new("SpecialMesh")
@@ -341,6 +342,7 @@ local function buildWinterTerrainAndSnowdrifts(parent: Instance)
 			Color = Color3.fromRGB(204, 214, 228),
 			Material = Enum.Material.Snow,
 			CanCollide = false,
+			CastShadow = false,
 			Parent = detailFolder,
 		})
 	end
@@ -353,7 +355,7 @@ local function buildWinterTerrainAndSnowdrifts(parent: Instance)
 		{ Pos = Vector3.new(-68.0, 0.15, 16.4), Size = Vector3.new(9.2, 2.6, 4.4), Rot = 0.12 },
 		{ Pos = Vector3.new(-66.5, 0.15, -16.8), Size = Vector3.new(8.5, 2.3, 4.0), Rot = -0.1 },
 		-- Between garage driveways along sidewalks & piers
-		{ Pos = Vector3.new(-32.0, 0.15, 16.8), Size = Vector3.new(9.6, 2.4, 4.4), Rot = 0.08 },
+		{ Pos = Vector3.new(-35.6, 0.15, 16.9), Size = Vector3.new(4.8, 1.9, 3.4), Rot = 0.12 },
 		{ Pos = Vector3.new(-32.0, 0.15, -17.0), Size = Vector3.new(9.0, 2.2, 4.2), Rot = -0.15 },
 		{ Pos = Vector3.new(32.0, 0.15, 16.8), Size = Vector3.new(9.8, 2.5, 4.4), Rot = -0.06 },
 		{ Pos = Vector3.new(34.5, 0.15, -17.0), Size = Vector3.new(8.8, 2.3, 4.2), Rot = 0.18 },
@@ -406,6 +408,34 @@ local function buildWinterTerrainAndSnowdrifts(parent: Instance)
 			Parent = detailFolder,
 		})
 	end
+
+	-- Distant warm park trail lanterns on the outer perimeter snow
+	local outerLanterns = {
+		Vector3.new(-92, 0, -78),
+		Vector3.new(92, 0, -78),
+		Vector3.new(94, 0, 78),
+		Vector3.new(-92, 0, 78),
+	}
+	for idx, lPos in outerLanterns do
+		BuildUtils.createVerticalCylinder(
+			string.format("OuterParkLampPole_%d", idx),
+			0.2,
+			10.5,
+			lPos + Vector3.new(0, 5.25, 0),
+			Color3.fromRGB(46, 50, 56),
+			Enum.Material.Metal,
+			detailFolder
+		)
+		BuildUtils.createBall({
+			Name = string.format("OuterParkLampGlobe_%d", idx),
+			Size = Vector3.new(0.9, 0.9, 0.9),
+			Position = lPos + Vector3.new(0, 10.8, 0),
+			Color = Color3.fromRGB(255, 222, 162),
+			Material = Enum.Material.Neon,
+			CastShadow = false,
+			Parent = detailFolder,
+		})
+	end
 end
 
 --- Builds continuous winter snowfall emitters covering the entire cooperative & nearby street.
@@ -417,7 +447,7 @@ local function buildSnowfall(parent: Instance)
 			local emitterPart = BuildUtils.createPart({
 				Name = `SnowCloud_{xCenter}_{zCenter}`,
 				Size = Vector3.new(74, 1, 84),
-				Position = Vector3.new(xCenter, 54, zCenter),
+				Position = Vector3.new(xCenter, 40, zCenter),
 				Transparency = 1,
 				CanCollide = false,
 				CastShadow = false,
@@ -427,9 +457,9 @@ local function buildSnowfall(parent: Instance)
 			local snow = Instance.new("ParticleEmitter")
 			snow.Name = "SnowflakesFine"
 			snow.EmissionDirection = Enum.NormalId.Bottom
-			snow.Rate = 85
-			snow.Lifetime = NumberRange.new(4.5, 6.8)
-			snow.Speed = NumberRange.new(6.5, 11)
+			snow.Rate = 32
+			snow.Lifetime = NumberRange.new(3.5, 5.0)
+			snow.Speed = NumberRange.new(7.5, 11.5)
 			snow.SpreadAngle = Vector2.new(20, 20)
 			snow.Acceleration = Vector3.new(2.0, -0.9, 1.1)
 			snow.Drag = 0.5
@@ -438,9 +468,9 @@ local function buildSnowfall(parent: Instance)
 			snow.LightEmission = 0
 			snow.Color = ColorSequence.new(Color3.fromRGB(218, 226, 238))
 			snow.Size = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.15),
-				NumberSequenceKeypoint.new(0.8, 0.18),
-				NumberSequenceKeypoint.new(1, 0.06),
+				NumberSequenceKeypoint.new(0, 0.20),
+				NumberSequenceKeypoint.new(0.8, 0.24),
+				NumberSequenceKeypoint.new(1, 0.08),
 			})
 			snow.Transparency = NumberSequence.new({
 				NumberSequenceKeypoint.new(0, 0.85),
@@ -453,9 +483,9 @@ local function buildSnowfall(parent: Instance)
 			local fluffy = Instance.new("ParticleEmitter")
 			fluffy.Name = "SnowflakesFluffy"
 			fluffy.EmissionDirection = Enum.NormalId.Bottom
-			fluffy.Rate = 28
-			fluffy.Lifetime = NumberRange.new(4.0, 5.8)
-			fluffy.Speed = NumberRange.new(8.5, 13.5)
+			fluffy.Rate = 12
+			fluffy.Lifetime = NumberRange.new(3.2, 4.5)
+			fluffy.Speed = NumberRange.new(9.0, 13.0)
 			fluffy.SpreadAngle = Vector2.new(14, 14)
 			fluffy.Acceleration = Vector3.new(1.2, -1.3, 0.6)
 			fluffy.Drag = 0.3
@@ -464,9 +494,9 @@ local function buildSnowfall(parent: Instance)
 			fluffy.LightEmission = 0
 			fluffy.Color = ColorSequence.new(Color3.fromRGB(224, 232, 242))
 			fluffy.Size = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.32),
-				NumberSequenceKeypoint.new(0.75, 0.36),
-				NumberSequenceKeypoint.new(1, 0.12),
+				NumberSequenceKeypoint.new(0, 0.38),
+				NumberSequenceKeypoint.new(0.75, 0.42),
+				NumberSequenceKeypoint.new(1, 0.15),
 			})
 			fluffy.Transparency = NumberSequence.new({
 				NumberSequenceKeypoint.new(0, 0.9),

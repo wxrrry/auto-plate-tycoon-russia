@@ -4,6 +4,7 @@
 	NotificationController into HudView using the ГСК-Тюнинг HudRenderModel.
 ]]
 
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -11,6 +12,7 @@ local TypesFolder = Shared:WaitForChild("Types")
 local ConfigFolder = Shared:WaitForChild("Config")
 
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
+local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
 local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
@@ -64,8 +66,33 @@ local function refreshHud()
 
 	local multiLevel = math.clamp(snapshot.upgrades.multiRoll, 1, EconomyConfig.MAX_MULTI_ROLL_LEVEL)
 	local selectedCount = math.clamp(snapshot.automation.selectedRollCount, 1, multiLevel)
-	local rollCost = EconomyConfig.getRollCost(selectedCount) or (EconomyConfig.ROLL_COST * selectedCount)
+	local now = os.time()
+	local activeBuff = snapshot.cellarBuffs
+	local preserveSpec = if activeBuff and activeBuff.activeId and (activeBuff.expiresAt or 0) > now
+		then BasementConfig.getPreserve(activeBuff.activeId)
+		else nil
+
+	local costMult = if preserveSpec then preserveSpec.rollCostMultiplier else 1.0
+	local rollCost = EconomyConfig.getRollCost(selectedCount, costMult) or (EconomyConfig.ROLL_COST * selectedCount)
 	local hasEnoughMoney = snapshot.balance >= rollCost
+
+	local isNight = BasementConfig.isNightHour(Lighting.ClockTime)
+	local preserveBuffVisible = false
+	local preserveBuffText = ""
+	local preserveBuffColor: Color3? = nil
+	if preserveSpec and activeBuff then
+		local remaining = math.max(0, activeBuff.expiresAt - now)
+		local mins = math.floor(remaining / 60)
+		local secs = remaining % 60
+		preserveBuffVisible = true
+		local nightTag = if isNight then "НОЧНАЯ УДАЧА +35%  ·  " else ""
+		preserveBuffText = string.format("%sЗАКАТКА: %s (%02d:%02d)", nightTag, preserveSpec.shortHudLabel, mins, secs)
+		preserveBuffColor = preserveSpec.jarColor
+	elseif isNight then
+		preserveBuffVisible = true
+		preserveBuffText = "НОЧНАЯ УДАЧА: +35% к шансу редких, эпических и легендарных номеров (21:00–06:00)"
+		preserveBuffColor = Color3.fromRGB(132, 188, 255)
+	end
 
 	local collectionCount = #snapshot.plates
 	local maxCollection = ProfileConfig.MAX_COLLECTION_SIZE
@@ -73,9 +100,9 @@ local function refreshHud()
 
 	local autoRollUnlocked = snapshot.unlocks.autoRoll and snapshot.upgrades.autoRoll >= 1
 	local autoRollSpec = EconomyConfig.AUTO_ROLL_LEVELS[snapshot.upgrades.autoRoll]
-	local autoRollIntervalSeconds = if autoRollUnlocked and autoRollSpec
-		then autoRollSpec.intervalSeconds
-		else nil
+	local baseInterval = if autoRollUnlocked and autoRollSpec then autoRollSpec.intervalSeconds else nil
+	local speedMult = if preserveSpec then preserveSpec.autoRollSpeedMultiplier else 1.0
+	local autoRollIntervalSeconds = if baseInterval then math.max(0.45, baseInterval * speedMult) else nil
 
 	local autoSellUnlocked = snapshot.unlocks.autoSell and snapshot.upgrades.autoSell >= 1
 	local autoSellActive = autoSellUnlocked and snapshot.automation.autoSellEnabled
@@ -101,6 +128,9 @@ local function refreshHud()
 		hasEnoughMoney = hasEnoughMoney,
 		hasCollectionSpace = hasCollectionSpace,
 		isActionBusy = teleportPending or autoRollPending or LaptopApi.isBusy(),
+		preserveBuffVisible = preserveBuffVisible,
+		preserveBuffText = preserveBuffText,
+		preserveBuffColor = preserveBuffColor,
 	})
 end
 
@@ -178,6 +208,24 @@ function HudController.init()
 	end)
 	unsubNear = ProximityController.onNearChanged(function()
 		refreshHud()
+	end)
+
+	-- Live 1s countdown ticker for active preserve buffs & night transition
+	local lastNightState = BasementConfig.isNightHour(Lighting.ClockTime)
+	task.spawn(function()
+		while initialized do
+			task.wait(1)
+			local snap = StateController.getSnapshot()
+			local currentNight = BasementConfig.isNightHour(Lighting.ClockTime)
+			local hasActiveBuff = snap
+				and snap.cellarBuffs
+				and snap.cellarBuffs.activeId
+				and (snap.cellarBuffs.expiresAt or 0) >= os.time() - 1
+			if hasActiveBuff or currentNight ~= lastNightState then
+				lastNightState = currentNight
+				refreshHud()
+			end
+		end
 	end)
 end
 

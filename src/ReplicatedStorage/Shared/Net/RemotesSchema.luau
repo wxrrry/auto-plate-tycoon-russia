@@ -29,6 +29,10 @@ RemotesSchema.Functions = table.freeze({
 	PurchaseUpgrade = "PurchaseUpgrade",
 	UpdateAutomationSettings = "UpdateAutomationSettings",
 	SetAutoRollEnabled = "SetAutoRollEnabled",
+	ActivatePreserve = "ActivatePreserve",
+	StorePlateInCrate = "StorePlateInCrate",
+	StoreMatchingInCrate = "StoreMatchingInCrate",
+	WithdrawPlateFromCrate = "WithdrawPlateFromCrate",
 	TeleportToGarage = "TeleportToGarage",
 })
 

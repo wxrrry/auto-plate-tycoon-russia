@@ -65,7 +65,8 @@ function BuildUtils.createVerticalCylinder(
 	color: Color3,
 	material: Enum.Material,
 	parent: Instance?,
-	canCollide: boolean?
+	canCollide: boolean?,
+	castShadow: boolean?
 ): Part
 	return BuildUtils.createPart({
 		Name = name,
@@ -75,6 +76,7 @@ function BuildUtils.createVerticalCylinder(
 		Color = color,
 		Material = material,
 		CanCollide = canCollide,
+		CastShadow = castShadow,
 		Parent = parent,
 	})
 end

@@ -20,10 +20,21 @@ local NotificationController = require(ControllersFolder:WaitForChild("Notificat
 local ProximityController = require(ControllersFolder:WaitForChild("ProximityController") :: ModuleScript)
 local HudController = require(ControllersFolder:WaitForChild("HudController") :: ModuleScript)
 local LaptopController = require(ControllersFolder:WaitForChild("LaptopController") :: ModuleScript)
+local BasementController = require(ControllersFolder:WaitForChild("BasementController") :: ModuleScript)
 local StateController = require(ControllersFolder:WaitForChild("StateController") :: ModuleScript)
+local MainMenuController = require(ControllersFolder:WaitForChild("MainMenuController") :: ModuleScript)
 
-NotificationController.init()
-ProximityController.init()
-HudController.init()
-LaptopController.init()
-StateController.init()
+local function safeInit(name: string, fn: () -> ())
+	local ok, err = xpcall(fn, debug.traceback)
+	if not ok then
+		warn(`[Main.client] {name}.init() failed:\n{err}`)
+	end
+end
+
+safeInit("NotificationController", NotificationController.init)
+safeInit("ProximityController", ProximityController.init)
+safeInit("HudController", HudController.init)
+safeInit("LaptopController", LaptopController.init)
+safeInit("BasementController", BasementController.init)
+safeInit("StateController", StateController.init)
+safeInit("MainMenuController", MainMenuController.init)
