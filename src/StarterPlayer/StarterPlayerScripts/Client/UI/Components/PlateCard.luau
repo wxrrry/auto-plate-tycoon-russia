@@ -68,7 +68,7 @@ function PlateCard.createGostPlateStrip(
 		plateType = plateType,
 		renderMode = "Full",
 		glyphStrokeThickness = 0,
-		showBoltHoles = true,
+		showBoltHoles = false,
 		showHolograms = not isCompact,
 		borderThicknessScale = if isLarge then 2.8 elseif isCompact then 2.0 else 2.4,
 	})

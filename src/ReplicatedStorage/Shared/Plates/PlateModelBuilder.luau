@@ -152,7 +152,8 @@ local function buildStampedBorderRim(
 	local rimMidR = rimOuterR - rimBarWidth / 2
 	local rimZ = -(thickness / 2 + 0.003 + rimDepth / 2)
 	local rimColor = style.borderColor
-	local rimReflectance = 0.08
+	-- Zero Reflectance on black border prevents blue skybox tint
+	local rimReflectance = 0
 
 	local flatSpanW = math.max(0.02, rimOuterW - 2 * rimOuterR)
 	local flatSpanH = math.max(0.01, rimOuterH - 2 * rimOuterR)
@@ -242,7 +243,8 @@ local function createSurfaceGuiLayer(
 	name: string,
 	facePart: BasePart,
 	canvasSize: Vector2,
-	lightInfluence: number
+	lightInfluence: number,
+	brightness: number?
 ): SurfaceGui
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = name
@@ -251,7 +253,7 @@ local function createSurfaceGuiLayer(
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 	gui.CanvasSize = canvasSize
 	gui.LightInfluence = lightInfluence
-	gui.Brightness = 1
+	gui.Brightness = brightness or 1
 	gui.Parent = facePart
 	return gui
 end
@@ -264,12 +266,13 @@ function PlateModelBuilder.build(spec: PlateModelSpec): Model
 	local height = width / PlateStyles.ASPECT_RATIO
 	local thickness = spec.thickness or 0.045
 	local cornerRadius = height * PlateStyles.CORNER_RADIUS_RATIO
-	local rimDepth = math.clamp(height * 0.048, 0.014, 0.042)
+	-- Deeper 3D stamped protrusion for rim, divider, and black characters
+	local rimDepth = math.clamp(height * 0.072, 0.024, 0.060)
 	local isHighDetail = spec.highDetail == true
 	-- Keep CanvasSize at 520x112 (1px = 1mm GOST) because Roblox caps TextScaled/TextSize at 100px:
 	-- at 224px height, 100px text shrinks to <45% of plate height; at 112px height, 100px fills full GOST digit height.
 	local canvasSize = Vector2.new(520, 112)
-	local strokeScale = 0
+	local strokeScale = 0.35
 	local baseCF = spec.cframe
 
 	local model = Instance.new("Model")
@@ -295,7 +298,7 @@ function PlateModelBuilder.build(spec: PlateModelSpec): Model
 		)
 	end
 
-	-- 2. Stamped brushed aluminum backing plate
+	-- 2. Stamped brushed aluminum backing plate (0 Reflectance avoids blue skybox cast)
 	buildRoundedSlab(
 		model,
 		"AluminumPlate",
@@ -306,10 +309,10 @@ function PlateModelBuilder.build(spec: PlateModelSpec): Model
 		cornerRadius,
 		style.metalBackColor,
 		Enum.Material.Metal,
-		0.14
+		0
 	)
 
-	-- 3. Retroreflective base plate film (flags, bolt holes, holograms, inner bevel shadow)
+	-- 3. Retroreflective base plate film (flags, bolt holes, holograms, sheen & specular glaze)
 	local facePart = createPlatePart(
 		"PlateFaceCanvas",
 		Vector3.new(width, height, 0.004),
@@ -325,7 +328,8 @@ function PlateModelBuilder.build(spec: PlateModelSpec): Model
 	facePart:SetAttribute("PlateCanvas", true)
 	model.PrimaryPart = facePart
 
-	local baseGui = createSurfaceGuiLayer("PlateBaseGui", facePart, canvasSize, 0.65)
+	-- Retroreflective coating stays bright and crisp even in shelf shadows / at distance
+	local baseGui = createSurfaceGuiLayer("PlateBaseGui", facePart, canvasSize, 0.22, 1.15)
 	PlateGuiBuilder.buildFace(baseGui, {
 		letters = spec.letters,
 		digits = spec.digits,
@@ -340,9 +344,9 @@ function PlateModelBuilder.build(spec: PlateModelSpec): Model
 	-- 4. Physical raised 3D stamped GOST border rim & vertical divider
 	buildStampedBorderRim(model, baseCF, width, height, cornerRadius, thickness, rimDepth, style, isHighDetail)
 
-	-- 5. Multi-layer volumetric 3D embossed characters extruded forward from the plate film
-	local embossHeight = rimDepth * 0.88
-	local embossSteps = 4
+	-- 5. Pronounced 3-layer volumetric 3D embossed characters extruded forward nearly flush with the rim
+	local embossHeight = rimDepth * 0.92
+	local embossSteps = 3
 	local baseFrontZ = -(thickness / 2 + 0.004)
 	for step = 1, embossSteps do
 		local frac = step / embossSteps
@@ -369,7 +373,8 @@ function PlateModelBuilder.build(spec: PlateModelSpec): Model
 			`PlateEmbossGui_{step}`,
 			embossPart,
 			canvasSize,
-			if step == embossSteps then 0.62 else 0.72
+			if step == embossSteps then 0.25 else 0.35,
+			1.0
 		)
 		PlateGuiBuilder.buildFace(embossGui, {
 			letters = spec.letters,

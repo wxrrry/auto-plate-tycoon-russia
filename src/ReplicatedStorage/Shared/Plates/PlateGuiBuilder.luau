@@ -1,8 +1,8 @@
 --!strict
 --[[
 	PlateGuiBuilder: Authentic Russian GOST R 50577-2018 license plate layout renderer
-	shared across both 3D PlateModelBuilder (as BaseOnly + multi-layer volumetric EmbossLayer)
-	and 2D UI PlateCards (Full stamped effect with edge highlight & subtle depth shadow).
+	shared across both 3D PlateModelBuilder (BaseOnly + volumetric EmbossLayer) and
+	2D UI PlateCards (Full double-window embossed metallic border, clean stamped relief & sheen).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,6 +31,7 @@ local PlateGuiBuilder = {}
 
 local GOST_FONT = Font.fromEnum(Enum.Font.RobotoCondensed)
 local GOST_FONT_BOLD = Font.new(GOST_FONT.Family, Enum.FontWeight.Bold, Enum.FontStyle.Normal)
+local GOST_FONT_SEMIBOLD = Font.new(GOST_FONT.Family, Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
 
 local function addGlyphStroke(label: TextLabel, color: Color3, thickness: number)
 	if thickness <= 0 then
@@ -43,15 +44,29 @@ local function addGlyphStroke(label: TextLabel, color: Color3, thickness: number
 	stroke.Parent = label
 end
 
-local function createCenteredGlyph(
+--- Subtle top-to-bottom light falloff simulating convex embossed paint surface (no wide stripes)
+local function applyEmbossedPaintGradient(label: TextLabel, baseColor: Color3)
+	label.TextColor3 = Color3.fromRGB(255, 255, 255)
+	local topHighlight = baseColor:Lerp(Color3.fromRGB(110, 116, 128), 0.34)
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, topHighlight),
+		ColorSequenceKeypoint.new(0.28, baseColor),
+		ColorSequenceKeypoint.new(1, baseColor),
+	})
+	grad.Parent = label
+end
+
+local function createTextLayer(
 	parent: GuiObject,
 	name: string,
 	text: string,
 	centerPosScale: UDim2,
 	sizeScale: UDim2,
 	color: Color3,
+	fontFace: Font,
 	zIndex: number,
-	strokeThickness: number,
 	transparency: number?
 ): TextLabel
 	local lbl = Instance.new("TextLabel")
@@ -63,45 +78,76 @@ local function createCenteredGlyph(
 	lbl.Text = text
 	lbl.TextColor3 = color
 	lbl.TextTransparency = transparency or 0
-	lbl.FontFace = GOST_FONT_BOLD
+	lbl.FontFace = fontFace
 	lbl.TextScaled = true
 	lbl.TextXAlignment = Enum.TextXAlignment.Center
 	lbl.TextYAlignment = Enum.TextYAlignment.Center
 	lbl.ZIndex = zIndex
 	lbl.Parent = parent
-
-	if strokeThickness > 0 and (transparency or 0) < 0.5 then
-		addGlyphStroke(lbl, color, strokeThickness)
-	end
 	return lbl
 end
 
-local function createStampedGlyph(
+local function createEmbossedGlyph(
 	parent: GuiObject,
 	name: string,
 	text: string,
 	centerPosScale: UDim2,
 	sizeScale: UDim2,
 	color: Color3,
-	style: PlateStyles.PlateStyleSpec,
+	fontFace: Font,
 	strokeThickness: number,
-	add2dEmbossShadow: boolean
+	embossStyle: "None" | "ShadowOnly" | "FullRelief"
 )
-	if add2dEmbossShadow then
-		createCenteredGlyph(
+	if embossStyle == "ShadowOnly" then
+		-- Drop shadow cast by raised 3D embossed characters onto the reflective film below
+		createTextLayer(
 			parent,
-			`{name}_Bevel`,
+			`{name}_StampedShadow`,
 			text,
-			UDim2.new(centerPosScale.X.Scale + 0.002, 0, centerPosScale.Y.Scale + 0.012, 0),
+			UDim2.new(centerPosScale.X.Scale + 0.0035, 0, centerPosScale.Y.Scale + 0.016, 0),
 			sizeScale,
-			style.embossSideColor,
+			Color3.fromRGB(82, 88, 98),
+			fontFace,
 			3,
-			0,
-			0.68
+			0.62
+		)
+		return
+	end
+
+	if embossStyle == "FullRelief" then
+		-- Lower-right stamped drop shadow on the white plate film
+		createTextLayer(
+			parent,
+			`{name}_Shadow`,
+			text,
+			UDim2.new(centerPosScale.X.Scale + 0.005, 0, centerPosScale.Y.Scale + 0.022, 0),
+			sizeScale,
+			Color3.fromRGB(92, 98, 108),
+			fontFace,
+			3,
+			0.55
+		)
+		-- Upper-left subtle catchlight on the raised bevel edge
+		createTextLayer(
+			parent,
+			`{name}_BevelTop`,
+			text,
+			UDim2.new(centerPosScale.X.Scale - 0.002, 0, centerPosScale.Y.Scale - 0.010, 0),
+			sizeScale,
+			Color3.fromRGB(205, 212, 222),
+			fontFace,
+			4,
+			0.52
 		)
 	end
 
-	createCenteredGlyph(parent, name, text, centerPosScale, sizeScale, color, 4, strokeThickness, 0)
+	local mainLbl = createTextLayer(parent, name, text, centerPosScale, sizeScale, color, fontFace, 5, 0)
+	if embossStyle == "FullRelief" then
+		applyEmbossedPaintGradient(mainLbl, color)
+	end
+	if strokeThickness > 0 then
+		addGlyphStroke(mainLbl, color, strokeThickness)
+	end
 end
 
 local function createBoltHole(parent: GuiObject, xScale: number, style: PlateStyles.PlateStyleSpec)
@@ -130,12 +176,11 @@ local function createTricolorFlag(parent: GuiObject, borderThick: number)
 	local flag = Instance.new("Frame")
 	flag.Name = "TricolorFlag"
 	flag.BackgroundTransparency = 1
-	flag.Position = UDim2.fromScale(0.52, 0.14)
-	flag.Size = UDim2.fromScale(0.42, 0.70)
+	flag.Position = UDim2.fromScale(0.50, 0.14)
+	flag.Size = UDim2.fromScale(0.45, 0.72)
 	flag.ZIndex = 3
 	flag.Parent = parent
 
-	-- Crisp GOST border around the tricolor flag
 	local frameStroke = Instance.new("UIStroke")
 	frameStroke.Color = Color3.fromRGB(22, 24, 28)
 	frameStroke.Thickness = math.max(1, borderThick * 0.42)
@@ -160,154 +205,157 @@ local function createTricolorFlag(parent: GuiObject, borderThick: number)
 	end
 end
 
-local function populateCharacters(
-	container: GuiObject,
-	options: FaceOptions,
+local function addCleanRetroreflectiveFilm(
+	surface: GuiObject,
 	style: PlateStyles.PlateStyleSpec,
-	glyphColor: Color3,
-	strokeThick: number,
-	add2dEmboss: boolean
+	includeSmallGlint: boolean,
+	addInnerShadow: boolean
 )
-	local letters = PlateFormatter.splitLetters(options.letters)
-	local l1 = letters[1] or "А"
-	local l2 = letters[2] or "А"
-	local l3 = letters[3] or "А"
-	local digits = options.digits or "001"
-	local d1 = string.sub(digits, 1, 1)
-	local d2 = string.sub(digits, 2, 2)
-	local d3 = string.sub(digits, 3, 3)
-	local region = options.region or "77"
+	-- Clean, even retroreflective plate background (pearl white so the small glint catches subtly)
+	local topTone = style.backgroundColor:Lerp(Color3.fromRGB(224, 229, 236), 0.18)
+	local midTone = style.backgroundColor:Lerp(Color3.fromRGB(232, 236, 242), 0.10)
+	local botTone = style.sheenBottomColor:Lerp(Color3.fromRGB(216, 222, 230), 0.20)
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, topTone),
+		ColorSequenceKeypoint.new(0.55, midTone),
+		ColorSequenceKeypoint.new(1, botTone),
+	})
+	grad.Parent = surface
 
-	-- Wide bounding boxes ensure TextScaled scales by height (full GOST height) instead of clamping to narrow slot widths
-	local digitSize = UDim2.fromScale(0.18, 0.96)
-	local letterSize = UDim2.fromScale(0.16, 0.74)
-	local digitCenterY = 0.52
-	local letterCenterY = 0.59
+	if includeSmallGlint then
+		-- One narrow, delicate oblique light glint in a small spot (never across the whole plate)
+		local glint = Instance.new("Frame")
+		glint.Name = "SmallFilmGlint"
+		glint.AnchorPoint = Vector2.new(0.5, 0.5)
+		glint.Position = UDim2.fromScale(0.26, 0.46)
+		glint.Size = UDim2.fromScale(0.13, 1.45)
+		glint.Rotation = 20
+		glint.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		glint.BorderSizePixel = 0
+		glint.ZIndex = 2
+		glint.Parent = surface
 
-	-- First lowered small letter (clear of left mounting bolt at 0.048)
-	createStampedGlyph(
-		container,
-		"Letter1",
-		l1,
-		UDim2.fromScale(0.122, letterCenterY),
-		letterSize,
-		glyphColor,
-		style,
-		strokeThick,
-		add2dEmboss
-	)
+		local glintGrad = Instance.new("UIGradient")
+		glintGrad.Rotation = 0
+		glintGrad.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.28, 0.80),
+			NumberSequenceKeypoint.new(0.50, 0.22),
+			NumberSequenceKeypoint.new(0.72, 0.80),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		glintGrad.Parent = glint
+	end
 
-	-- Three tall central digits spanning top-to-bottom within the stamped GOST border
-	createStampedGlyph(
-		container,
-		"Digit1",
-		d1,
-		UDim2.fromScale(0.228, digitCenterY),
-		digitSize,
-		glyphColor,
-		style,
-		strokeThick,
-		add2dEmboss
-	)
-	createStampedGlyph(
-		container,
-		"Digit2",
-		d2,
-		UDim2.fromScale(0.330, digitCenterY),
-		digitSize,
-		glyphColor,
-		style,
-		strokeThick,
-		add2dEmboss
-	)
-	createStampedGlyph(
-		container,
-		"Digit3",
-		d3,
-		UDim2.fromScale(0.432, digitCenterY),
-		digitSize,
-		glyphColor,
-		style,
-		strokeThick,
-		add2dEmboss
-	)
-
-	-- Two trailing lowered letters matching Letter1 baseline
-	createStampedGlyph(
-		container,
-		"Letter2",
-		l2,
-		UDim2.fromScale(0.538, letterCenterY),
-		letterSize,
-		glyphColor,
-		style,
-		strokeThick,
-		add2dEmboss
-	)
-	createStampedGlyph(
-		container,
-		"Letter3",
-		l3,
-		UDim2.fromScale(0.642, letterCenterY),
-		letterSize,
-		glyphColor,
-		style,
-		strokeThick,
-		add2dEmboss
-	)
-
-	-- Right region section (x = 0.742 .. 0.965)
-	local regionBox = Instance.new("Frame")
-	regionBox.Name = "RegionSection"
-	regionBox.BackgroundTransparency = 1
-	regionBox.Position = UDim2.fromScale(0.742, 0.06)
-	regionBox.Size = UDim2.fromScale(0.223, 0.88)
-	regionBox.ZIndex = 3
-	regionBox.Parent = container
-
-	local isThreeDigitRegion = #region >= 3
-	createStampedGlyph(
-		regionBox,
-		"RegionDigits",
-		region,
-		UDim2.fromScale(0.50, 0.35),
-		UDim2.fromScale(if isThreeDigitRegion then 0.98 else 0.90, 0.68),
-		glyphColor,
-		style,
-		0,
-		add2dEmboss
-	)
-
-	if style.showRus then
-		local footer = Instance.new("Frame")
-		footer.Name = "RegionFooter"
-		footer.BackgroundTransparency = 1
-		footer.Position = UDim2.fromScale(0.03, 0.65)
-		footer.Size = UDim2.fromScale(0.94, 0.29)
-		footer.ZIndex = 3
-		footer.Parent = regionBox
-
-		createStampedGlyph(
-			footer,
-			"RusLabel",
-			"RUS",
-			UDim2.fromScale(if style.showFlag then 0.25 else 0.50, 0.50),
-			UDim2.fromScale(if style.showFlag then 0.48 else 0.96, 0.95),
-			glyphColor,
-			style,
-			0,
-			false
-		)
+	if addInnerShadow then
+		local innerStroke = Instance.new("UIStroke")
+		innerStroke.Color = Color3.fromRGB(24, 28, 36)
+		innerStroke.Thickness = 1.4
+		innerStroke.Transparency = 0.65
+		innerStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		innerStroke.Parent = surface
 	end
 end
 
---- Builds an authentic GOST R 50577-2018 plate face (or standalone volumetric emboss layer).
+local function populateMainBlock(
+	parent: GuiObject,
+	letters: { string },
+	digits: string,
+	glyphColor: Color3,
+	fontFace: Font,
+	strokeThick: number,
+	embossStyle: "None" | "ShadowOnly" | "FullRelief",
+	isFullWindowSpace: boolean
+)
+	local l1 = letters[1] or "А"
+	local l2 = letters[2] or "А"
+	local l3 = letters[3] or "А"
+	local d1 = string.sub(digits, 1, 1)
+	local d2 = string.sub(digits, 2, 2)
+	local d3 = string.sub(digits, 3, 3)
+
+	local xs = if isFullWindowSpace
+		then { 0.135, 0.285, 0.430, 0.575, 0.725, 0.870 }
+		else { 0.122, 0.228, 0.332, 0.436, 0.542, 0.646 }
+
+	local digitSize = if isFullWindowSpace then UDim2.fromScale(0.24, 0.90) else UDim2.fromScale(0.18, 0.94)
+	local letterSize = if isFullWindowSpace then UDim2.fromScale(0.21, 0.72) else UDim2.fromScale(0.16, 0.72)
+	local digitY = 0.51
+	local letterY = 0.58
+
+	createEmbossedGlyph(parent, "Letter1", l1, UDim2.fromScale(xs[1], letterY), letterSize, glyphColor, fontFace, strokeThick, embossStyle)
+	createEmbossedGlyph(parent, "Digit1", d1, UDim2.fromScale(xs[2], digitY), digitSize, glyphColor, fontFace, strokeThick, embossStyle)
+	createEmbossedGlyph(parent, "Digit2", d2, UDim2.fromScale(xs[3], digitY), digitSize, glyphColor, fontFace, strokeThick, embossStyle)
+	createEmbossedGlyph(parent, "Digit3", d3, UDim2.fromScale(xs[4], digitY), digitSize, glyphColor, fontFace, strokeThick, embossStyle)
+	createEmbossedGlyph(parent, "Letter2", l2, UDim2.fromScale(xs[5], letterY), letterSize, glyphColor, fontFace, strokeThick, embossStyle)
+	createEmbossedGlyph(parent, "Letter3", l3, UDim2.fromScale(xs[6], letterY), letterSize, glyphColor, fontFace, strokeThick, embossStyle)
+end
+
+local function populateRegionBlock(
+	regionParent: GuiObject,
+	region: string,
+	glyphColor: Color3,
+	style: PlateStyles.PlateStyleSpec,
+	fontFace: Font,
+	strokeThick: number,
+	embossStyle: "None" | "ShadowOnly" | "FullRelief",
+	includeFlag: boolean,
+	borderThick: number
+)
+	local isThreeDigitRegion = #region >= 3
+	createEmbossedGlyph(
+		regionParent,
+		"RegionDigits",
+		region,
+		UDim2.fromScale(0.50, 0.35),
+		UDim2.fromScale(if isThreeDigitRegion then 0.96 else 0.88, 0.66),
+		glyphColor,
+		fontFace,
+		strokeThick * 0.65,
+		embossStyle
+	)
+
+	if style.showRus or (includeFlag and style.showFlag) then
+		local footer = Instance.new("Frame")
+		footer.Name = "RegionFooter"
+		footer.BackgroundTransparency = 1
+		footer.Position = UDim2.fromScale(0.04, 0.65)
+		footer.Size = UDim2.fromScale(0.92, 0.29)
+		footer.ZIndex = 3
+		footer.Parent = regionParent
+
+		if style.showRus then
+			createEmbossedGlyph(
+				footer,
+				"RusLabel",
+				"RUS",
+				UDim2.fromScale(if style.showFlag then 0.24 else 0.50, 0.50),
+				UDim2.fromScale(if style.showFlag then 0.46 else 0.94, 0.92),
+				glyphColor,
+				GOST_FONT_SEMIBOLD,
+				0,
+				embossStyle
+			)
+		end
+
+		if includeFlag and style.showFlag then
+			createTricolorFlag(footer, borderThick)
+		end
+	end
+end
+
+--- Builds an authentic GOST R 50577-2018 plate face (or standalone 3D base/emboss layer).
 function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): Frame
 	local style = PlateStyles.get(options.plateType)
 	local mode: RenderMode = options.renderMode or "Full"
 	local glyphColor = options.layerColor or style.textColor
 	local borderThick = options.borderThicknessScale or 2.2
 	local glyphStroke = options.glyphStrokeThickness or 0
+	local letters = PlateFormatter.splitLetters(options.letters)
+	local digits = options.digits or "001"
+	local region = options.region or "77"
 
 	local root = Instance.new("Frame")
 	root.Name = if mode == "EmbossLayer" then "GostEmbossLayer" else "GostPlateFace"
@@ -326,12 +374,134 @@ function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): F
 		embossFilm.BackgroundTransparency = 1
 		embossFilm.Parent = root
 
-		populateCharacters(embossFilm, options, style, glyphColor, glyphStroke, false)
+		local applyTopGradient = (glyphColor == style.textColor)
+		populateMainBlock(embossFilm, letters, digits, glyphColor, GOST_FONT_BOLD, glyphStroke, "None", false)
+
+		local regionBox = Instance.new("Frame")
+		regionBox.Name = "RegionSection"
+		regionBox.BackgroundTransparency = 1
+		regionBox.Position = UDim2.fromScale(0.742, 0.06)
+		regionBox.Size = UDim2.fromScale(0.223, 0.88)
+		regionBox.ZIndex = 3
+		regionBox.Parent = embossFilm
+
+		populateRegionBlock(regionBox, region, glyphColor, style, GOST_FONT_BOLD, glyphStroke, "None", false, borderThick)
+
+		if applyTopGradient then
+			for _, desc in embossFilm:GetDescendants() do
+				if desc:IsA("TextLabel") then
+					applyEmbossedPaintGradient(desc, glyphColor)
+				end
+			end
+		end
+
 		root.Parent = container
 		return root
 	end
 
-	-- Outer stamped aluminum edge visible around the black GOST rim
+	-- Mode = "Full" (2D UI: embossed stamped rim & characters with natural bevel relief + subtle glint)
+	if mode == "Full" then
+		root.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		root.ClipsDescendants = true
+
+		local rootCorner = Instance.new("UICorner")
+		rootCorner.CornerRadius = UDim.new(PlateStyles.CORNER_RADIUS_RATIO, 0)
+		rootCorner.Parent = root
+
+		-- Crisp stamped aluminum outer edge with clean vertical bevel
+		local outerBevelGrad = Instance.new("UIGradient")
+		outerBevelGrad.Rotation = 90
+		outerBevelGrad.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(224, 229, 236)),
+			ColorSequenceKeypoint.new(0.35, style.metalBackColor),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(142, 148, 158)),
+		})
+		outerBevelGrad.Parent = root
+
+		-- Embossed glossy black perimeter rim + vertical divider forming two rounded inner windows
+		local rimBody = Instance.new("Frame")
+		rimBody.Name = "StampedRimBody"
+		rimBody.AnchorPoint = Vector2.new(0.5, 0.5)
+		rimBody.Position = UDim2.fromScale(0.5, 0.5)
+		rimBody.Size = UDim2.fromScale(0.986, 0.946)
+		rimBody.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		rimBody.BorderSizePixel = 0
+		rimBody.ClipsDescendants = true
+		rimBody.ZIndex = 1
+		rimBody.Parent = root
+
+		local rimCorner = Instance.new("UICorner")
+		rimCorner.CornerRadius = UDim.new(PlateStyles.CORNER_RADIUS_RATIO * 0.90, 0)
+		rimCorner.Parent = rimBody
+
+		-- Subtle vertical catchlight along top stamped edge of the black rim (mimics physical raised rim)
+		local rimSheenGrad = Instance.new("UIGradient")
+		rimSheenGrad.Rotation = 90
+		rimSheenGrad.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(76, 82, 92)),
+			ColorSequenceKeypoint.new(0.18, style.borderColor),
+			ColorSequenceKeypoint.new(0.88, style.borderColor),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(8, 10, 12)),
+		})
+		rimSheenGrad.Parent = rimBody
+
+		-- Left rounded white window (main combination)
+		local mainWindow = Instance.new("Frame")
+		mainWindow.Name = "MainWindow"
+		mainWindow.Position = UDim2.fromScale(0.013, 0.068)
+		mainWindow.Size = UDim2.fromScale(0.713, 0.864)
+		mainWindow.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		mainWindow.BorderSizePixel = 0
+		mainWindow.ClipsDescendants = true
+		mainWindow.ZIndex = 2
+		mainWindow.Parent = rimBody
+
+		local mainWinCorner = Instance.new("UICorner")
+		mainWinCorner.CornerRadius = UDim.new(PlateStyles.CORNER_RADIUS_RATIO * 0.82, 0)
+		mainWinCorner.Parent = mainWindow
+
+		addCleanRetroreflectiveFilm(mainWindow, style, true, true)
+		populateMainBlock(mainWindow, letters, digits, style.textColor, GOST_FONT_SEMIBOLD, 0, "FullRelief", true)
+
+		-- Right rounded white window (region + RUS + flag)
+		local regionWindow = Instance.new("Frame")
+		regionWindow.Name = "RegionWindow"
+		regionWindow.Position = UDim2.fromScale(0.739, 0.068)
+		regionWindow.Size = UDim2.fromScale(0.248, 0.864)
+		regionWindow.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		regionWindow.BorderSizePixel = 0
+		regionWindow.ClipsDescendants = true
+		regionWindow.ZIndex = 2
+		regionWindow.Parent = rimBody
+
+		local regWinCorner = Instance.new("UICorner")
+		regWinCorner.CornerRadius = UDim.new(PlateStyles.CORNER_RADIUS_RATIO * 0.82, 0)
+		regWinCorner.Parent = regionWindow
+
+		if style.regionBoxColor then
+			local transitBg = Instance.new("Frame")
+			transitBg.Name = "RegionHighlight"
+			transitBg.BackgroundColor3 = style.regionBoxColor
+			transitBg.BorderSizePixel = 0
+			transitBg.Size = UDim2.fromScale(1, 1)
+			transitBg.ZIndex = 1
+			transitBg.Parent = regionWindow
+		else
+			addCleanRetroreflectiveFilm(regionWindow, style, false, true)
+		end
+
+		populateRegionBlock(regionWindow, region, style.textColor, style, GOST_FONT_SEMIBOLD, 0, "FullRelief", true, borderThick)
+
+		if options.showBoltHoles == true then
+			createBoltHole(rimBody, 0.5 - PlateStyles.BOLT_OFFSET_X_RATIO, style)
+			createBoltHole(rimBody, 0.5 + PlateStyles.BOLT_OFFSET_X_RATIO, style)
+		end
+
+		root.Parent = container
+		return root
+	end
+
+	-- Mode = "BaseOnly" (3D base film under physical 3D border rim & extruded 3D characters)
 	root.BackgroundColor3 = style.metalBackColor
 	root.ClipsDescendants = true
 
@@ -339,7 +509,6 @@ function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): F
 	rootCorner.CornerRadius = UDim.new(PlateStyles.CORNER_RADIUS_RATIO, 0)
 	rootCorner.Parent = root
 
-	-- Inner retroreflective plate film inset inside the aluminum bezel
 	local film = Instance.new("Frame")
 	film.Name = "PlateFilm"
 	film.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -355,37 +524,8 @@ function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): F
 	filmCorner.CornerRadius = UDim.new(PlateStyles.CORNER_RADIUS_RATIO * 0.90, 0)
 	filmCorner.Parent = film
 
-	local grad = Instance.new("UIGradient")
-	grad.Rotation = 90
-	grad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, style.backgroundColor),
-		ColorSequenceKeypoint.new(0.70, style.backgroundColor),
-		ColorSequenceKeypoint.new(1, style.sheenBottomColor),
-	})
-	grad.Parent = film
+	addCleanRetroreflectiveFilm(film, style, true, true)
 
-	-- Subtle inner drop-shadow cast by the raised stamped rim onto the white film
-	local bevelShadow = Instance.new("Frame")
-	bevelShadow.Name = "InnerBevelShadow"
-	bevelShadow.AnchorPoint = Vector2.new(0.5, 0.5)
-	bevelShadow.Position = UDim2.fromScale(0.5, 0.5)
-	bevelShadow.Size = UDim2.fromScale(0.992, 0.970)
-	bevelShadow.BackgroundTransparency = 1
-	bevelShadow.ZIndex = 2
-	bevelShadow.Parent = film
-
-	local bevelCorner = Instance.new("UICorner")
-	bevelCorner.CornerRadius = UDim.new(PlateStyles.CORNER_RADIUS_RATIO * 0.85, 0)
-	bevelCorner.Parent = bevelShadow
-
-	local bevelStroke = Instance.new("UIStroke")
-	bevelStroke.Color = Color3.fromRGB(20, 24, 32)
-	bevelStroke.Thickness = math.max(1.5, borderThick * 1.2)
-	bevelStroke.Transparency = 0.86
-	bevelStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	bevelStroke.Parent = bevelShadow
-
-	-- Optional region box tint (Transit Type 15)
 	if style.regionBoxColor then
 		local regBg = Instance.new("Frame")
 		regBg.Name = "RegionHighlight"
@@ -397,7 +537,6 @@ function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): F
 		regBg.Parent = film
 	end
 
-	-- Faint diagonal "RUS" security hologram watermarks
 	if options.showHolograms ~= false then
 		for idx, xPos in { 0.16, 0.42, 0.66, 0.88 } do
 			local holo = Instance.new("TextLabel")
@@ -417,7 +556,17 @@ function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): F
 		end
 	end
 
-	-- Base vertical GOST divider (sits seamlessly under the 3D divider or forms the 2D divider)
+	-- Stamped drop-shadows printed on the white film right below the 3D embossed characters
+	populateMainBlock(film, letters, digits, style.textColor, GOST_FONT_BOLD, 0, "ShadowOnly", false)
+	local shadowRegionBox = Instance.new("Frame")
+	shadowRegionBox.Name = "RegionShadowSection"
+	shadowRegionBox.BackgroundTransparency = 1
+	shadowRegionBox.Position = UDim2.fromScale(0.742, 0.06)
+	shadowRegionBox.Size = UDim2.fromScale(0.223, 0.88)
+	shadowRegionBox.ZIndex = 3
+	shadowRegionBox.Parent = film
+	populateRegionBlock(shadowRegionBox, region, style.textColor, style, GOST_FONT_BOLD, 0, "ShadowOnly", false, borderThick)
+
 	local divider = Instance.new("Frame")
 	divider.Name = "GostDivider"
 	divider.BackgroundColor3 = style.dividerColor
@@ -427,7 +576,6 @@ function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): F
 	divider.ZIndex = 4
 	divider.Parent = film
 
-	-- Flag stays printed flat on the plate film even when digits are extruded in 3D
 	if style.showFlag then
 		local flagContainer = Instance.new("Frame")
 		flagContainer.Name = "FlagSection"
@@ -440,42 +588,17 @@ function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): F
 		local footer = Instance.new("Frame")
 		footer.Name = "FlagFooter"
 		footer.BackgroundTransparency = 1
-		footer.Position = UDim2.fromScale(0.03, 0.65)
-		footer.Size = UDim2.fromScale(0.94, 0.29)
+		footer.Position = UDim2.fromScale(0.04, 0.65)
+		footer.Size = UDim2.fromScale(0.92, 0.29)
 		footer.ZIndex = 3
 		footer.Parent = flagContainer
 
 		createTricolorFlag(footer, borderThick)
 	end
 
-	-- Optional 2D bolt holes at GOST 470mm spacing
 	if options.showBoltHoles ~= false then
 		createBoltHole(film, 0.5 - PlateStyles.BOLT_OFFSET_X_RATIO, style)
 		createBoltHole(film, 0.5 + PlateStyles.BOLT_OFFSET_X_RATIO, style)
-	end
-
-	-- In Full (2D UI) mode, render crisp raised-looking GOST perimeter border & cleanly spaced characters
-	if mode == "Full" then
-		local rim = Instance.new("Frame")
-		rim.Name = "StampedRim"
-		rim.AnchorPoint = Vector2.new(0.5, 0.5)
-		rim.Position = UDim2.fromScale(0.5, 0.5)
-		rim.Size = UDim2.fromScale(0.980, 0.916)
-		rim.BackgroundTransparency = 1
-		rim.ZIndex = 5
-		rim.Parent = root
-
-		local rimCorner = Instance.new("UICorner")
-		rimCorner.CornerRadius = UDim.new(PlateStyles.CORNER_RADIUS_RATIO * 0.84, 0)
-		rimCorner.Parent = rim
-
-		local rimStroke = Instance.new("UIStroke")
-		rimStroke.Color = style.borderColor
-		rimStroke.Thickness = borderThick
-		rimStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		rimStroke.Parent = rim
-
-		populateCharacters(film, options, style, glyphColor, glyphStroke, true)
 	end
 
 	root.Parent = container
