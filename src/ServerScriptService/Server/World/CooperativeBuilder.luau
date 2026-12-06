@@ -10,6 +10,7 @@
 
 local InsertService = game:GetService("InsertService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -22,6 +23,8 @@ local CityAndNatureBuilder = require(script.Parent.CityAndNatureBuilder)
 local RussianGarageBuilder = require(script.Parent.RussianGarageBuilder)
 
 local CooperativeBuilder = {}
+
+local skyAnimConnection: RBXScriptConnection? = nil
 
 --- Finds a pre-inserted model in ServerStorage/ReplicatedStorage (e.g. Assets/<name>) if present.
 local function findLocalAsset(modelName: string, assetId: number): Model?
@@ -264,12 +267,33 @@ local function buildEntranceCheckpoint(parent: Instance)
 	local kppFolder = BuildUtils.getOrCreateFolder(parent, "EntranceKPP")
 
 	-- Overhead entrance arch sign: "ГСК «АВТОЛЮБИТЕЛЬ»"
-	for _, zPos in { -10, 10 } do
+	-- Pillars sit cleanly outside the signboard so the sign text is never clipped
+	for _, zPos in { -10.7, 10.7 } do
 		BuildUtils.createPart({
 			Name = "ArchPillar",
-			Size = Vector3.new(1.0, 13.5, 1.0),
-			Position = Vector3.new(-78, 6.75, zPos),
+			Size = Vector3.new(1.1, 13.6, 1.1),
+			Position = Vector3.new(-78, 6.8, zPos),
 			Color = Color3.fromRGB(54, 58, 64),
+			Material = Enum.Material.Metal,
+			Parent = kppFolder,
+		})
+	end
+
+	BuildUtils.createPart({
+		Name = "ArchCrossBeam",
+		Size = Vector3.new(1.1, 0.6, 22.5),
+		Position = Vector3.new(-78, 13.9, 0),
+		Color = Color3.fromRGB(54, 58, 64),
+		Material = Enum.Material.Metal,
+		Parent = kppFolder,
+	})
+
+	for _, zMount in { -6.5, 6.5 } do
+		BuildUtils.createPart({
+			Name = "ArchSignMount",
+			Size = Vector3.new(0.4, 0.2, 0.4),
+			Position = Vector3.new(-78, 13.5, zMount),
+			Color = Color3.fromRGB(42, 46, 52),
 			Material = Enum.Material.Metal,
 			Parent = kppFolder,
 		})
@@ -277,8 +301,8 @@ local function buildEntranceCheckpoint(parent: Instance)
 
 	local signBoard = BuildUtils.createPart({
 		Name = "CoopSignBoard",
-		Size = Vector3.new(0.6, 3.0, 21.0),
-		Position = Vector3.new(-78, 12.2, 0),
+		Size = Vector3.new(0.7, 2.8, 19.6),
+		Position = Vector3.new(-78, 12.0, 0),
 		Color = Color3.fromRGB(32, 68, 122),
 		Material = Enum.Material.Metal,
 		Parent = kppFolder,
@@ -986,10 +1010,11 @@ local function buildStreetProps(parent: Instance)
 		Parent = kioskFolder,
 	})
 	for _, zSign in { -1, 1 } do
+		-- Sized strictly between Front (-3.9) and Back (3.95) walls to avoid corner Z-fighting
 		BuildUtils.createPart({
 			Name = "KioskSideWall",
-			Size = Vector3.new(8.8, 8.6, 0.5),
-			Position = kioskPos + Vector3.new(0, 4.75, zSign * 5.45),
+			Size = Vector3.new(7.85, 8.6, 0.5),
+			Position = kioskPos + Vector3.new(0.025, 4.75, zSign * 5.45),
 			Color = Color3.fromRGB(224, 226, 230),
 			Material = Enum.Material.Metal,
 			Parent = kioskFolder,
@@ -1023,16 +1048,16 @@ local function buildStreetProps(parent: Instance)
 	end
 	BuildUtils.createPart({
 		Name = "KioskCounterSill",
-		Size = Vector3.new(1.3, 0.22, 8.6),
-		Position = kioskPos + Vector3.new(-4.4, 3.7, 0),
+		Size = Vector3.new(1.3, 0.22, 8.56),
+		Position = kioskPos + Vector3.new(-4.4, 3.76, 0),
 		Color = Color3.fromRGB(214, 216, 220),
 		Material = Enum.Material.SmoothPlastic,
 		Parent = kioskFolder,
 	})
 	BuildUtils.createPart({
 		Name = "KioskWindowGlass",
-		Size = Vector3.new(0.1, 3.2, 8.6),
-		Position = kioskPos + Vector3.new(-4.15, 5.25, 0),
+		Size = Vector3.new(0.1, 2.98, 8.56),
+		Position = kioskPos + Vector3.new(-4.15, 5.36, 0),
 		Color = Color3.fromRGB(165, 205, 230),
 		Material = Enum.Material.Glass,
 		Transparency = 0.72,
@@ -1042,28 +1067,28 @@ local function buildStreetProps(parent: Instance)
 	BuildUtils.createPart({
 		Name = "KioskRoof",
 		Size = Vector3.new(11.4, 0.55, 12.8),
-		Position = kioskPos + Vector3.new(-0.8, 9.3, 0),
+		Position = kioskPos + Vector3.new(-0.8, 9.325, 0),
 		Color = Color3.fromRGB(48, 52, 58),
 		Material = Enum.Material.Metal,
 		Parent = kioskFolder,
 	})
 	BuildUtils.createPart({
 		Name = "KioskRoofSnow",
-		Size = Vector3.new(11.1, 0.5, 12.5),
-		Position = kioskPos + Vector3.new(-0.8, 9.8, 0),
+		Size = Vector3.new(11.0, 0.48, 12.4),
+		Position = kioskPos + Vector3.new(-0.8, 9.84, 0),
 		Color = Color3.fromRGB(208, 218, 232),
 		Material = Enum.Material.Snow,
 		CanCollide = false,
 		Parent = kioskFolder,
 	})
 
-	-- Striped fabric awning over the shop counter
+	-- Striped fabric awning over the shop counter (cleanly in front of shutter box)
 	for a = 1, 9 do
 		local zOff = -4.0 + (a - 1) * 1.0
 		BuildUtils.createPart({
 			Name = "KioskAwningStripe",
-			Size = Vector3.new(2.2, 0.14, 0.98),
-			CFrame = CFrame.new(kioskPos + Vector3.new(-5.4, 6.75, zOff)) * CFrame.Angles(0, 0, math.rad(16)),
+			Size = Vector3.new(1.9, 0.14, 0.94),
+			CFrame = CFrame.new(kioskPos + Vector3.new(-5.76, 6.46, zOff)) * CFrame.Angles(0, 0, math.rad(16)),
 			Color = if a % 2 == 1 then Color3.fromRGB(214, 52, 46) else Color3.fromRGB(244, 244, 240),
 			Material = Enum.Material.Fabric,
 			Parent = kioskFolder,
@@ -1072,8 +1097,8 @@ local function buildStreetProps(parent: Instance)
 
 	local shopSign = BuildUtils.createPart({
 		Name = "KioskSign",
-		Size = Vector3.new(0.16, 1.8, 10.6),
-		Position = kioskPos + Vector3.new(-4.5, 8.1, 0),
+		Size = Vector3.new(0.16, 1.62, 10.6),
+		Position = kioskPos + Vector3.new(-4.52, 8.14, 0),
 		Color = Color3.fromRGB(242, 186, 38),
 		Material = Enum.Material.SmoothPlastic,
 		Parent = kioskFolder,
@@ -1179,8 +1204,8 @@ local function buildStreetProps(parent: Instance)
 
 	BuildUtils.createPart({
 		Name = "KioskShutterBox",
-		Size = Vector3.new(0.65, 0.75, 9.2),
-		Position = kioskPos + Vector3.new(-4.45, 7.05, 0),
+		Size = Vector3.new(0.36, 0.52, 8.8),
+		Position = kioskPos + Vector3.new(-4.60, 6.94, 0),
 		Color = Color3.fromRGB(156, 160, 166),
 		Material = Enum.Material.Metal,
 		Parent = kioskFolder,
@@ -1190,7 +1215,7 @@ local function buildStreetProps(parent: Instance)
 		BuildUtils.createPart({
 			Name = "KioskCanopyArm",
 			Size = Vector3.new(1.1, 0.12, 0.12),
-			Position = kioskPos + Vector3.new(-5.1, 9.15, zOff),
+			Position = kioskPos + Vector3.new(-5.1, 8.98, zOff),
 			Color = DARK_STEEL_COLOR,
 			Material = Enum.Material.Metal,
 			Parent = kioskFolder,
@@ -1198,7 +1223,7 @@ local function buildStreetProps(parent: Instance)
 		BuildUtils.createPart({
 			Name = "KioskCanopyBulb",
 			Size = Vector3.new(0.45, 0.16, 0.45),
-			Position = kioskPos + Vector3.new(-5.6, 9.0, zOff),
+			Position = kioskPos + Vector3.new(-5.6, 8.83, zOff),
 			Color = Color3.fromRGB(255, 232, 178),
 			Material = Enum.Material.Neon,
 			Parent = kioskFolder,
@@ -1215,8 +1240,8 @@ local function buildStreetProps(parent: Instance)
 	})
 	BuildUtils.createPart({
 		Name = "KioskDrinkFridgeGlass",
-		Size = Vector3.new(0.1, 3.8, 1.7),
-		Position = kioskPos + Vector3.new(-4.32, 3.3, -6.9),
+		Size = Vector3.new(0.08, 3.8, 1.7),
+		Position = kioskPos + Vector3.new(-4.35, 3.3, -6.9),
 		Color = Color3.fromRGB(155, 210, 240),
 		Material = Enum.Material.Neon,
 		Parent = kioskFolder,
@@ -1224,7 +1249,7 @@ local function buildStreetProps(parent: Instance)
 	BuildUtils.createPart({
 		Name = "KioskACUnit",
 		Size = Vector3.new(2.2, 1.6, 0.9),
-		Position = kioskPos + Vector3.new(0, 6.8, 6.1),
+		Position = kioskPos + Vector3.new(0, 6.8, 6.18),
 		Color = Color3.fromRGB(218, 220, 224),
 		Material = Enum.Material.Metal,
 		Parent = kioskFolder,
@@ -1579,8 +1604,414 @@ local function buildNewYearTreePlaza(parent: Instance)
 	end
 end
 
+--- Builds animated New Year sky objects: Ded Moroz flying sleigh + reindeer, sky lanterns, and stars.
+local function buildFlyingNewYearSkyObjects(parent: Instance)
+	local skyFolder = BuildUtils.getOrCreateFolder(parent, "NewYearSky")
+
+	local function addSkyPart(spec: BuildUtils.PartSpec, targetParent: Instance): Part
+		spec.CanCollide = false
+		spec.CastShadow = false
+		spec.Parent = targetParent
+		return BuildUtils.createPart(spec)
+	end
+
+	-- 1. Flying Ded Moroz Sleigh with 3 Reindeer (-Z is forward along lookAt)
+	local sleighModel = Instance.new("Model")
+	sleighModel.Name = "DedMorozSleigh"
+	sleighModel.Parent = skyFolder
+
+	local sleighOrigin = Vector3.new(0, 62, 0)
+	local rootPart = addSkyPart({
+		Name = "SleighRoot",
+		Size = Vector3.new(1, 1, 1),
+		Position = sleighOrigin,
+		Transparency = 1,
+	}, sleighModel)
+	sleighModel.PrimaryPart = rootPart
+
+	-- Main red wooden sleigh hull & backrest
+	addSkyPart({
+		Name = "SleighBase",
+		Size = Vector3.new(3.8, 1.2, 6.2),
+		Position = sleighOrigin + Vector3.new(0, 0.8, 3.2),
+		Color = Color3.fromRGB(192, 34, 38),
+		Material = Enum.Material.Wood,
+	}, sleighModel)
+	addSkyPart({
+		Name = "SleighBack",
+		Size = Vector3.new(3.8, 2.2, 0.4),
+		Position = sleighOrigin + Vector3.new(0, 2.5, 6.1),
+		Color = Color3.fromRGB(192, 34, 38),
+		Material = Enum.Material.Wood,
+	}, sleighModel)
+	addSkyPart({
+		Name = "SleighBackTrim",
+		Size = Vector3.new(4.0, 0.28, 0.48),
+		Position = sleighOrigin + Vector3.new(0, 3.74, 6.1),
+		Color = Color3.fromRGB(255, 212, 86),
+		Material = Enum.Material.Neon,
+	}, sleighModel)
+	addSkyPart({
+		Name = "SleighFrontHood",
+		Size = Vector3.new(3.8, 1.35, 0.38),
+		CFrame = CFrame.new(sleighOrigin + Vector3.new(0, 1.85, 0.2)) * CFrame.Angles(math.rad(-22), 0, 0),
+		Color = Color3.fromRGB(192, 34, 38),
+		Material = Enum.Material.Wood,
+	}, sleighModel)
+
+	for _, xSign in { -1, 1 } do
+		addSkyPart({
+			Name = "SleighSide",
+			Size = Vector3.new(0.32, 1.15, 5.5),
+			Position = sleighOrigin + Vector3.new(xSign * 1.74, 1.98, 3.35),
+			Color = Color3.fromRGB(192, 34, 38),
+			Material = Enum.Material.Wood,
+		}, sleighModel)
+		addSkyPart({
+			Name = "SleighSideGoldTrim",
+			Size = Vector3.new(0.38, 0.22, 5.6),
+			Position = sleighOrigin + Vector3.new(xSign * 1.74, 2.66, 3.35),
+			Color = Color3.fromRGB(255, 212, 86),
+			Material = Enum.Material.Neon,
+		}, sleighModel)
+		-- Glowing golden sleigh runners
+		addSkyPart({
+			Name = "SleighRunner",
+			Size = Vector3.new(0.24, 0.24, 7.6),
+			Position = sleighOrigin + Vector3.new(xSign * 1.55, -0.15, 3.0),
+			Color = Color3.fromRGB(255, 214, 92),
+			Material = Enum.Material.Neon,
+		}, sleighModel)
+		addSkyPart({
+			Name = "SleighRunnerCurledTip",
+			Size = Vector3.new(0.24, 0.24, 1.5),
+			CFrame = CFrame.new(sleighOrigin + Vector3.new(xSign * 1.55, 0.35, -1.2)) * CFrame.Angles(math.rad(-42), 0, 0),
+			Color = Color3.fromRGB(255, 214, 92),
+			Material = Enum.Material.Neon,
+		}, sleighModel)
+	end
+
+	-- Gift sack & festive boxes in rear of sleigh
+	addSkyPart({
+		Name = "SleighGiftSack",
+		Size = Vector3.new(2.2, 2.0, 2.0),
+		Position = sleighOrigin + Vector3.new(0, 2.2, 4.7),
+		Color = Color3.fromRGB(172, 38, 44),
+		Material = Enum.Material.Fabric,
+	}, sleighModel)
+	local sackGifts = {
+		{ Off = Vector3.new(-0.9, 2.1, 4.0), Color = Color3.fromRGB(54, 168, 94) },
+		{ Off = Vector3.new(0.95, 2.2, 4.1), Color = Color3.fromRGB(48, 132, 224) },
+		{ Off = Vector3.new(0.1, 3.35, 4.7), Color = Color3.fromRGB(244, 198, 56) },
+	}
+	for idx, g in sackGifts do
+		addSkyPart({
+			Name = string.format("SleighGift_%d", idx),
+			Size = Vector3.new(0.95, 0.95, 0.95),
+			Position = sleighOrigin + g.Off,
+			Color = g.Color,
+			Material = Enum.Material.SmoothPlastic,
+		}, sleighModel)
+	end
+
+	-- Ded Moroz figure sitting inside sleigh
+	addSkyPart({
+		Name = "DedMorozCoat",
+		Size = Vector3.new(1.5, 1.85, 1.15),
+		Position = sleighOrigin + Vector3.new(0, 2.35, 2.3),
+		Color = Color3.fromRGB(204, 34, 42),
+		Material = Enum.Material.Fabric,
+	}, sleighModel)
+	addSkyPart({
+		Name = "DedMorozCollar",
+		Size = Vector3.new(1.68, 0.36, 1.3),
+		Position = sleighOrigin + Vector3.new(0, 3.25, 2.3),
+		Color = Color3.fromRGB(242, 246, 252),
+		Material = Enum.Material.Fabric,
+	}, sleighModel)
+	addSkyPart({
+		Name = "DedMorozHead",
+		Size = Vector3.new(0.9, 0.9, 0.9),
+		Position = sleighOrigin + Vector3.new(0, 3.85, 2.3),
+		Color = Color3.fromRGB(246, 208, 182),
+		Material = Enum.Material.SmoothPlastic,
+	}, sleighModel)
+	addSkyPart({
+		Name = "DedMorozBeard",
+		Size = Vector3.new(0.75, 0.85, 0.35),
+		Position = sleighOrigin + Vector3.new(0, 3.55, 1.82),
+		Color = Color3.fromRGB(246, 248, 252),
+		Material = Enum.Material.Fabric,
+	}, sleighModel)
+	addSkyPart({
+		Name = "DedMorozHat",
+		Size = Vector3.new(0.98, 0.72, 0.98),
+		Position = sleighOrigin + Vector3.new(0, 4.48, 2.3),
+		Color = Color3.fromRGB(204, 34, 42),
+		Material = Enum.Material.Fabric,
+	}, sleighModel)
+
+	local sleighLight = Instance.new("PointLight")
+	sleighLight.Color = Color3.fromRGB(255, 218, 128)
+	sleighLight.Brightness = 2.4
+	sleighLight.Range = 42
+	sleighLight.Parent = rootPart
+
+	-- Stardust trail behind the sleigh
+	local trailEmitterPart = addSkyPart({
+		Name = "StardustEmitter",
+		Size = Vector3.new(2.0, 1.0, 0.5),
+		Position = sleighOrigin + Vector3.new(0, 0.8, 6.9),
+		Transparency = 1,
+	}, sleighModel)
+	local stardust = Instance.new("ParticleEmitter")
+	stardust.Name = "MagicStardust"
+	stardust.Color = ColorSequence.new(Color3.fromRGB(255, 224, 118), Color3.fromRGB(165, 232, 255))
+	stardust.LightEmission = 1
+	stardust.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1.15),
+		NumberSequenceKeypoint.new(0.6, 0.7),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	stardust.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	stardust.Lifetime = NumberRange.new(1.5, 2.4)
+	stardust.Rate = 30
+	stardust.Speed = NumberRange.new(1.2, 3.2)
+	stardust.SpreadAngle = Vector2.new(25, 25)
+	stardust.Parent = trailEmitterPart
+
+	-- 3 Flying Reindeer in V-formation ahead of the sleigh
+	local reindeerSpecs = {
+		{ Offset = Vector3.new(-2.1, 0.7, -5.2), IsLeader = false },
+		{ Offset = Vector3.new(2.1, 0.7, -5.2), IsLeader = false },
+		{ Offset = Vector3.new(0, 1.2, -10.5), IsLeader = true },
+	}
+	for idx, spec in reindeerSpecs do
+		local dPos = sleighOrigin + spec.Offset
+		addSkyPart({
+			Name = string.format("ReindeerBody_%d", idx),
+			Size = Vector3.new(1.15, 1.05, 2.5),
+			Position = dPos,
+			Color = Color3.fromRGB(134, 86, 52),
+			Material = Enum.Material.SmoothPlastic,
+		}, sleighModel)
+		addSkyPart({
+			Name = string.format("ReindeerNeck_%d", idx),
+			Size = Vector3.new(0.68, 1.35, 0.75),
+			CFrame = CFrame.new(dPos + Vector3.new(0, 0.85, -1.15)) * CFrame.Angles(math.rad(28), 0, 0),
+			Color = Color3.fromRGB(134, 86, 52),
+			Material = Enum.Material.SmoothPlastic,
+		}, sleighModel)
+		addSkyPart({
+			Name = string.format("ReindeerHead_%d", idx),
+			Size = Vector3.new(0.72, 0.72, 1.18),
+			Position = dPos + Vector3.new(0, 1.45, -1.75),
+			Color = Color3.fromRGB(148, 96, 58),
+			Material = Enum.Material.SmoothPlastic,
+		}, sleighModel)
+		for _, antlerX in { -0.28, 0.28 } do
+			addSkyPart({
+				Name = string.format("ReindeerAntler_%d", idx),
+				Size = Vector3.new(0.14, 1.05, 0.14),
+				CFrame = CFrame.new(dPos + Vector3.new(antlerX, 2.25, -1.45)) * CFrame.Angles(math.rad(-14), 0, antlerX * 0.45),
+				Color = Color3.fromRGB(232, 198, 134),
+				Material = Enum.Material.Metal,
+			}, sleighModel)
+		end
+		for _, legZ in { -0.85, 0.85 } do
+			for _, legX in { -0.4, 0.4 } do
+				addSkyPart({
+					Name = string.format("ReindeerLeg_%d", idx),
+					Size = Vector3.new(0.24, 0.9, 0.24),
+					CFrame = CFrame.new(dPos + Vector3.new(legX, -0.75, legZ)) * CFrame.Angles(math.rad(-25), 0, 0),
+					Color = Color3.fromRGB(98, 62, 38),
+					Material = Enum.Material.SmoothPlastic,
+				}, sleighModel)
+			end
+		end
+		if spec.IsLeader then
+			local nose = addSkyPart({
+				Name = "LeaderRedNose",
+				Size = Vector3.new(0.42, 0.42, 0.42),
+				Position = dPos + Vector3.new(0, 1.42, -2.42),
+				Color = Color3.fromRGB(255, 58, 52),
+				Material = Enum.Material.Neon,
+			}, sleighModel)
+			local noseLight = Instance.new("PointLight")
+			noseLight.Color = Color3.fromRGB(255, 72, 64)
+			noseLight.Brightness = 1.8
+			noseLight.Range = 20
+			noseLight.Parent = nose
+		end
+	end
+
+	-- Glowing golden reins connecting sleigh dash to the reindeer team
+	for _, xSign in { -1, 1 } do
+		addSkyPart({
+			Name = "SleighRein",
+			Size = Vector3.new(0.1, 0.1, 10.6),
+			CFrame = CFrame.lookAt(
+				sleighOrigin + Vector3.new(xSign * 1.1, 1.85, 0.1),
+				sleighOrigin + Vector3.new(xSign * 0.35, 1.5, -10.5)
+			) * CFrame.new(0, 0, -5.3),
+			Color = Color3.fromRGB(255, 212, 86),
+			Material = Enum.Material.Neon,
+		}, sleighModel)
+	end
+
+	-- 2. Floating Glowing Sky Lanterns (Небесные фонарики) & Shimmering Sky Stars
+	type SkyFloater = {
+		Model: Model,
+		BasePos: Vector3,
+		DriftRadius: Vector2,
+		Speed: number,
+		Phase: number,
+		SpinSpeed: number,
+	}
+	local floaters: { SkyFloater } = {}
+
+	local lanternConfigs = {
+		{ Pos = Vector3.new(-48, 42, -22), Phase = 0.0, Color = Color3.fromRGB(255, 168, 64) },
+		{ Pos = Vector3.new(-16, 48, 28), Phase = 1.1, Color = Color3.fromRGB(255, 146, 58) },
+		{ Pos = Vector3.new(22, 44, -26), Phase = 2.2, Color = Color3.fromRGB(255, 186, 82) },
+		{ Pos = Vector3.new(54, 50, 18), Phase = 3.1, Color = Color3.fromRGB(255, 154, 62) },
+		{ Pos = Vector3.new(-66, 46, 12), Phase = 4.0, Color = Color3.fromRGB(255, 178, 74) },
+		{ Pos = Vector3.new(8, 54, -4), Phase = 4.9, Color = Color3.fromRGB(255, 162, 68) },
+		{ Pos = Vector3.new(40, 40, -10), Phase = 5.6, Color = Color3.fromRGB(255, 192, 92) },
+		{ Pos = Vector3.new(-30, 52, -36), Phase = 2.7, Color = Color3.fromRGB(255, 152, 64) },
+	}
+	for idx, cfg in lanternConfigs do
+		local lantern = Instance.new("Model")
+		lantern.Name = string.format("SkyLantern_%d", idx)
+		lantern.Parent = skyFolder
+
+		local body = addSkyPart({
+			Name = "LanternBody",
+			Size = Vector3.new(1.5, 2.1, 1.5),
+			Position = cfg.Pos,
+			Color = cfg.Color,
+			Material = Enum.Material.Neon,
+		}, lantern)
+		addSkyPart({
+			Name = "LanternRim",
+			Size = Vector3.new(1.25, 0.22, 1.25),
+			Position = cfg.Pos + Vector3.new(0, -1.1, 0),
+			Color = Color3.fromRGB(168, 42, 38),
+			Material = Enum.Material.SmoothPlastic,
+		}, lantern)
+		lantern.PrimaryPart = body
+
+		local glow = Instance.new("PointLight")
+		glow.Color = cfg.Color
+		glow.Brightness = 1.1
+		glow.Range = 16
+		glow.Parent = body
+
+		table.insert(floaters, {
+			Model = lantern,
+			BasePos = cfg.Pos,
+			DriftRadius = Vector2.new(5.5, 4.0),
+			Speed = 0.24 + (idx % 3) * 0.05,
+			Phase = cfg.Phase,
+			SpinSpeed = 0.35,
+		})
+	end
+
+	local starConfigs = {
+		{ Pos = Vector3.new(-36, 62, 0), Phase = 0.4, Color = Color3.fromRGB(255, 224, 118) },
+		{ Pos = Vector3.new(18, 66, -18), Phase = 1.8, Color = Color3.fromRGB(162, 232, 255) },
+		{ Pos = Vector3.new(58, 58, 12), Phase = 3.2, Color = Color3.fromRGB(255, 218, 104) },
+		{ Pos = Vector3.new(-60, 56, 26), Phase = 4.6, Color = Color3.fromRGB(178, 238, 255) },
+	}
+	for idx, cfg in starConfigs do
+		local star = Instance.new("Model")
+		star.Name = string.format("SkyStar_%d", idx)
+		star.Parent = skyFolder
+
+		local core = addSkyPart({
+			Name = "StarCore",
+			Size = Vector3.new(1.0, 1.0, 1.0),
+			Position = cfg.Pos,
+			Color = cfg.Color,
+			Material = Enum.Material.Neon,
+		}, star)
+		star.PrimaryPart = core
+
+		for _, rayAngle in {
+			CFrame.Angles(0, 0, 0),
+			CFrame.Angles(0, 0, math.rad(90)),
+			CFrame.Angles(0, math.rad(90), 0),
+			CFrame.Angles(math.rad(45), 0, math.rad(45)),
+			CFrame.Angles(math.rad(-45), 0, math.rad(-45)),
+		} do
+			addSkyPart({
+				Name = "StarRay",
+				Size = Vector3.new(0.28, 3.8, 0.28),
+				CFrame = CFrame.new(cfg.Pos) * rayAngle,
+				Color = cfg.Color,
+				Material = Enum.Material.Neon,
+			}, star)
+		end
+
+		table.insert(floaters, {
+			Model = star,
+			BasePos = cfg.Pos,
+			DriftRadius = Vector2.new(3.0, 3.0),
+			Speed = 0.2,
+			Phase = cfg.Phase,
+			SpinSpeed = 0.75,
+		})
+	end
+
+	local startTime = os.clock()
+	skyAnimConnection = RunService.Heartbeat:Connect(function()
+		if not skyFolder.Parent or not sleighModel.Parent then
+			if skyAnimConnection then
+				skyAnimConnection:Disconnect()
+				skyAnimConnection = nil
+			end
+			return
+		end
+
+		local t = os.clock() - startTime
+		local theta = t * 0.16
+		local pos = Vector3.new(
+			88 * math.cos(theta),
+			63 + 5.5 * math.sin(theta * 2),
+			54 * math.sin(theta)
+		)
+		local tangent = Vector3.new(
+			-88 * math.sin(theta),
+			11 * math.cos(theta * 2),
+			54 * math.cos(theta)
+		).Unit
+		local sleighCF = CFrame.lookAt(pos, pos + tangent) * CFrame.Angles(0, 0, math.rad(-8))
+		sleighModel:PivotTo(sleighCF)
+
+		for _, item in floaters do
+			local angle = t * item.Speed + item.Phase
+			local offset = Vector3.new(
+				math.cos(angle) * item.DriftRadius.X,
+				math.sin(t * 0.8 + item.Phase) * 2.4,
+				math.sin(angle) * item.DriftRadius.Y
+			)
+			item.Model:PivotTo(
+				CFrame.new(item.BasePos + offset) * CFrame.Angles(0, t * item.SpinSpeed + item.Phase, 0)
+			)
+		end
+	end)
+end
+
 --- Builds the entire cooperative and returns the list of created garage models.
 function CooperativeBuilder.build(parent: Instance?): { Model }
+	if skyAnimConnection then
+		skyAnimConnection:Disconnect()
+		skyAnimConnection = nil
+	end
+
 	local targetParent = parent or Workspace
 	local existing = targetParent:FindFirstChild("GarageCooperative")
 	if existing then
@@ -1595,6 +2026,7 @@ function CooperativeBuilder.build(parent: Instance?): { Model }
 	buildEntranceCheckpoint(coopFolder)
 	buildStreetProps(coopFolder)
 	buildNewYearTreePlaza(coopFolder)
+	buildFlyingNewYearSkyObjects(coopFolder)
 	CityAndNatureBuilder.buildNature(coopFolder)
 	CityAndNatureBuilder.buildCitySkyline(coopFolder)
 

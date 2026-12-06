@@ -355,157 +355,404 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		Vector2.new(640, 260)
 	)
 
-	-- Detailed Russian multi-story panel apartment blocks with cozy glowing night windows
+	-- Diverse Russian winter skyline: 5-story brick Khrushchevkas, 9-12 story panel houses, and 15-17 story towers
 	local litColors = {
 		Color3.fromRGB(255, 218, 128), -- Warm apartment yellow
 		Color3.fromRGB(255, 192, 104), -- Cozy amber lamp
 		Color3.fromRGB(252, 242, 218), -- Warm white kitchen
 		Color3.fromRGB(168, 218, 252), -- TV screen glow
-		Color3.fromRGB(255, 168, 196), -- Holiday tree/garland window
+		Color3.fromRGB(255, 174, 202), -- Holiday tree/garland window
 		Color3.fromRGB(154, 244, 198), -- Festive green-cyan garland
 	}
 
-	local function addPanelHouse(
-		name: string,
-		center: Vector3,
-		rotationY: number,
-		width: number,
-		floors: number,
-		wallColor: Color3,
-		hasShops: boolean?
-	)
-		local depth = 26
-		local floorHeight = 7.2
-		local totalHeight = floors * floorHeight
-		local baseCF = CFrame.new(center) * CFrame.Angles(0, rotationY, 0)
+	type BuildingSpec = {
+		Name: string,
+		Kind: "khrushchevka" | "panel" | "tower",
+		Center: Vector3,
+		RotationY: number,
+		Width: number,
+		Depth: number,
+		Floors: number,
+		WallColor: Color3,
+		AccentColor: Color3,
+		ShopText: string?,
+		Seed: number,
+	}
 
-		-- Main structural concrete mass
+	local function buildArchitecturalHouse(spec: BuildingSpec)
+		local name = spec.Name
+		local baseCF = CFrame.new(spec.Center) * CFrame.Angles(0, spec.RotationY, 0)
+		local floorHeight = if spec.Kind == "khrushchevka" then 6.4 elseif spec.Kind == "tower" then 6.8 else 7.0
+		local totalHeight = spec.Floors * floorHeight
+		local isBrick = (spec.Kind == "khrushchevka")
+		local wallMat = if isBrick then Enum.Material.Brick else Enum.Material.Concrete
+
+		-- Main structural mass
 		BuildUtils.createPart({
 			Name = name .. "_Body",
-			Size = Vector3.new(width, totalHeight, depth),
+			Size = Vector3.new(spec.Width, totalHeight, spec.Depth),
 			CFrame = baseCF * CFrame.new(0, totalHeight / 2, 0),
-			Color = wallColor,
-			Material = Enum.Material.Concrete,
+			Color = spec.WallColor,
+			Material = wallMat,
 			Parent = bgFolder,
 		})
 
-		-- Darker concrete foundation plinth (цоколь)
+		-- Foundation plinth protruding cleanly around base
 		BuildUtils.createPart({
 			Name = name .. "_Plinth",
-			Size = Vector3.new(width + 0.6, 3.2, depth + 0.6),
-			CFrame = baseCF * CFrame.new(0, 1.6, 0),
-			Color = Color3.fromRGB(98, 100, 104),
+			Size = Vector3.new(spec.Width + 0.9, 3.0, spec.Depth + 0.9),
+			CFrame = baseCF * CFrame.new(0, 1.5, 0),
+			Color = Color3.fromRGB(84, 86, 92),
 			Material = Enum.Material.Concrete,
 			Parent = bgFolder,
 		})
 
-		-- Horizontal inter-floor panel seam accents every 3 floors
-		for seamFloor = 3, floors - 1, 3 do
+		-- Kind-specific vertical / horizontal facade trim & roof silhouettes
+		if spec.Kind == "khrushchevka" then
+			-- Brick cornice band & pitched snowy gable roof with brick chimneys
 			BuildUtils.createPart({
-				Name = name .. "_Seam",
-				Size = Vector3.new(width + 0.25, 0.28, depth + 0.25),
-				CFrame = baseCF * CFrame.new(0, seamFloor * floorHeight, 0),
-				Color = wallColor:Lerp(Color3.new(0, 0, 0), 0.14),
+				Name = name .. "_Cornice",
+				Size = Vector3.new(spec.Width + 0.8, 0.7, spec.Depth + 0.8),
+				CFrame = baseCF * CFrame.new(0, totalHeight + 0.35, 0),
+				Color = spec.AccentColor,
 				Material = Enum.Material.Concrete,
 				Parent = bgFolder,
 			})
+
+			local pitchAngle = math.rad(22)
+			local halfSpan = spec.Depth / 2 + 1.1
+			local slopeWidth = halfSpan / math.cos(pitchAngle) + 0.6
+			local ridgeRise = math.tan(pitchAngle) * halfSpan
+			local roofBaseY = totalHeight + 0.7
+
+			-- Solid triangular/stepped gable attic fill under eaves
+			for stepIdx = 1, 3 do
+				local frac = stepIdx / 3
+				local stepW = spec.Depth * (1 - (stepIdx - 0.5) * 0.28)
+				local stepY = roofBaseY + (frac - 0.5) * (ridgeRise * 0.78)
+				BuildUtils.createPart({
+					Name = name .. "_AtticStep",
+					Size = Vector3.new(spec.Width - 0.4, ridgeRise * 0.3, math.max(2, stepW)),
+					CFrame = baseCF * CFrame.new(0, stepY, 0),
+					Color = spec.WallColor:Lerp(Color3.new(0, 0, 0), 0.12),
+					Material = Enum.Material.Brick,
+					Parent = bgFolder,
+				})
+			end
+
+			for _, zSign in { -1, 1 } do
+				local midZ = zSign * (halfSpan * 0.5)
+				local midY = roofBaseY + ridgeRise * 0.5
+				local roofTilt = CFrame.Angles(-zSign * pitchAngle, 0, 0)
+				BuildUtils.createPart({
+					Name = name .. "_PitchedRoof",
+					Size = Vector3.new(spec.Width + 2.0, 0.45, slopeWidth),
+					CFrame = baseCF * CFrame.new(0, midY, midZ) * roofTilt,
+					Color = Color3.fromRGB(58, 62, 70),
+					Material = Enum.Material.Slate,
+					Parent = bgFolder,
+				})
+				BuildUtils.createPart({
+					Name = name .. "_PitchedSnow",
+					Size = Vector3.new(spec.Width + 1.6, 0.42, slopeWidth - 0.3),
+					CFrame = baseCF * CFrame.new(0, midY, midZ) * roofTilt * CFrame.new(0, 0.44, 0),
+					Color = Color3.fromRGB(204, 214, 228),
+					Material = Enum.Material.Snow,
+					CanCollide = false,
+					Parent = bgFolder,
+				})
+			end
+
+			-- Twin brick chimneys with snow caps
+			for _, xSign in { -1, 1 } do
+				local cx = xSign * (spec.Width * 0.26)
+				local cy = roofBaseY + ridgeRise + 1.4
+				BuildUtils.createPart({
+					Name = name .. "_Chimney",
+					Size = Vector3.new(2.2, 4.2, 2.2),
+					CFrame = baseCF * CFrame.new(cx, cy, 0),
+					Color = Color3.fromRGB(116, 68, 58),
+					Material = Enum.Material.Brick,
+					Parent = bgFolder,
+				})
+				BuildUtils.createPart({
+					Name = name .. "_ChimneySnow",
+					Size = Vector3.new(2.3, 0.4, 2.3),
+					CFrame = baseCF * CFrame.new(cx, cy + 2.3, 0),
+					Color = Color3.fromRGB(204, 214, 228),
+					Material = Enum.Material.Snow,
+					CanCollide = false,
+					Parent = bgFolder,
+				})
+			end
+		elseif spec.Kind == "panel" then
+			-- Horizontal inter-floor relief stripes every 3 floors
+			for seamFloor = 3, spec.Floors - 1, 3 do
+				BuildUtils.createPart({
+					Name = name .. "_Seam",
+					Size = Vector3.new(spec.Width + 0.3, 0.32, spec.Depth + 0.3),
+					CFrame = baseCF * CFrame.new(0, seamFloor * floorHeight, 0),
+					Color = spec.AccentColor,
+					Material = Enum.Material.Concrete,
+					Parent = bgFolder,
+				})
+			end
+
+			-- Vertical frosted staircase tower glass strips (characteristic Soviet подъезд bay)
+			for _, xFrac in { -0.26, 0.26 } do
+				local stairX = spec.Width * xFrac
+				for _, zSign in { -1, 1 } do
+					BuildUtils.createPart({
+						Name = name .. "_StairBayFrame",
+						Size = Vector3.new(2.6, totalHeight - 5.0, 0.18),
+						CFrame = baseCF * CFrame.new(stairX, totalHeight / 2 + 1.5, zSign * (spec.Depth / 2 + 0.25)),
+						Color = spec.AccentColor:Lerp(Color3.fromRGB(52, 58, 66), 0.45),
+						Material = Enum.Material.Metal,
+						CastShadow = false,
+						Parent = bgFolder,
+					})
+					BuildUtils.createPart({
+						Name = name .. "_StairBayGlass",
+						Size = Vector3.new(1.5, totalHeight - 6.0, 0.1),
+						CFrame = baseCF * CFrame.new(stairX, totalHeight / 2 + 1.5, zSign * (spec.Depth / 2 + 0.39)),
+						Color = Color3.fromRGB(214, 226, 240),
+						Material = Enum.Material.Neon,
+						CastShadow = false,
+						Parent = bgFolder,
+					})
+				end
+			end
+
+			-- Flat roof parapet + snow layer cleanly stacked with zero overlap
+			BuildUtils.createPart({
+				Name = name .. "_RoofTrim",
+				Size = Vector3.new(spec.Width + 1.0, 1.4, spec.Depth + 1.0),
+				CFrame = baseCF * CFrame.new(0, totalHeight + 0.7, 0),
+				Color = spec.AccentColor,
+				Material = Enum.Material.Concrete,
+				Parent = bgFolder,
+			})
+			BuildUtils.createPart({
+				Name = name .. "_RoofSnow",
+				Size = Vector3.new(spec.Width + 0.4, 0.65, spec.Depth + 0.4),
+				CFrame = baseCF * CFrame.new(0, totalHeight + 1.725, 0),
+				Color = Color3.fromRGB(204, 214, 228),
+				Material = Enum.Material.Snow,
+				CanCollide = false,
+				Parent = bgFolder,
+			})
+			BuildUtils.createPart({
+				Name = name .. "_RoofMachineBox",
+				Size = Vector3.new(9.5, 5.2, 8.5),
+				CFrame = baseCF * CFrame.new(-spec.Width * 0.16, totalHeight + 4.65, 0),
+				Color = Color3.fromRGB(128, 132, 138),
+				Material = Enum.Material.Concrete,
+				Parent = bgFolder,
+			})
+			BuildUtils.createPart({
+				Name = name .. "_AntennaMast",
+				Size = Vector3.new(0.35, 11.5, 0.35),
+				CFrame = baseCF * CFrame.new(spec.Width * 0.28, totalHeight + 7.8, 0),
+				Color = Color3.fromRGB(186, 62, 56),
+				Material = Enum.Material.Metal,
+				Parent = bgFolder,
+			})
+			BuildUtils.createPart({
+				Name = name .. "_AntennaBeacon",
+				Size = Vector3.new(0.6, 0.6, 0.6),
+				CFrame = baseCF * CFrame.new(spec.Width * 0.28, totalHeight + 13.85, 0),
+				Color = Color3.fromRGB(255, 65, 55),
+				Material = Enum.Material.Neon,
+				Parent = bgFolder,
+			})
+		else
+			-- "tower": bold architectural 4-corner pilasters, center spine, stepped crown + LED ring + beacons
+			for _, xSign in { -1, 1 } do
+				for _, zSign in { -1, 1 } do
+					BuildUtils.createPart({
+						Name = name .. "_CornerPilaster",
+						Size = Vector3.new(3.2, totalHeight - 3.0, 4.6),
+						CFrame = baseCF * CFrame.new(
+							xSign * (spec.Width / 2 - 1.2),
+							totalHeight / 2 + 1.5,
+							zSign * (spec.Depth / 2 - 1.9)
+						),
+						Color = spec.AccentColor,
+						Material = Enum.Material.Concrete,
+						Parent = bgFolder,
+					})
+				end
+			end
+			BuildUtils.createPart({
+				Name = name .. "_CenterSpine",
+				Size = Vector3.new(6.8, totalHeight - 3.0, spec.Depth + 0.6),
+				CFrame = baseCF * CFrame.new(0, totalHeight / 2 + 1.5, 0),
+				Color = spec.AccentColor:Lerp(Color3.fromRGB(240, 244, 248), 0.22),
+				Material = Enum.Material.Concrete,
+				Parent = bgFolder,
+			})
+
+			-- Stepped high-rise crown with subtle warm contour LED ring
+			BuildUtils.createPart({
+				Name = name .. "_CrownLower",
+				Size = Vector3.new(spec.Width + 1.2, 2.2, spec.Depth + 1.2),
+				CFrame = baseCF * CFrame.new(0, totalHeight + 1.1, 0),
+				Color = spec.AccentColor,
+				Material = Enum.Material.Concrete,
+				Parent = bgFolder,
+			})
+			BuildUtils.createPart({
+				Name = name .. "_CrownLED",
+				Size = Vector3.new(spec.Width + 1.35, 0.42, spec.Depth + 1.35),
+				CFrame = baseCF * CFrame.new(0, totalHeight + 2.41, 0),
+				Color = Color3.fromRGB(255, 214, 148),
+				Material = Enum.Material.Neon,
+				Parent = bgFolder,
+			})
+			BuildUtils.createPart({
+				Name = name .. "_CrownUpper",
+				Size = Vector3.new(spec.Width * 0.74, 4.4, spec.Depth * 0.74),
+				CFrame = baseCF * CFrame.new(0, totalHeight + 4.82, 0),
+				Color = spec.WallColor:Lerp(spec.AccentColor, 0.4),
+				Material = Enum.Material.Concrete,
+				Parent = bgFolder,
+			})
+			BuildUtils.createPart({
+				Name = name .. "_CrownSnow",
+				Size = Vector3.new(spec.Width * 0.72, 0.55, spec.Depth * 0.72),
+				CFrame = baseCF * CFrame.new(0, totalHeight + 7.295, 0),
+				Color = Color3.fromRGB(204, 214, 228),
+				Material = Enum.Material.Snow,
+				CanCollide = false,
+				Parent = bgFolder,
+			})
+			for _, xSign in { -1, 1 } do
+				BuildUtils.createPart({
+					Name = name .. "_Spire",
+					Size = Vector3.new(0.4, 9.0, 0.4),
+					CFrame = baseCF * CFrame.new(xSign * (spec.Width * 0.25), totalHeight + 11.7, 0),
+					Color = Color3.fromRGB(186, 62, 56),
+					Material = Enum.Material.Metal,
+					Parent = bgFolder,
+				})
+				BuildUtils.createPart({
+					Name = name .. "_Beacon",
+					Size = Vector3.new(0.7, 0.7, 0.7),
+					CFrame = baseCF * CFrame.new(xSign * (spec.Width * 0.25), totalHeight + 16.55, 0),
+					Color = Color3.fromRGB(255, 58, 52),
+					Material = Enum.Material.Neon,
+					Parent = bgFolder,
+				})
+			end
 		end
 
-		-- Roof parapet, snow blanket, elevator machine room, and rooftop antennas
-		BuildUtils.createPart({
-			Name = name .. "_RoofTrim",
-			Size = Vector3.new(width + 1.0, 1.4, depth + 1.0),
-			CFrame = baseCF * CFrame.new(0, totalHeight + 0.7, 0),
-			Color = Color3.fromRGB(86, 90, 96),
-			Material = Enum.Material.Concrete,
-			Parent = bgFolder,
-		})
-		BuildUtils.createPart({
-			Name = name .. "_RoofSnow",
-			Size = Vector3.new(width, 0.65, depth),
-			CFrame = baseCF * CFrame.new(0, totalHeight + 1.45, 0),
-			Color = Color3.fromRGB(204, 214, 228),
-			Material = Enum.Material.Snow,
-			CanCollide = false,
-			Parent = bgFolder,
-		})
-		BuildUtils.createPart({
-			Name = name .. "_RoofBox",
-			Size = Vector3.new(10, 5.5, 9),
-			CFrame = baseCF * CFrame.new(-width * 0.15, totalHeight + 3.8, 0),
-			Color = Color3.fromRGB(128, 130, 134),
-			Material = Enum.Material.Concrete,
-			Parent = bgFolder,
-		})
-		-- TV / Cellular mast on roof
-		BuildUtils.createPart({
-			Name = name .. "_AntennaMast",
-			Size = Vector3.new(0.35, 11.0, 0.35),
-			CFrame = baseCF * CFrame.new(width * 0.28, totalHeight + 6.5, 0),
-			Color = Color3.fromRGB(186, 62, 56),
-			Material = Enum.Material.Metal,
-			Parent = bgFolder,
-		})
-		BuildUtils.createPart({
-			Name = name .. "_AntennaBeacon",
-			Size = Vector3.new(0.55, 0.55, 0.55),
-			CFrame = baseCF * CFrame.new(width * 0.28, totalHeight + 12.2, 0),
-			Color = Color3.fromRGB(255, 65, 55),
-			Material = Enum.Material.Neon,
-			Parent = bgFolder,
-		})
-
-		-- Ground floor entrance canopies & shop signs
-		if hasShops then
+		-- Ground floor entrance porch lights or neighborhood commercial shop signs
+		if spec.ShopText then
 			local canopy = BuildUtils.createPart({
 				Name = name .. "_ShopCanopy",
-				Size = Vector3.new(width * 0.48, 1.6, 2.2),
-				CFrame = baseCF * CFrame.new(0, 6.2, depth / 2 + 1.1),
-				Color = Color3.fromRGB(36, 78, 138),
+				Size = Vector3.new(math.min(34, spec.Width * 0.54), 1.15, 2.0),
+				CFrame = baseCF * CFrame.new(0, 5.95, spec.Depth / 2 + 1.45),
+				Color = spec.AccentColor:Lerp(Color3.fromRGB(28, 56, 108), 0.65),
 				Material = Enum.Material.Metal,
 				Parent = bgFolder,
 			})
 			BuildUtils.attachSignGui(
 				canopy,
 				Enum.NormalId.Back,
-				"ПРОДУКТЫ 24 · АПТЕКА · АВТОЗАПЧАСТИ",
-				Color3.fromRGB(32, 72, 132),
+				spec.ShopText,
+				Color3.fromRGB(28, 58, 114),
 				Color3.fromRGB(246, 248, 252),
-				Color3.fromRGB(240, 192, 48),
-				Vector2.new(640, 90)
+				Color3.fromRGB(240, 192, 52),
+				Vector2.new(640, 96)
 			)
+		else
+			-- Cozy lit Soviet entrance porch canopy (подъезд)
+			BuildUtils.createPart({
+				Name = name .. "_PorchCanopy",
+				Size = Vector3.new(5.6, 0.4, 2.0),
+				CFrame = baseCF * CFrame.new(0, 5.4, spec.Depth / 2 + 1.45),
+				Color = Color3.fromRGB(64, 68, 76),
+				Material = Enum.Material.Metal,
+				Parent = bgFolder,
+			})
+			BuildUtils.createPart({
+				Name = name .. "_PorchBulb",
+				Size = Vector3.new(1.4, 0.35, 0.6),
+				CFrame = baseCF * CFrame.new(0, 5.02, spec.Depth / 2 + 1.55),
+				Color = Color3.fromRGB(255, 224, 152),
+				Material = Enum.Material.Neon,
+				CastShadow = false,
+				Parent = bgFolder,
+			})
 		end
 
-		-- Dense window grid (~74% warmly lit for winter night atmosphere) + balconies
-		local cols = math.floor(width / 6.5)
+		-- Diverse front & back window grids with unique per-building lighting, frames, loggias, and balconies
+		local spacing = if spec.Kind == "khrushchevka" then 5.6 elseif spec.Kind == "tower" then 6.2 else 6.6
+		local cols = math.max(3, math.floor((spec.Width - 6) / spacing))
+		local xStart = -spec.Width / 2 + 4.4
+		local xStep = (spec.Width - 8.8) / math.max(1, cols - 1)
+
 		for _, zSign in { -1, 1 } do
-			for floorIdx = 1, floors do
+			for floorIdx = 1, spec.Floors do
 				for colIdx = 1, cols do
-					local xOff = -width / 2 + 3.5 + (colIdx - 1) * ((width - 7) / math.max(1, cols - 1))
-					local yPos = (floorIdx - 0.5) * floorHeight
-					local seed = (floorIdx * 7 + colIdx * 13 + (if zSign > 0 then 3 else 11))
-					local isLit = (seed % 7 ~= 0) and (seed % 5 ~= 0)
+					local xOff = xStart + (colIdx - 1) * xStep
+					-- Skip windows covered by the panel staircase glass towers or tower center spine
+					local blockedByStair = (spec.Kind == "panel")
+						and (math.abs(math.abs(xOff) - spec.Width * 0.26) < 2.1)
+					local blockedBySpine = (spec.Kind == "tower")
+						and (math.abs(xOff) < 4.4 or math.abs(xOff) > (spec.Width / 2 - 4.8))
+					if blockedByStair or blockedBySpine then
+						continue
+					end
+
+					local yPos = (floorIdx - 0.5) * floorHeight + 0.45
+					local cellHash = spec.Seed * 37
+						+ floorIdx * 17
+						+ colIdx * 29
+						+ (if zSign > 0 then 5 else 19)
+
+					-- Vary lighting density & mood uniquely per building and floor
+					local litChance = (cellHash % 10)
+					local isLit = (litChance ~= 0) and (litChance ~= 3) and (litChance ~= 7)
 					local winColor = if isLit
-						then litColors[(seed % #litColors) + 1]
+						then litColors[(cellHash % #litColors) + 1]
 						else Color3.fromRGB(28, 36, 48)
 
+					local winW = if (spec.Kind ~= "khrushchevka" and colIdx % 2 == 0) then 3.6 else 2.5
+					local winH = if spec.Kind == "tower" then 3.6 else 3.2
+					local faceZ = zSign * (spec.Depth / 2)
+
+					-- Frame proudly recessed behind glazing (zero Z-fighting!)
+					BuildUtils.createPart({
+						Name = "WinFrame",
+						Size = Vector3.new(winW + 0.45, winH + 0.45, 0.12),
+						CFrame = baseCF * CFrame.new(xOff, yPos, faceZ + zSign * 0.06),
+						Color = Color3.fromRGB(224, 228, 234),
+						Material = Enum.Material.SmoothPlastic,
+						CastShadow = false,
+						Parent = bgFolder,
+					})
 					BuildUtils.createPart({
 						Name = "Win",
-						Size = Vector3.new(3.4, 3.6, 0.25),
-						CFrame = baseCF * CFrame.new(xOff, yPos, zSign * (depth / 2 + 0.05)),
+						Size = Vector3.new(winW, winH, 0.1),
+						CFrame = baseCF * CFrame.new(xOff, yPos, faceZ + zSign * 0.17),
 						Color = winColor,
 						Material = if isLit then Enum.Material.Neon else Enum.Material.Glass,
 						CastShadow = false,
 						Parent = bgFolder,
 					})
 
-					-- Protruding balconies on upper floors (every 3rd column)
-					if floorIdx >= 2 and (colIdx % 3 == 2) then
+					-- Glazed loggias or open steel-railed balconies cleanly BELOW window sills
+					local hasBalcony = floorIdx >= 2
+						and ((spec.Kind == "panel" and (colIdx + spec.Seed) % 3 == 1)
+							or (spec.Kind == "khrushchevka" and (colIdx + floorIdx) % 4 == 2)
+							or (spec.Kind == "tower" and (colIdx % 2 == 1) and (floorIdx % 2 == 0)))
+					if hasBalcony then
 						BuildUtils.createPart({
 							Name = "Balcony",
-							Size = Vector3.new(4.6, 2.2, 1.8),
-							CFrame = baseCF * CFrame.new(xOff, yPos - 1.2, zSign * (depth / 2 + 0.9)),
-							Color = wallColor:Lerp(Color3.fromRGB(210, 214, 218), 0.25),
+							Size = Vector3.new(winW + 1.0, 1.55, 1.5),
+							CFrame = baseCF * CFrame.new(xOff, yPos - winH / 2 - 0.92, faceZ + zSign * 0.78),
+							Color = spec.AccentColor:Lerp(Color3.fromRGB(218, 222, 228), 0.35),
 							Material = Enum.Material.Concrete,
 							CastShadow = false,
 							Parent = bgFolder,
@@ -514,22 +761,273 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 				end
 			end
 		end
+
+		-- End-wall windows (-X and +X gables/sides) so no building shows blank dead slabs
+		local endCols = math.max(2, math.floor((spec.Depth - 4) / 7.5))
+		for _, xSign in { -1, 1 } do
+			for floorIdx = 2, spec.Floors do
+				for endCol = 1, endCols do
+					local zOff = -spec.Depth / 2 + 4.5 + (endCol - 1) * ((spec.Depth - 9) / math.max(1, endCols - 1))
+					if spec.Kind == "tower" and math.abs(zOff) > (spec.Depth / 2 - 5.6) then
+						continue
+					end
+					local yPos = (floorIdx - 0.5) * floorHeight + 0.45
+					local endHash = spec.Seed * 43 + floorIdx * 19 + endCol * 23 + (if xSign > 0 then 7 else 13)
+					local isLit = (endHash % 5 ~= 0) and (endHash % 8 ~= 0)
+					local winColor = if isLit
+						then litColors[(endHash % #litColors) + 1]
+						else Color3.fromRGB(28, 36, 48)
+					local faceX = xSign * (spec.Width / 2)
+
+					BuildUtils.createPart({
+						Name = "EndWinFrame",
+						Size = Vector3.new(0.12, 3.0, 2.3),
+						CFrame = baseCF * CFrame.new(faceX + xSign * 0.06, yPos, zOff),
+						Color = Color3.fromRGB(220, 224, 230),
+						Material = Enum.Material.SmoothPlastic,
+						CastShadow = false,
+						Parent = bgFolder,
+					})
+					BuildUtils.createPart({
+						Name = "EndWin",
+						Size = Vector3.new(0.1, 2.6, 1.9),
+						CFrame = baseCF * CFrame.new(faceX + xSign * 0.17, yPos, zOff),
+						Color = winColor,
+						Material = if isLit then Enum.Material.Neon else Enum.Material.Glass,
+						CastShadow = false,
+						Parent = bgFolder,
+					})
+				end
+			end
+		end
 	end
 
-	-- Surrounding 8-12 story Russian apartment skyline
-	addPanelHouse("PanelNorth_1", Vector3.new(-74, 0, -116), 0, 72, 9, Color3.fromRGB(168, 170, 174), true)
-	addPanelHouse("PanelNorth_2", Vector3.new(8, 0, -122), 0, 82, 12, Color3.fromRGB(180, 176, 168), false)
-	addPanelHouse("PanelNorth_3", Vector3.new(96, 0, -110), math.rad(-12), 68, 8, Color3.fromRGB(162, 166, 172), false)
+	-- Diverse surrounding Russian neighborhood skyline (Khrushchevkas, varied Panel houses, High-rise Towers)
+	local buildings: { BuildingSpec } = {
+		-- North horizon (directly visible across the cooperative yard)
+		{
+			Name = "BrickNorth_1",
+			Kind = "khrushchevka",
+			Center = Vector3.new(-60, 0, -112),
+			RotationY = math.rad(4),
+			Width = 60,
+			Depth = 20,
+			Floors = 5,
+			WallColor = Color3.fromRGB(142, 78, 66),
+			AccentColor = Color3.fromRGB(204, 194, 178),
+			ShopText = "ПЕКАРНЯ · ПРОДУКТЫ 24",
+			Seed = 11,
+		},
+		{
+			Name = "TowerNorth_Center",
+			Kind = "tower",
+			Center = Vector3.new(-4, 0, -132),
+			RotationY = math.rad(-2),
+			Width = 42,
+			Depth = 34,
+			Floors = 17,
+			WallColor = Color3.fromRGB(186, 182, 174),
+			AccentColor = Color3.fromRGB(64, 88, 118),
+			ShopText = "БАНК · КОФЕ С СОБОЙ",
+			Seed = 23,
+		},
+		{
+			Name = "PanelNorth_2",
+			Kind = "panel",
+			Center = Vector3.new(54, 0, -118),
+			RotationY = math.rad(-6),
+			Width = 74,
+			Depth = 24,
+			Floors = 11,
+			WallColor = Color3.fromRGB(168, 184, 198),
+			AccentColor = Color3.fromRGB(142, 158, 174),
+			ShopText = "АВТОЗАПЧАСТИ · ШИНЫ 24",
+			Seed = 37,
+		},
+		{
+			Name = "BrickNorth_East",
+			Kind = "khrushchevka",
+			Center = Vector3.new(120, 0, -104),
+			RotationY = math.rad(-18),
+			Width = 54,
+			Depth = 20,
+			Floors = 5,
+			WallColor = Color3.fromRGB(174, 150, 118),
+			AccentColor = Color3.fromRGB(122, 108, 92),
+			ShopText = nil,
+			Seed = 41,
+		},
 
-	addPanelHouse("PanelSouth_1", Vector3.new(-68, 0, 116), 0, 74, 10, Color3.fromRGB(164, 168, 174), true)
-	addPanelHouse("PanelSouth_2", Vector3.new(18, 0, 120), 0, 84, 9, Color3.fromRGB(178, 174, 166), false)
-	addPanelHouse("PanelSouth_3", Vector3.new(102, 0, 108), math.rad(14), 64, 8, Color3.fromRGB(168, 172, 176), false)
+		-- South horizon (rotated ~pi so shopfronts & porches face inward toward the ГСК)
+		{
+			Name = "PanelSouth_1",
+			Kind = "panel",
+			Center = Vector3.new(-58, 0, 118),
+			RotationY = math.pi + math.rad(3),
+			Width = 66,
+			Depth = 24,
+			Floors = 10,
+			WallColor = Color3.fromRGB(166, 178, 168),
+			AccentColor = Color3.fromRGB(136, 152, 140),
+			ShopText = "АПТЕКА 24 · ХОЗТОВАРЫ",
+			Seed = 53,
+		},
+		{
+			Name = "BrickSouth_Mid",
+			Kind = "khrushchevka",
+			Center = Vector3.new(-2, 0, 108),
+			RotationY = math.pi,
+			Width = 60,
+			Depth = 20,
+			Floors = 5,
+			WallColor = Color3.fromRGB(132, 74, 62),
+			AccentColor = Color3.fromRGB(196, 188, 172),
+			ShopText = "ПЕЛЬМЕННАЯ · КАФЕ",
+			Seed = 67,
+		},
+		{
+			Name = "TowerSouth_East",
+			Kind = "tower",
+			Center = Vector3.new(64, 0, 126),
+			RotationY = math.pi - math.rad(10),
+			Width = 40,
+			Depth = 32,
+			Floors = 15,
+			WallColor = Color3.fromRGB(178, 180, 186),
+			AccentColor = Color3.fromRGB(124, 86, 68),
+			ShopText = nil,
+			Seed = 79,
+		},
+		{
+			Name = "PanelSouth_Far",
+			Kind = "panel",
+			Center = Vector3.new(122, 0, 106),
+			RotationY = math.pi + math.rad(15),
+			Width = 62,
+			Depth = 24,
+			Floors = 9,
+			WallColor = Color3.fromRGB(184, 176, 164),
+			AccentColor = Color3.fromRGB(152, 144, 132),
+			ShopText = nil,
+			Seed = 83,
+		},
 
-	addPanelHouse("PanelWest_1", Vector3.new(-146, 0, -48), math.pi / 2, 76, 10, Color3.fromRGB(172, 170, 166), true)
-	addPanelHouse("PanelWest_2", Vector3.new(-146, 0, 46), math.pi / 2, 78, 9, Color3.fromRGB(164, 168, 172), false)
+		-- West horizon (beyond outer avenue, facing East toward the ГСК)
+		{
+			Name = "TowerWest_North",
+			Kind = "tower",
+			Center = Vector3.new(-152, 0, -56),
+			RotationY = math.pi / 2 + math.rad(6),
+			Width = 42,
+			Depth = 34,
+			Floors = 16,
+			WallColor = Color3.fromRGB(174, 178, 184),
+			AccentColor = Color3.fromRGB(112, 54, 58),
+			ShopText = nil,
+			Seed = 97,
+		},
+		{
+			Name = "PanelWest_Center",
+			Kind = "panel",
+			Center = Vector3.new(-146, 0, 10),
+			RotationY = math.pi / 2,
+			Width = 70,
+			Depth = 24,
+			Floors = 9,
+			WallColor = Color3.fromRGB(168, 174, 182),
+			AccentColor = Color3.fromRGB(134, 146, 162),
+			ShopText = "ШИНОМОНТАЖ · МАСЛА",
+			Seed = 109,
+		},
+		{
+			Name = "BrickWest_South",
+			Kind = "khrushchevka",
+			Center = Vector3.new(-142, 0, 74),
+			RotationY = math.pi / 2 - math.rad(8),
+			Width = 56,
+			Depth = 20,
+			Floors = 5,
+			WallColor = Color3.fromRGB(172, 148, 114),
+			AccentColor = Color3.fromRGB(208, 200, 186),
+			ShopText = nil,
+			Seed = 127,
+		},
 
-	addPanelHouse("PanelEast_1", Vector3.new(132, 0, -42), math.pi / 2, 72, 10, Color3.fromRGB(174, 172, 168), false)
-	addPanelHouse("PanelEast_2", Vector3.new(132, 0, 44), math.pi / 2, 74, 8, Color3.fromRGB(168, 170, 174), false)
+		-- East horizon (behind ShopKiosk & New Year Plaza, facing West toward the ГСК)
+		{
+			Name = "BrickEast_North",
+			Kind = "khrushchevka",
+			Center = Vector3.new(128, 0, -44),
+			RotationY = -math.pi / 2 - math.rad(4),
+			Width = 56,
+			Depth = 20,
+			Floors = 5,
+			WallColor = Color3.fromRGB(146, 82, 68),
+			AccentColor = Color3.fromRGB(202, 194, 180),
+			ShopText = nil,
+			Seed = 139,
+		},
+		{
+			Name = "TowerEast_Mid",
+			Kind = "tower",
+			Center = Vector3.new(146, 0, 18),
+			RotationY = -math.pi / 2,
+			Width = 40,
+			Depth = 32,
+			Floors = 15,
+			WallColor = Color3.fromRGB(186, 190, 194),
+			AccentColor = Color3.fromRGB(54, 96, 104),
+			ShopText = nil,
+			Seed = 151,
+		},
+		{
+			Name = "PanelEast_South",
+			Kind = "panel",
+			Center = Vector3.new(130, 0, 72),
+			RotationY = -math.pi / 2 + math.rad(10),
+			Width = 60,
+			Depth = 24,
+			Floors = 10,
+			WallColor = Color3.fromRGB(182, 178, 170),
+			AccentColor = Color3.fromRGB(148, 144, 136),
+			ShopText = nil,
+			Seed = 163,
+		},
+	}
+
+	for _, spec in buildings do
+		buildArchitecturalHouse(spec)
+	end
+
+	-- Boiler plant hall (здание котельной) beside the tall striped ТЭЦ chimney
+	BuildUtils.createPart({
+		Name = "BoilerPlant_Hall",
+		Size = Vector3.new(28, 15, 18),
+		Position = Vector3.new(152, 7.5, -108),
+		Color = Color3.fromRGB(108, 72, 64),
+		Material = Enum.Material.Brick,
+		Parent = bgFolder,
+	})
+	BuildUtils.createPart({
+		Name = "BoilerPlant_RoofSnow",
+		Size = Vector3.new(28.6, 0.7, 18.6),
+		Position = Vector3.new(152, 15.35, -108),
+		Color = Color3.fromRGB(204, 214, 228),
+		Material = Enum.Material.Snow,
+		CanCollide = false,
+		Parent = bgFolder,
+	})
+	for w = -9, 9, 6 do
+		BuildUtils.createPart({
+			Name = "BoilerPlant_Window",
+			Size = Vector3.new(3.6, 5.2, 0.2),
+			Position = Vector3.new(152 + w, 8.2, -98.9),
+			Color = Color3.fromRGB(255, 204, 118),
+			Material = Enum.Material.Neon,
+			CastShadow = false,
+			Parent = bgFolder,
+		})
+	end
 
 	-- Distant industrial boiler chimney (ТЭЦ / труба котельной) with rising winter steam
 	local chimneyPos = Vector3.new(165, 0, -108)
