@@ -22,6 +22,7 @@ local HudController = require(ControllersFolder:WaitForChild("HudController") ::
 local LaptopController = require(ControllersFolder:WaitForChild("LaptopController") :: ModuleScript)
 local BasementController = require(ControllersFolder:WaitForChild("BasementController") :: ModuleScript)
 local StateController = require(ControllersFolder:WaitForChild("StateController") :: ModuleScript)
+local MainMenuController = require(ControllersFolder:WaitForChild("MainMenuController") :: ModuleScript)
 
 local function safeInit(name: string, fn: () -> ())
 	local ok, err = xpcall(fn, debug.traceback)
@@ -36,3 +37,4 @@ safeInit("HudController", HudController.init)
 safeInit("LaptopController", LaptopController.init)
 safeInit("BasementController", BasementController.init)
 safeInit("StateController", StateController.init)
+safeInit("MainMenuController", MainMenuController.init)

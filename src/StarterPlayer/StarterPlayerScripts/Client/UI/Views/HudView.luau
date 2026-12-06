@@ -1510,4 +1510,11 @@ function HudView.render(model: HudRenderModel)
 	styleAutoRollToggle(model)
 end
 
+--- Shows or hides the gameplay HUD (used by MainMenuController during the intro screen).
+function HudView.setVisible(visible: boolean)
+	if screenGui then
+		screenGui.Enabled = visible
+	end
+end
+
 return HudView
