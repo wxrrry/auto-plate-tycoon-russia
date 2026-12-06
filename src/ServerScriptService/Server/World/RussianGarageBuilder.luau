@@ -11,8 +11,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local PlatesFolder = Shared:WaitForChild("Plates")
+
+local PlateModelBuilder = require(PlatesFolder:WaitForChild("PlateModelBuilder") :: ModuleScript)
+local PlateStyles = require(PlatesFolder:WaitForChild("PlateStyles") :: ModuleScript)
 local BuildUtils = require(script.Parent.BuildUtils)
-local GostPlateRenderer = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Plates"):WaitForChild("GostPlateRenderer") :: ModuleScript)
 
 local RussianGarageBuilder = {}
 
@@ -1255,7 +1259,7 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 		"FireExtinguisherBody",
 		0.34,
 		1.7,
-		origin + Vector3.new(OUTER_WIDTH / 2 - WALL_THICKNESS - 0.6, SLAB_TOP_Y + 3.2, OUTER_DEPTH / 2 - WALL_THICKNESS - 0.45),
+		origin + Vector3.new(OUTER_WIDTH / 2 - WALL_THICKNESS - 0.6, SLAB_TOP_Y + 3.2, OUTER_DEPTH / 2 - WALL_THICKNESS - 0.25),
 		Color3.fromRGB(186, 36, 34),
 		Enum.Material.Metal,
 		model
@@ -1264,7 +1268,7 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 		"FireExtinguisherNozzle",
 		0.11,
 		0.35,
-		origin + Vector3.new(OUTER_WIDTH / 2 - WALL_THICKNESS - 0.6, SLAB_TOP_Y + 4.2, OUTER_DEPTH / 2 - WALL_THICKNESS - 0.45),
+		origin + Vector3.new(OUTER_WIDTH / 2 - WALL_THICKNESS - 0.6, SLAB_TOP_Y + 4.2, OUTER_DEPTH / 2 - WALL_THICKNESS - 0.25),
 		DARK_STEEL_COLOR,
 		Enum.Material.Metal,
 		model
@@ -1295,28 +1299,36 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 	posterText.Parent = posterGui
 end
 
---- Builds 5 sections x 5 tiers x 6 slots = 150 license plate storage slots along the right wall.
+--- Builds 5 sections x 5 tiers x 2 front-facing slots = 50 license plate storage slots along the right wall.
 local function buildPlateRacks(model: Model, origin: Vector3)
 	local rackFolder = BuildUtils.getOrCreateFolder(model, "PlateStorageRacks")
 	local slotsFolder = BuildUtils.getOrCreateFolder(model, "PlateStorageSlots")
 
-	local rackX = OUTER_WIDTH / 2 - WALL_THICKNESS - 0.85 -- +10.15
+	local rackX = OUTER_WIDTH / 2 - WALL_THICKNESS - 0.85 -- +13.15 against right wall
 	local rackDepthX = 1.6
-	local sectionWidthZ = 4.2
+	local sectionWidthZ = 5.36
+	local sectionStepZ = 5.42
+	local sectionStartZ = -9.18 -- spans Z = [-11.86 .. +15.18], clear of back shelf & extinguisher
 	local sectionCount = 5
-	local tierLevels = { 1.1, 2.4, 3.7, 5.0, 6.3 }
-	local slotsPerTier = 6
-	local rackHeight = 7.2
+	local tierLevels = { 1.1, 2.45, 3.8, 5.15, 6.5 }
+	local slotsPerTier = 2
+	local rackHeight = 7.6
+
+	-- 2 large GOST plates per shelf bay facing directly into the garage (-X), 1 row deep (50 slots total)
+	local plateWidth = 2.42
+	local plateHeight = plateWidth / PlateStyles.ASPECT_RATIO
+	local slotOffsetsZ = { -1.27, 1.27 }
+	local slotX = rackX - 0.45
 
 	local samplePlates = {
-		{ Letters = "ААА", Digits = "777", Region = "77" },
-		{ Letters = "ООО", Digits = "001", Region = "97" },
-		{ Letters = "ЕКХ", Digits = "999", Region = "199" },
+		{ Letters = "ААА", Digits = "777", Region = "77", Rarity = "Legendary" },
+		{ Letters = "ООО", Digits = "001", Region = "97", Rarity = "Epic" },
+		{ Letters = "ЕКХ", Digits = "999", Region = "199", Rarity = "Rare" },
 	}
 
 	local slotIndex = 0
 	for section = 1, sectionCount do
-		local sectionZ = (section - 3) * 4.8 -- -9.6, -4.8, 0, +4.8, +9.6
+		local sectionZ = sectionStartZ + (section - 1) * sectionStepZ
 
 		-- Vertical steel posts + header label for each rack section
 		for _, xOff in { -rackDepthX / 2 + 0.08, rackDepthX / 2 - 0.08 } do
@@ -1360,28 +1372,32 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 				Parent = rackFolder,
 			})
 
-			-- 6 upright plate slots per shelf tier
+			local shelfTopY = SLAB_TOP_Y + levelY + 0.05
+			local slotY = shelfTopY + 0.042 + plateHeight / 2
+
+			-- 2 front-facing plate slots per shelf bay
 			for slotInTier = 1, slotsPerTier do
 				slotIndex += 1
-				local slotZ = sectionZ - sectionWidthZ / 2 + 0.4 + (slotInTier - 1) * 0.66
-				local slotY = SLAB_TOP_Y + levelY + 0.28
+				local slotZ = sectionZ + slotOffsetsZ[slotInTier]
+				local slotPos = origin + Vector3.new(slotX, slotY, slotZ)
+				local slotCF = CFrame.lookAt(slotPos, slotPos + Vector3.new(-1, 0, 0))
 
-				-- Small slot divider pin
+				-- Small metal display base rail slightly behind the plate so it never clips the front rim
 				BuildUtils.createPart({
-					Name = string.format("SlotRail_%03d", slotIndex),
-					Size = Vector3.new(rackDepthX - 0.25, 0.14, 0.04),
-					Position = origin + Vector3.new(rackX, SLAB_TOP_Y + levelY + 0.12, slotZ + 0.26),
+					Name = string.format("SlotStand_%03d", slotIndex),
+					Size = Vector3.new(0.14, 0.04, 2.28),
+					Position = origin + Vector3.new(slotX + 0.07, shelfTopY + 0.02, slotZ),
 					Color = Color3.fromRGB(58, 62, 68),
 					Material = Enum.Material.Metal,
 					CastShadow = false,
 					Parent = rackFolder,
 				})
 
-				-- Slot anchor marker for future plate placement system (Slot_001 .. Slot_150)
+				-- Slot anchor marker for plate placement system (Slot_001 .. Slot_050)
 				local slotMarker = BuildUtils.createPart({
 					Name = string.format("Slot_%03d", slotIndex),
-					Size = Vector3.new(1.35, 0.36, 0.08),
-					Position = origin + Vector3.new(rackX, slotY, slotZ),
+					Size = Vector3.new(plateWidth, plateHeight, 0.06),
+					CFrame = slotCF,
 					Transparency = 1,
 					CanCollide = false,
 					CastShadow = false,
@@ -1389,30 +1405,22 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 				})
 				slotMarker:SetAttribute("SlotIndex", slotIndex)
 
-				-- Populate first 3 slots with sample Russian plates so the rack looks alive
+				-- Populate first 3 slots with authentic sample Russian GOST plates when unowned
 				local sample = samplePlates[slotIndex]
 				if sample then
-					local platePart = BuildUtils.createPart({
-						Name = string.format("SamplePlate_%03d", slotIndex),
-						Size = Vector3.new(1.35, 0.36, 0.07),
-						Position = origin + Vector3.new(rackX, slotY, slotZ),
-						Color = Color3.fromRGB(238, 240, 242),
-						Material = Enum.Material.SmoothPlastic,
-						Parent = rackFolder,
-					})
-					local pGui = Instance.new("SurfaceGui")
-					pGui.Face = Enum.NormalId.Front
-					pGui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-					pGui.CanvasSize = Vector2.new(460, 110)
-					pGui.Parent = platePart
-
-					local pBg = Instance.new("Frame")
-					pBg.Size = UDim2.fromScale(1, 1)
-					pBg.BackgroundColor3 = Color3.fromRGB(244, 246, 250)
-					pBg.BorderSizePixel = 0
-					pBg.Parent = pGui
-					GostPlateRenderer.populateInto(pBg, sample.Letters, sample.Digits, sample.Region, {
-						useScaleLayout = true,
+					PlateModelBuilder.build({
+						name = string.format("SamplePlate_%03d", slotIndex),
+						letters = sample.Letters,
+						digits = sample.Digits,
+						region = sample.Region,
+						rarity = sample.Rarity,
+						width = plateWidth,
+						thickness = 0.06,
+						cframe = slotCF,
+						includeBolts = true,
+						highDetail = true,
+						emitPointLight = false,
+						parent = rackFolder,
 					})
 				end
 			end
@@ -1754,6 +1762,9 @@ local function buildWallPlateMounts(model: Model, origin: Vector3)
 	local wallFolder = BuildUtils.getOrCreateFolder(model, "WallPlateMounts")
 	local wallX = -OUTER_WIDTH / 2 + WALL_THICKNESS + 0.06 -- -13.94
 
+	local wallPlateWidth = 4.35
+	local wallPlateHeight = wallPlateWidth / PlateStyles.ASPECT_RATIO
+
 	-- Overhead gallery light bar & title header above the 6 showcase mounts
 	BuildUtils.createPart({
 		Name = "GalleryLightHood",
@@ -1804,10 +1815,10 @@ local function buildWallPlateMounts(model: Model, origin: Vector3)
 		for _, posZ in colZPositions do
 			slotIndex += 1
 
-			-- Backing plaque on the wall
+			-- Backing plaque on the wall (matched to GOST 520:112 proportions)
 			BuildUtils.createPart({
 				Name = string.format("WallPlaque_%d", slotIndex),
-				Size = Vector3.new(0.1, 1.38, 4.45),
+				Size = Vector3.new(0.1, wallPlateHeight + 0.34, wallPlateWidth + 0.36),
 				Position = origin + Vector3.new(wallX, posY, posZ),
 				Color = Color3.fromRGB(48, 44, 40),
 				Material = Enum.Material.Wood,
@@ -1817,7 +1828,7 @@ local function buildWallPlateMounts(model: Model, origin: Vector3)
 			-- Inner mount slot (anchor for hanging a custom/favorite license plate)
 			local mountSlot = BuildUtils.createPart({
 				Name = string.format("WallSlot_%d", slotIndex),
-				Size = Vector3.new(0.08, 1.02, 4.1),
+				Size = Vector3.new(0.08, wallPlateHeight, wallPlateWidth),
 				Position = origin + Vector3.new(wallX + 0.06, posY, posZ),
 				Color = Color3.fromRGB(64, 68, 74),
 				Material = Enum.Material.SmoothPlastic,
@@ -1954,12 +1965,25 @@ function RussianGarageBuilder.setSamplePlatesVisible(model: Model, visible: bool
 		return
 	end
 	for _, child in racks:GetChildren() do
-		if child:IsA("BasePart") and string.sub(child.Name, 1, 12) == "SamplePlate_" then
-			child.Transparency = if visible then 0 else 1
-			child.CanCollide = visible
-			local gui = child:FindFirstChildOfClass("SurfaceGui")
-			if gui then
-				gui.Enabled = visible
+		if string.sub(child.Name, 1, 12) == "SamplePlate_" then
+			if child:IsA("Model") then
+				for _, desc in child:GetDescendants() do
+					if desc:IsA("BasePart") then
+						desc.CanCollide = false
+						if desc:GetAttribute("PlateCanvas") ~= true then
+							desc.Transparency = if visible then 0 else 1
+						end
+					elseif desc:IsA("SurfaceGui") or desc:IsA("PointLight") then
+						desc.Enabled = visible
+					end
+				end
+			elseif child:IsA("BasePart") then
+				child.Transparency = if visible then 0 else 1
+				child.CanCollide = visible
+				local gui = child:FindFirstChildOfClass("SurfaceGui")
+				if gui then
+					gui.Enabled = visible
+				end
 			end
 		end
 	end

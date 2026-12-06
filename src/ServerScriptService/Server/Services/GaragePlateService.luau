@@ -14,9 +14,8 @@ local ConfigFolder = Shared:WaitForChild("Config")
 local PlatesFolder = Shared:WaitForChild("Plates")
 
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
-local PlateConfig = require(ConfigFolder:WaitForChild("PlateConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
-local GostPlateRenderer = require(PlatesFolder:WaitForChild("GostPlateRenderer") :: ModuleScript)
+local PlateModelBuilder = require(PlatesFolder:WaitForChild("PlateModelBuilder") :: ModuleScript)
 
 local ServerFolder = script.Parent.Parent
 local ServicesFolder = ServerFolder:WaitForChild("Services")
@@ -44,34 +43,6 @@ local function getOrCreateMountedFolder(garage: Model): Folder
 	folder.Name = MOUNTED_FOLDER_NAME
 	folder.Parent = garage
 	return folder
-end
-
-local function createPlateSurfaceGui(
-	part: BasePart,
-	face: Enum.NormalId,
-	plate: PlateRecord,
-	rarityColor: Color3,
-	isWallMount: boolean
-)
-	local gui = Instance.new("SurfaceGui")
-	gui.Adornee = part
-	gui.Face = face
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	gui.CanvasSize = Vector2.new(460, 110)
-	gui.LightInfluence = if isWallMount then 0.1 else 0.15
-	gui.Parent = part
-
-	local bg = Instance.new("Frame")
-	bg.Name = "GostPlateSurface"
-	bg.Size = UDim2.fromScale(1, 1)
-	bg.BackgroundColor3 = Color3.fromRGB(244, 246, 250)
-	bg.BorderSizePixel = 0
-	bg.Parent = gui
-
-	GostPlateRenderer.populateInto(bg, plate.letters, plate.digits, plate.region, {
-		useScaleLayout = true,
-		rarityBorderColor = if isWallMount then rarityColor else nil,
-	})
 end
 
 local function setWallPlaceholderVisible(garage: Model, slotIndex: number, visible: boolean)
@@ -113,7 +84,6 @@ local function renderSingleSlot(garage: Model, slotKind: SlotKind, slotIndex: nu
 	clearSingleSlot(garage, slotKind, slotIndex)
 
 	local mountedFolder = getOrCreateMountedFolder(garage)
-	local rarityColor = PlateConfig.RARITY_COLORS[plate.rarity] or Color3.fromRGB(24, 24, 28)
 
 	if slotKind == "Rack" then
 		local slotsFolder = garage:FindFirstChild("PlateStorageSlots")
@@ -122,20 +92,22 @@ local function renderSingleSlot(garage: Model, slotKind: SlotKind, slotIndex: nu
 			return
 		end
 
-		local platePart = Instance.new("Part")
-		platePart.Name = getMountedName("Rack", slotIndex)
-		platePart.Size = Vector3.new(1.35, 0.36, 0.07)
-		platePart.CFrame = slotPart.CFrame
-		platePart.Color = Color3.fromRGB(242, 244, 248)
-		platePart.Material = Enum.Material.SmoothPlastic
-		platePart.Anchored = true
-		platePart.CanCollide = false
-		platePart.CastShadow = false
-		platePart:SetAttribute("PlateId", plate.id)
-
-		createPlateSurfaceGui(platePart, Enum.NormalId.Front, plate, rarityColor, false)
-		createPlateSurfaceGui(platePart, Enum.NormalId.Back, plate, rarityColor, false)
-		platePart.Parent = mountedFolder
+		local plateModel = PlateModelBuilder.build({
+			name = getMountedName("Rack", slotIndex),
+			letters = plate.letters,
+			digits = plate.digits,
+			region = plate.region,
+			rarity = plate.rarity,
+			plateType = plate.plateType,
+			width = 2.42,
+			thickness = 0.06,
+			cframe = slotPart.CFrame,
+			includeBolts = true,
+			highDetail = true,
+			emitPointLight = false,
+			parent = mountedFolder,
+		})
+		plateModel:SetAttribute("PlateId", plate.id)
 	else
 		local wallMounts = garage:FindFirstChild("WallPlateMounts")
 		local wallSlot = if wallMounts then wallMounts:FindFirstChild(string.format("WallSlot_%d", slotIndex)) else nil
@@ -145,19 +117,24 @@ local function renderSingleSlot(garage: Model, slotKind: SlotKind, slotIndex: nu
 
 		setWallPlaceholderVisible(garage, slotIndex, false)
 
-		local platePart = Instance.new("Part")
-		platePart.Name = getMountedName("Wall", slotIndex)
-		platePart.Size = Vector3.new(0.07, 1.02, 4.1)
-		platePart.CFrame = wallSlot.CFrame * CFrame.new(0.06, 0, 0)
-		platePart.Color = Color3.fromRGB(242, 244, 248)
-		platePart.Material = Enum.Material.SmoothPlastic
-		platePart.Anchored = true
-		platePart.CanCollide = false
-		platePart.CastShadow = false
-		platePart:SetAttribute("PlateId", plate.id)
-
-		createPlateSurfaceGui(platePart, Enum.NormalId.Right, plate, rarityColor, true)
-		platePart.Parent = mountedFolder
+		local wallCF = CFrame.lookAt(wallSlot.Position, wallSlot.Position + wallSlot.CFrame.RightVector)
+			* CFrame.new(0, 0, -0.085)
+		local plateModel = PlateModelBuilder.build({
+			name = getMountedName("Wall", slotIndex),
+			letters = plate.letters,
+			digits = plate.digits,
+			region = plate.region,
+			rarity = plate.rarity,
+			plateType = plate.plateType,
+			width = 4.35,
+			thickness = 0.075,
+			cframe = wallCF,
+			includeBolts = true,
+			highDetail = true,
+			emitPointLight = true,
+			parent = mountedFolder,
+		})
+		plateModel:SetAttribute("PlateId", plate.id)
 	end
 end
 

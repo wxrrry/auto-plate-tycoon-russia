@@ -12,8 +12,8 @@ ProfileConfig.DATASTORE_NAME = "AutoPlateTycoon_ProfileStore_v1"
 ProfileConfig.STARTING_LEVEL = 1
 ProfileConfig.STARTING_XP = 0
 
--- Must match RussianGarageBuilder rack (150) and wall plaque (6) capacities
-ProfileConfig.MAX_RACK_SLOTS = 150
+-- Must match RussianGarageBuilder rack (50 facing slots: 5 bays x 5 shelves x 2) and wall plaque (6) capacities
+ProfileConfig.MAX_RACK_SLOTS = 50
 ProfileConfig.MAX_WALL_SLOTS = 6
 ProfileConfig.MAX_COLLECTION_SIZE = 200
 

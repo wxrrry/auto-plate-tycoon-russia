@@ -13,10 +13,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local PlatesFolder = Shared:WaitForChild("Plates")
+local PlateModelBuilder = require(PlatesFolder:WaitForChild("PlateModelBuilder") :: ModuleScript)
+
 local BuildUtils = require(script.Parent.BuildUtils)
 local CityAndNatureBuilder = require(script.Parent.CityAndNatureBuilder)
 local RussianGarageBuilder = require(script.Parent.RussianGarageBuilder)
-local GostPlateRenderer = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Plates"):WaitForChild("GostPlateRenderer") :: ModuleScript)
 
 local CooperativeBuilder = {}
 
@@ -551,9 +554,9 @@ local function buildParkedCar(
 	origin: Vector3,
 	rotationY: number,
 	bodyColor: Color3,
-	letters: string,
-	digits: string,
-	region: string
+	plateLetters: string,
+	plateDigits: string,
+	plateRegion: string
 )
 	local carModel = Instance.new("Model")
 	carModel.Name = name
@@ -646,31 +649,21 @@ local function buildParkedCar(
 			Parent = carModel,
 		})
 	end
-	-- License plates front & back (1:1 GOST R 50577)
+	-- Authentic GOST R 50577-2018 license plates front (+Z) & rear (-Z)
 	for _, zSign in { -1, 1 } do
-		local plate = BuildUtils.createPart({
-			Name = "CarLicensePlate",
-			Size = Vector3.new(2.05, 0.48, 0.08),
-			CFrame = cf * CFrame.new(0, 1.55, zSign * 7.05),
-			Color = Color3.fromRGB(244, 246, 250),
-			Material = Enum.Material.SmoothPlastic,
-			Parent = carModel,
-		})
-		local pGui = Instance.new("SurfaceGui")
-		pGui.Adornee = plate
-		pGui.Face = if zSign > 0 then Enum.NormalId.Back else Enum.NormalId.Front
-		pGui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-		pGui.CanvasSize = Vector2.new(460, 110)
-		pGui.LightInfluence = 0.2
-		pGui.Parent = plate
-
-		local pBg = Instance.new("Frame")
-		pBg.Size = UDim2.fromScale(1, 1)
-		pBg.BackgroundColor3 = Color3.fromRGB(244, 246, 250)
-		pBg.BorderSizePixel = 0
-		pBg.Parent = pGui
-		GostPlateRenderer.populateInto(pBg, letters, digits, region, {
-			useScaleLayout = true,
+		local rotY = if zSign > 0 then math.pi else 0
+		PlateModelBuilder.build({
+			name = if zSign > 0 then "CarLicensePlateFront" else "CarLicensePlateRear",
+			letters = plateLetters,
+			digits = plateDigits,
+			region = plateRegion,
+			width = 2.55,
+			thickness = 0.06,
+			cframe = cf * CFrame.new(0, 1.74, zSign * 6.84) * CFrame.Angles(0, rotY, 0),
+			includeBolts = true,
+			highDetail = true,
+			emitPointLight = false,
+			parent = carModel,
 		})
 	end
 	-- 4 Cylindrical Wheels + alloy rims
