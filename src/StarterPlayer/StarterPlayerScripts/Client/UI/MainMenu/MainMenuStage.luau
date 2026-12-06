@@ -374,11 +374,13 @@ local function spawnPlayerAvatar(parent: Instance): Model
 
 	avatar.Name = "MenuHeroAvatar"
 
-	-- Remove scripts/sounds/forcefields inside the display avatar so it stays purely visual
+	-- Remove scripts/sounds/forcefields/animators inside the display avatar so it stays purely visual
+	-- Anchor every BasePart so our deterministic Forward Kinematics (FK) solver drives the pose cleanly every frame
 	for _, desc in avatar:GetDescendants() do
-		if desc:IsA("LuaSourceContainer") or desc:IsA("Sound") or desc:IsA("ForceField") then
+		if desc:IsA("LuaSourceContainer") or desc:IsA("Sound") or desc:IsA("ForceField") or desc:IsA("Animator") then
 			desc:Destroy()
 		elseif desc:IsA("BasePart") then
+			desc.Anchored = true
 			desc.CanCollide = false
 			desc.CanTouch = false
 			desc.CanQuery = false
@@ -389,17 +391,103 @@ local function spawnPlayerAvatar(parent: Instance): Model
 	if humanoid then
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 		humanoid.AutoRotate = false
-		humanoid.PlatformStand = false
+		humanoid.EvaluateStateMachine = false
 	end
 
 	local hrp = avatar:FindFirstChild("HumanoidRootPart")
 	if hrp and hrp:IsA("BasePart") then
 		avatar.PrimaryPart = hrp
-		hrp.Anchored = true
 	end
 
 	avatar.Parent = parent
 	return avatar
+end
+
+type JointLink = {
+	joint: JointInstance,
+	isMotor: boolean,
+	part0: BasePart,
+	part1: BasePart,
+}
+
+--- Collects all Motor6D and Weld joints in topological order starting from `rootPart`
+--- so we can deterministically solve all limb & accessory CFrames without relying on physics.
+local function buildRigFKOrder(model: Model, rootPart: BasePart): { JointLink }
+	local byPart: { [BasePart]: { JointInstance } } = {}
+	for _, desc in model:GetDescendants() do
+		if desc:IsA("Motor6D") or desc:IsA("Weld") then
+			local p0 = desc.Part0
+			local p1 = desc.Part1
+			if p0 and p1 and p0 ~= p1 then
+				if not byPart[p0] then
+					byPart[p0] = {}
+				end
+				table.insert(byPart[p0], desc)
+				if not byPart[p1] then
+					byPart[p1] = {}
+				end
+				table.insert(byPart[p1], desc)
+			end
+		end
+	end
+
+	local ordered: { JointLink } = {}
+	local visited: { [BasePart]: boolean } = { [rootPart] = true }
+	local queue: { BasePart } = { rootPart }
+	local head = 1
+
+	while head <= #queue do
+		local current = queue[head]
+		head += 1
+		local joints = byPart[current]
+		if joints then
+			for _, j in joints do
+				local p0 = j.Part0
+				local p1 = j.Part1
+				if p0 and p1 then
+					if p0 == current and not visited[p1] then
+						visited[p1] = true
+						table.insert(ordered, {
+							joint = j,
+							isMotor = j:IsA("Motor6D"),
+							part0 = p0,
+							part1 = p1,
+						})
+						table.insert(queue, p1)
+					elseif p1 == current and not visited[p0] then
+						-- Reverse weld direction (common for some AccessoryWelds where Part0 = Handle, Part1 = Head)
+						visited[p0] = true
+						table.insert(ordered, {
+							joint = j,
+							isMotor = false,
+							part0 = p1,
+							part1 = p0,
+						})
+						table.insert(queue, p0)
+					end
+				end
+			end
+		end
+	end
+
+	return ordered
+end
+
+local function solveRigFK(ordered: { JointLink })
+	for _, link in ordered do
+		local j = link.joint
+		if j.Part0 == link.part0 then
+			if link.isMotor then
+				local motor = j :: Motor6D
+				link.part1.CFrame = link.part0.CFrame * motor.C0 * motor.Transform * motor.C1:Inverse()
+			else
+				link.part1.CFrame = link.part0.CFrame * j.C0 * j.C1:Inverse()
+			end
+		else
+			-- Reversed weld: Part0 = child, Part1 = parent
+			link.part1.CFrame = link.part0.CFrame * j.C1 * j.C0:Inverse()
+		end
+	end
 end
 
 local function findMotor(model: Model, motorName: string): Motor6D?
@@ -541,6 +629,19 @@ function MainMenuStage.create(): StageHandle
 	sparkles.LightEmission = 0.9
 	sparkles.Parent = sparkleAnchor
 
+	-- Build deterministic FK traversal order from HumanoidRootPart
+	local hrpPart = avatar:FindFirstChild("HumanoidRootPart")
+	local rigOrder: { JointLink } = if hrpPart and hrpPart:IsA("BasePart")
+		then buildRigFKOrder(avatar, hrpPart)
+		else {}
+
+	-- Reset any inherited Motor6D.Transform to identity so our procedural pose is clean
+	for _, link in rigOrder do
+		if link.isMotor then
+			(link.joint :: Motor6D).Transform = CFrame.identity
+		end
+	end
+
 	local lastPlatePos = plateBaseCF.Position
 
 	local function computeHandHeldPlateCFrame(elapsed: number, breathe: number, gentleSway: number, lift: number): CFrame
@@ -562,11 +663,17 @@ function MainMenuStage.create(): StageHandle
 				local zAxisRaw = xAxis:Cross(worldUp)
 				if zAxisRaw.Magnitude > 0.01 then
 					local zAxis = zAxisRaw.Unit
+					-- Ensure plate front (-zAxis) always faces forward away from the avatar (toward camera)
+					if hrpPart and hrpPart:IsA("BasePart") then
+						if (-zAxis):Dot(hrpPart.CFrame.LookVector) < 0 then
+							xAxis = -xAxis
+							zAxis = -zAxis
+						end
+					end
 					local yAxis = zAxis:Cross(xAxis).Unit
-					-- LookVector = -zAxis points forward from the avatar toward the camera
 					local forwardDir = -zAxis
-					local centerPos = (leftPalm + rightPalm) * 0.5 + forwardDir * 0.07
-					local tilt = CFrame.Angles(math.rad(-5 + breathe * 1.1 - lift * 6), 0, 0)
+					local centerPos = (leftPalm + rightPalm) * 0.5 + forwardDir * 0.14
+					local tilt = CFrame.Angles(math.rad(-4 + breathe * 1.2 - lift * 6), 0, 0)
 					return CFrame.fromMatrix(centerPos, xAxis, yAxis, zAxis) * tilt
 				end
 			end
@@ -583,59 +690,62 @@ function MainMenuStage.create(): StageHandle
 	end
 
 	local function applyJointPose(elapsed: number, transitionAlpha: number)
-		local breathe = math.sin(elapsed * 1.8)
-		local gentleSway = math.sin(elapsed * 0.95)
-		local lift = transitionAlpha * 0.26
+		local breathe = math.sin(elapsed * 1.9)
+		local gentleSway = math.sin(elapsed * 1.05)
+		local lift = transitionAlpha * 0.32
 
 		-- R15 arms reaching forward & elbows bent so both palms grip the left/right edges of А777АА 77
 		if r15RightShoulder and baseC0[r15RightShoulder] then
 			r15RightShoulder.C0 = baseC0[r15RightShoulder]
 				* CFrame.Angles(
-					math.rad(46 + breathe * 1.8 + lift * 62),
-					math.rad(-10 + gentleSway * 1.6),
-					math.rad(6)
+					math.rad(54 + breathe * 2.2 + lift * 65),
+					math.rad(12 + gentleSway * 1.8),
+					math.rad(-4)
 				)
 		end
 		if r15LeftShoulder and baseC0[r15LeftShoulder] then
 			r15LeftShoulder.C0 = baseC0[r15LeftShoulder]
 				* CFrame.Angles(
-					math.rad(46 + breathe * 1.8 + lift * 62),
-					math.rad(10 + gentleSway * 1.6),
-					math.rad(-6)
+					math.rad(54 + breathe * 2.2 + lift * 65),
+					math.rad(-12 + gentleSway * 1.8),
+					math.rad(4)
 				)
 		end
 		if r15RightElbow and baseC0[r15RightElbow] then
-			r15RightElbow.C0 = baseC0[r15RightElbow] * CFrame.Angles(math.rad(56 + lift * 16), 0, 0)
+			r15RightElbow.C0 = baseC0[r15RightElbow] * CFrame.Angles(math.rad(52 + breathe * 1.5 + lift * 14), 0, 0)
 		end
 		if r15LeftElbow and baseC0[r15LeftElbow] then
-			r15LeftElbow.C0 = baseC0[r15LeftElbow] * CFrame.Angles(math.rad(56 + lift * 16), 0, 0)
+			r15LeftElbow.C0 = baseC0[r15LeftElbow] * CFrame.Angles(math.rad(52 + breathe * 1.5 + lift * 14), 0, 0)
 		end
 		if r15RightWrist and baseC0[r15RightWrist] then
-			r15RightWrist.C0 = baseC0[r15RightWrist] * CFrame.Angles(math.rad(-6), math.rad(22), 0)
+			r15RightWrist.C0 = baseC0[r15RightWrist] * CFrame.Angles(math.rad(-8), math.rad(18), 0)
 		end
 		if r15LeftWrist and baseC0[r15LeftWrist] then
-			r15LeftWrist.C0 = baseC0[r15LeftWrist] * CFrame.Angles(math.rad(-6), math.rad(-22), 0)
+			r15LeftWrist.C0 = baseC0[r15LeftWrist] * CFrame.Angles(math.rad(-8), math.rad(-18), 0)
 		end
 		if r15Waist and baseC0[r15Waist] then
 			r15Waist.C0 = baseC0[r15Waist]
-				* CFrame.Angles(math.rad(breathe * 1.1 - lift * 6), math.rad(gentleSway * 2.2), 0)
+				* CFrame.Angles(math.rad(breathe * 1.4 - lift * 6), math.rad(gentleSway * 2.8), 0)
 		end
 
 		-- R6 arms fallback
 		if r6RightShoulder and baseC0[r6RightShoulder] then
 			r6RightShoulder.C0 = baseC0[r6RightShoulder]
-				* CFrame.Angles(0, math.rad(-14), math.rad(72 + breathe * 2 + lift * 52))
+				* CFrame.Angles(0, math.rad(-14), math.rad(78 + breathe * 2.4 + lift * 52))
 		end
 		if r6LeftShoulder and baseC0[r6LeftShoulder] then
 			r6LeftShoulder.C0 = baseC0[r6LeftShoulder]
-				* CFrame.Angles(0, math.rad(14), math.rad(-72 - breathe * 2 - lift * 52))
+				* CFrame.Angles(0, math.rad(14), math.rad(-78 - breathe * 2.4 - lift * 52))
 		end
 
 		-- Subtle proud head look toward camera
 		if neckMotor and baseC0[neckMotor] then
 			neckMotor.C0 = baseC0[neckMotor]
-				* CFrame.Angles(math.rad(-2 + breathe * 1.2 + lift * 10), math.rad(-8 + gentleSway * 3.5), 0)
+				* CFrame.Angles(math.rad(-2 + breathe * 1.6 + lift * 10), math.rad(-8 + gentleSway * 4.2), 0)
 		end
+
+		-- Deterministically solve all limb & accessory world CFrames before reading hand positions
+		solveRigFK(rigOrder)
 
 		-- Lock 3D А777АА 77 plate directly between the character's left and right hands
 		local livePlateCF = computeHandHeldPlateCFrame(elapsed, breathe, gentleSway, lift)
