@@ -233,40 +233,12 @@ function MainMenuView.mount(onPlayClicked: () -> ()): MenuViewHandle
 		parent = contentPanel,
 	})
 
-	-- Legendary showcase strip ("А 777 АА | 77")
-	local plateTag = Instance.new("Frame")
-	plateTag.Name = "HeroPlateTag"
-	plateTag.Size = UDim2.new(0, 310, 0, 44)
-	plateTag.BackgroundColor3 = Color3.fromRGB(24, 32, 46)
-	plateTag.BackgroundTransparency = 0.12
-	plateTag.BorderSizePixel = 0
-	plateTag.LayoutOrder = 5
-	Theme.addCorner(plateTag, Theme.Radii.Medium)
-	Theme.addStroke(plateTag, Theme.Colors.AccentAmber, 1.4, 0.2)
-	plateTag.Parent = contentPanel
-
-	local tagPad = Instance.new("UIPadding")
-	tagPad.PaddingLeft = UDim.new(0, 14)
-	tagPad.PaddingRight = UDim.new(0, 14)
-	tagPad.Parent = plateTag
-
-	local tagLabel = Instance.new("TextLabel")
-	tagLabel.Name = "PlateNumberText"
-	tagLabel.Size = UDim2.fromScale(1, 1)
-	tagLabel.BackgroundTransparency = 1
-	tagLabel.Font = Theme.Fonts.Bold
-	tagLabel.Text = "А 777 АА  |  77   ·   ЛЕГЕНДАРНЫЙ"
-	tagLabel.TextSize = 14
-	tagLabel.TextColor3 = Theme.Colors.AccentAmber
-	tagLabel.TextXAlignment = Enum.TextXAlignment.Left
-	tagLabel.Parent = plateTag
-
 	-- Spacer
 	local spacer = Instance.new("Frame")
 	spacer.Name = "Spacer"
-	spacer.Size = UDim2.new(1, 0, 0, 4)
+	spacer.Size = UDim2.new(1, 0, 0, 6)
 	spacer.BackgroundTransparency = 1
-	spacer.LayoutOrder = 6
+	spacer.LayoutOrder = 5
 	spacer.Parent = contentPanel
 
 	-- Primary CTA button: "НАЧАТЬ ИГРУ"
@@ -278,7 +250,7 @@ function MainMenuView.mount(onPlayClicked: () -> ()): MenuViewHandle
 		textColor = Theme.Colors.TextPrimary,
 		borderColor = Theme.Colors.AccentAmber,
 		textSize = 20,
-		layoutOrder = 7,
+		layoutOrder = 6,
 		cornerRadius = Theme.Radii.Large,
 	})
 	playBtnHandle.button.Parent = contentPanel
@@ -298,7 +270,7 @@ function MainMenuView.mount(onPlayClicked: () -> ()): MenuViewHandle
 		textSize = 13,
 		color = Theme.Colors.TextMuted,
 		size = UDim2.new(1, 0, 0, 22),
-		layoutOrder = 8,
+		layoutOrder = 7,
 		parent = contentPanel,
 	})
 

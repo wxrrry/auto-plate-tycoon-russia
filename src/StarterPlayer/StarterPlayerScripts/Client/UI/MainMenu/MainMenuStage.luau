@@ -469,9 +469,29 @@ function MainMenuStage.create(): StageHandle
 		end
 	end
 
-	-- Compute world anchor in front of character chest for the 3D "А 777 АА 77" plate
+	-- Resolve real hand parts (R15 LeftHand/RightHand, or R6 Left Arm/Right Arm)
+	local leftHandPart: BasePart? = nil
+	local rightHandPart: BasePart? = nil
+	local isR6Hands = false
+
+	local r15LH = avatar:FindFirstChild("LeftHand")
+	local r15RH = avatar:FindFirstChild("RightHand")
+	if r15LH and r15LH:IsA("BasePart") and r15RH and r15RH:IsA("BasePart") then
+		leftHandPart = r15LH
+		rightHandPart = r15RH
+	else
+		local r6LA = avatar:FindFirstChild("Left Arm")
+		local r6RA = avatar:FindFirstChild("Right Arm")
+		if r6LA and r6LA:IsA("BasePart") and r6RA and r6RA:IsA("BasePart") then
+			leftHandPart = r6LA
+			rightHandPart = r6RA
+			isR6Hands = true
+		end
+	end
+
+	-- Compute initial world anchor in front of character chest for the 3D "А 777 АА 77" plate
 	local chestY = STAGE_ORIGIN.Y + 3.22
-	local plateBaseCF = CFrame.new(standPos.X - 0.14, chestY, standPos.Z + 1.18)
+	local plateBaseCF = CFrame.new(standPos.X - 0.14, chestY, standPos.Z + 1.12)
 		* CFrame.Angles(math.rad(-4), math.rad(180 - 12), 0)
 
 	local heroPlate = PlateModelBuilder.build({
@@ -480,7 +500,7 @@ function MainMenuStage.create(): StageHandle
 		digits = "777",
 		region = "77",
 		rarity = "Legendary",
-		width = 2.08,
+		width = 1.88,
 		thickness = 0.055,
 		highDetail = true,
 		emitPointLight = true,
@@ -491,7 +511,7 @@ function MainMenuStage.create(): StageHandle
 	-- Golden dust sparkles around the legendary А777АА 77 plate
 	local sparkleAnchor = makePart({
 		name = "PlateSparkleAnchor",
-		size = Vector3.new(2.1, 0.55, 0.25),
+		size = Vector3.new(1.9, 0.50, 0.25),
 		cframe = plateBaseCF,
 		color = Color3.fromRGB(255, 220, 120),
 		material = Enum.Material.SmoothPlastic,
@@ -521,39 +541,80 @@ function MainMenuStage.create(): StageHandle
 	sparkles.LightEmission = 0.9
 	sparkles.Parent = sparkleAnchor
 
+	local lastPlatePos = plateBaseCF.Position
+
+	local function computeHandHeldPlateCFrame(elapsed: number, breathe: number, gentleSway: number, lift: number): CFrame
+		if leftHandPart and rightHandPart and leftHandPart.Parent and rightHandPart.Parent then
+			local leftPalm: Vector3
+			local rightPalm: Vector3
+			if isR6Hands then
+				leftPalm = (leftHandPart.CFrame * CFrame.new(0, -0.82, 0)).Position
+				rightPalm = (rightHandPart.CFrame * CFrame.new(0, -0.82, 0)).Position
+			else
+				leftPalm = leftHandPart.Position
+				rightPalm = rightHandPart.Position
+			end
+
+			local spanVec = rightPalm - leftPalm
+			if spanVec.Magnitude > 0.35 then
+				local xAxis = spanVec.Unit
+				local worldUp = Vector3.new(0, 1, 0)
+				local zAxisRaw = xAxis:Cross(worldUp)
+				if zAxisRaw.Magnitude > 0.01 then
+					local zAxis = zAxisRaw.Unit
+					local yAxis = zAxis:Cross(xAxis).Unit
+					-- LookVector = -zAxis points forward from the avatar toward the camera
+					local forwardDir = -zAxis
+					local centerPos = (leftPalm + rightPalm) * 0.5 + forwardDir * 0.07
+					local tilt = CFrame.Angles(math.rad(-5 + breathe * 1.1 - lift * 6), 0, 0)
+					return CFrame.fromMatrix(centerPos, xAxis, yAxis, zAxis) * tilt
+				end
+			end
+		end
+
+		-- Fallback if avatar has no standard hand parts
+		local plateBobY = breathe * 0.032 + lift * 1.05
+		local plateBobZ = lift * 0.28
+		local plateYaw = math.rad(180 - 12 + gentleSway * 4.5)
+		local platePitch = math.rad(-4 + breathe * 1.4 - lift * 8)
+		local plateRoll = math.rad(math.sin(elapsed * 0.7) * 1.2)
+		return CFrame.new(standPos.X - 0.14, chestY + plateBobY, standPos.Z + 1.12 + plateBobZ)
+			* CFrame.Angles(platePitch, plateYaw, plateRoll)
+	end
+
 	local function applyJointPose(elapsed: number, transitionAlpha: number)
 		local breathe = math.sin(elapsed * 1.8)
 		local gentleSway = math.sin(elapsed * 0.95)
-		local lift = transitionAlpha * 0.24
+		local lift = transitionAlpha * 0.26
 
-		-- R15 arms reaching forward to cradle left & right edges of the А777АА 77 plate
+		-- R15 arms reaching forward & elbows bent so both palms grip the left/right edges of А777АА 77
 		if r15RightShoulder and baseC0[r15RightShoulder] then
 			r15RightShoulder.C0 = baseC0[r15RightShoulder]
 				* CFrame.Angles(
-					math.rad(52 + breathe * 1.8 + lift * 62),
-					math.rad(-14 + gentleSway * 1.5),
-					math.rad(-12)
+					math.rad(46 + breathe * 1.8 + lift * 62),
+					math.rad(-10 + gentleSway * 1.6),
+					math.rad(6)
 				)
 		end
 		if r15LeftShoulder and baseC0[r15LeftShoulder] then
 			r15LeftShoulder.C0 = baseC0[r15LeftShoulder]
 				* CFrame.Angles(
-					math.rad(52 + breathe * 1.8 + lift * 62),
-					math.rad(14 + gentleSway * 1.5),
-					math.rad(12)
+					math.rad(46 + breathe * 1.8 + lift * 62),
+					math.rad(10 + gentleSway * 1.6),
+					math.rad(-6)
 				)
 		end
 		if r15RightElbow and baseC0[r15RightElbow] then
-			r15RightElbow.C0 = baseC0[r15RightElbow] * CFrame.Angles(math.rad(46 + lift * 18), 0, 0)
+			r15RightElbow.C0 = baseC0[r15RightElbow] * CFrame.Angles(math.rad(56 + lift * 16), 0, 0)
 		end
 		if r15LeftElbow and baseC0[r15LeftElbow] then
-			r15LeftElbow.C0 = baseC0[r15LeftElbow] * CFrame.Angles(math.rad(46 + lift * 18), 0, 0)
+			r15LeftElbow.C0 = baseC0[r15LeftElbow] * CFrame.Angles(math.rad(56 + lift * 16), 0, 0)
 		end
 		if r15RightWrist and baseC0[r15RightWrist] then
-			r15RightWrist.C0 = baseC0[r15RightWrist] * CFrame.Angles(math.rad(-10), math.rad(14), 0)
+			r15RightWrist.C0 = baseC0[r15RightWrist] * CFrame.Angles(math.rad(-6), math.rad(22), 0)
 		end
 		if r15LeftWrist and baseC0[r15LeftWrist] then
-			r15LeftWrist.C0 = baseC0[r15LeftWrist] * CFrame.Angles(math.rad(-10), math.rad(-14), 0)
+			r15LeftWrist.C0 = baseC0[r15LeftWrist] * CFrame.Angles(math.rad(-6), math.rad(-22), 0)
 		end
 		if r15Waist and baseC0[r15Waist] then
 			r15Waist.C0 = baseC0[r15Waist]
@@ -563,11 +624,11 @@ function MainMenuStage.create(): StageHandle
 		-- R6 arms fallback
 		if r6RightShoulder and baseC0[r6RightShoulder] then
 			r6RightShoulder.C0 = baseC0[r6RightShoulder]
-				* CFrame.Angles(0, math.rad(-18), math.rad(68 + breathe * 2 + lift * 55))
+				* CFrame.Angles(0, math.rad(-14), math.rad(72 + breathe * 2 + lift * 52))
 		end
 		if r6LeftShoulder and baseC0[r6LeftShoulder] then
 			r6LeftShoulder.C0 = baseC0[r6LeftShoulder]
-				* CFrame.Angles(0, math.rad(18), math.rad(-68 - breathe * 2 - lift * 55))
+				* CFrame.Angles(0, math.rad(14), math.rad(-72 - breathe * 2 - lift * 52))
 		end
 
 		-- Subtle proud head look toward camera
@@ -576,15 +637,9 @@ function MainMenuStage.create(): StageHandle
 				* CFrame.Angles(math.rad(-2 + breathe * 1.2 + lift * 10), math.rad(-8 + gentleSway * 3.5), 0)
 		end
 
-		-- Sync 3D А777АА 77 plate gently with the character's hands
-		local plateBobY = breathe * 0.032 + lift * 1.15
-		local plateBobZ = lift * 0.35
-		local plateYaw = math.rad(180 - 12 + gentleSway * 4.5)
-		local platePitch = math.rad(-4 + breathe * 1.4 - lift * 8)
-		local plateRoll = math.rad(math.sin(elapsed * 0.7) * 1.2)
-
-		local livePlateCF = CFrame.new(standPos.X - 0.14, chestY + plateBobY, standPos.Z + 1.18 + plateBobZ)
-			* CFrame.Angles(platePitch, plateYaw, plateRoll)
+		-- Lock 3D А777АА 77 plate directly between the character's left and right hands
+		local livePlateCF = computeHandHeldPlateCFrame(elapsed, breathe, gentleSway, lift)
+		lastPlatePos = livePlateCF.Position
 
 		heroPlate:PivotTo(livePlateCF)
 		sparkleAnchor.CFrame = livePlateCF
@@ -613,11 +668,11 @@ function MainMenuStage.create(): StageHandle
 				return CFrame.lookAt(idlePos, idleLook)
 			end
 
-			-- Smooth cubic-eased dolly-in toward the glowing А777АА 77 plate on "Начать игру"
+			-- Smooth cubic-eased dolly-in toward the glowing А777АА 77 plate held in hands
 			local t = math.clamp(transitionAlpha, 0, 1)
 			local eased = if t < 0.5 then 4 * t * t * t else 1 - math.pow(-2 * t + 2, 3) / 2
-			local zoomPos = STAGE_ORIGIN + Vector3.new(1.38, 3.68, 3.35)
-			local zoomLook = STAGE_ORIGIN + Vector3.new(1.42, 3.55, 1.45)
+			local zoomPos = lastPlatePos + Vector3.new(-0.08, 0.12, 2.25)
+			local zoomLook = lastPlatePos
 
 			local finalPos = idlePos:Lerp(zoomPos, eased)
 			local finalLook = idleLook:Lerp(zoomLook, eased)
