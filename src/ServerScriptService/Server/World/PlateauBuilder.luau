@@ -268,6 +268,7 @@ local function createSnowMound(name: string, pos: Vector3, size: Vector3, rotY: 
 		Color = color,
 		Material = Enum.Material.Snow,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = parent,
 	})
 	local mesh = Instance.new("SpecialMesh")
@@ -341,6 +342,7 @@ local function buildWinterTerrainAndSnowdrifts(parent: Instance)
 			Color = Color3.fromRGB(204, 214, 228),
 			Material = Enum.Material.Snow,
 			CanCollide = false,
+			CastShadow = false,
 			Parent = detailFolder,
 		})
 	end
@@ -430,6 +432,7 @@ local function buildWinterTerrainAndSnowdrifts(parent: Instance)
 			Position = lPos + Vector3.new(0, 10.8, 0),
 			Color = Color3.fromRGB(255, 222, 162),
 			Material = Enum.Material.Neon,
+			CastShadow = false,
 			Parent = detailFolder,
 		})
 	end
@@ -444,7 +447,7 @@ local function buildSnowfall(parent: Instance)
 			local emitterPart = BuildUtils.createPart({
 				Name = `SnowCloud_{xCenter}_{zCenter}`,
 				Size = Vector3.new(74, 1, 84),
-				Position = Vector3.new(xCenter, 54, zCenter),
+				Position = Vector3.new(xCenter, 40, zCenter),
 				Transparency = 1,
 				CanCollide = false,
 				CastShadow = false,
@@ -454,9 +457,9 @@ local function buildSnowfall(parent: Instance)
 			local snow = Instance.new("ParticleEmitter")
 			snow.Name = "SnowflakesFine"
 			snow.EmissionDirection = Enum.NormalId.Bottom
-			snow.Rate = 85
-			snow.Lifetime = NumberRange.new(4.5, 6.8)
-			snow.Speed = NumberRange.new(6.5, 11)
+			snow.Rate = 32
+			snow.Lifetime = NumberRange.new(3.5, 5.0)
+			snow.Speed = NumberRange.new(7.5, 11.5)
 			snow.SpreadAngle = Vector2.new(20, 20)
 			snow.Acceleration = Vector3.new(2.0, -0.9, 1.1)
 			snow.Drag = 0.5
@@ -465,9 +468,9 @@ local function buildSnowfall(parent: Instance)
 			snow.LightEmission = 0
 			snow.Color = ColorSequence.new(Color3.fromRGB(218, 226, 238))
 			snow.Size = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.15),
-				NumberSequenceKeypoint.new(0.8, 0.18),
-				NumberSequenceKeypoint.new(1, 0.06),
+				NumberSequenceKeypoint.new(0, 0.20),
+				NumberSequenceKeypoint.new(0.8, 0.24),
+				NumberSequenceKeypoint.new(1, 0.08),
 			})
 			snow.Transparency = NumberSequence.new({
 				NumberSequenceKeypoint.new(0, 0.85),
@@ -480,9 +483,9 @@ local function buildSnowfall(parent: Instance)
 			local fluffy = Instance.new("ParticleEmitter")
 			fluffy.Name = "SnowflakesFluffy"
 			fluffy.EmissionDirection = Enum.NormalId.Bottom
-			fluffy.Rate = 28
-			fluffy.Lifetime = NumberRange.new(4.0, 5.8)
-			fluffy.Speed = NumberRange.new(8.5, 13.5)
+			fluffy.Rate = 12
+			fluffy.Lifetime = NumberRange.new(3.2, 4.5)
+			fluffy.Speed = NumberRange.new(9.0, 13.0)
 			fluffy.SpreadAngle = Vector2.new(14, 14)
 			fluffy.Acceleration = Vector3.new(1.2, -1.3, 0.6)
 			fluffy.Drag = 0.3
@@ -491,9 +494,9 @@ local function buildSnowfall(parent: Instance)
 			fluffy.LightEmission = 0
 			fluffy.Color = ColorSequence.new(Color3.fromRGB(224, 232, 242))
 			fluffy.Size = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.32),
-				NumberSequenceKeypoint.new(0.75, 0.36),
-				NumberSequenceKeypoint.new(1, 0.12),
+				NumberSequenceKeypoint.new(0, 0.38),
+				NumberSequenceKeypoint.new(0.75, 0.42),
+				NumberSequenceKeypoint.new(1, 0.15),
 			})
 			fluffy.Transparency = NumberSequence.new({
 				NumberSequenceKeypoint.new(0, 0.9),

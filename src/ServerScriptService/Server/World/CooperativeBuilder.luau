@@ -14,9 +14,13 @@ local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local PlatesFolder = Shared:WaitForChild("Plates")
-local PlateModelBuilder = require(PlatesFolder:WaitForChild("PlateModelBuilder") :: ModuleScript)
+local Shared = ReplicatedStorage:WaitForChild("Shared", 10)
+assert(Shared, "[CooperativeBuilder] ReplicatedStorage.Shared did not load within 10s")
+local PlatesFolder = Shared:WaitForChild("Plates", 10)
+assert(PlatesFolder, "[CooperativeBuilder] Shared.Plates did not load within 10s")
+local PlateModelBuilderModule = PlatesFolder:WaitForChild("PlateModelBuilder", 10)
+assert(PlateModelBuilderModule and PlateModelBuilderModule:IsA("ModuleScript"), "[CooperativeBuilder] Missing PlateModelBuilder")
+local PlateModelBuilder = require(PlateModelBuilderModule)
 
 local BuildUtils = require(script.Parent.BuildUtils)
 local CityAndNatureBuilder = require(script.Parent.CityAndNatureBuilder)
@@ -158,6 +162,7 @@ local function buildPerimeterFence(parent: Instance)
 			Color = Color3.fromRGB(208, 218, 232),
 			Material = Enum.Material.Snow,
 			CanCollide = false,
+			CastShadow = false,
 			Parent = fenceFolder,
 		})
 		BuildUtils.createPart({
@@ -261,6 +266,93 @@ local function buildPerimeterFence(parent: Instance)
 			Parent = fenceFolder,
 		})
 	end
+end
+
+--- Builds a stylized multi-part winter NPC fallback (Guard or Vendor) flush on floorPos.
+local function buildFallbackNPC(
+	parent: Instance,
+	modelName: string,
+	floorPos: Vector3,
+	lookAtPos: Vector3,
+	isGuard: boolean
+): Model
+	local npc = Instance.new("Model")
+	npc.Name = modelName
+	local flatLookAt = Vector3.new(lookAtPos.X, floorPos.Y, lookAtPos.Z)
+	local cf = CFrame.lookAt(floorPos, flatLookAt)
+
+	local bootColor = Color3.fromRGB(28, 30, 34)
+	local pantsColor = if isGuard then Color3.fromRGB(32, 40, 56) else Color3.fromRGB(44, 52, 66)
+	local coatColor = if isGuard then Color3.fromRGB(34, 52, 86) else Color3.fromRGB(38, 108, 128)
+	local skinColor = Color3.fromRGB(238, 198, 170)
+
+	local function addPart(
+		name: string,
+		size: Vector3,
+		offset: CFrame,
+		color: Color3,
+		material: Enum.Material,
+		canCollide: boolean,
+		castShadow: boolean
+	)
+		BuildUtils.createPart({
+			Name = name,
+			Size = size,
+			CFrame = cf * offset,
+			Color = color,
+			Material = material,
+			CanCollide = canCollide,
+			CastShadow = castShadow,
+			Parent = npc,
+		})
+	end
+
+	for _, xSign in { -1, 1 } do
+		addPart("Boot", Vector3.new(0.54, 0.44, 0.78), CFrame.new(xSign * 0.34, 0.22, -0.06), bootColor, Enum.Material.Rubber, true, false)
+		addPart("Leg", Vector3.new(0.50, 1.50, 0.54), CFrame.new(xSign * 0.34, 1.19, 0), pantsColor, Enum.Material.Fabric, true, false)
+	end
+
+	addPart("Torso", Vector3.new(1.52, 1.85, 0.90), CFrame.new(0, 2.86, 0), coatColor, Enum.Material.Fabric, true, true)
+	if isGuard then
+		addPart("Belt", Vector3.new(1.56, 0.22, 0.94), CFrame.new(0, 2.18, 0), bootColor, Enum.Material.SmoothPlastic, false, false)
+		addPart("BeltBuckle", Vector3.new(0.28, 0.20, 0.08), CFrame.new(0, 2.18, -0.49), Color3.fromRGB(218, 182, 64), Enum.Material.Metal, false, false)
+		addPart("ReflectiveStripe", Vector3.new(1.55, 0.14, 0.92), CFrame.new(0, 2.95, 0), Color3.fromRGB(218, 224, 234), Enum.Material.Neon, false, false)
+		addPart("GuardBadge", Vector3.new(0.28, 0.30, 0.06), CFrame.new(-0.42, 3.35, -0.46), Color3.fromRGB(228, 184, 56), Enum.Material.Metal, false, false)
+		addPart("FurCollar", Vector3.new(1.24, 0.26, 0.94), CFrame.new(0, 3.82, 0), Color3.fromRGB(64, 68, 76), Enum.Material.Fabric, false, false)
+	else
+		addPart("VendorApron", Vector3.new(1.18, 1.48, 0.10), CFrame.new(0, 2.60, -0.48), Color3.fromRGB(238, 240, 244), Enum.Material.Fabric, false, false)
+		addPart("ApronPocket", Vector3.new(0.76, 0.44, 0.06), CFrame.new(0, 2.26, -0.54), Color3.fromRGB(242, 186, 46), Enum.Material.Fabric, false, false)
+		addPart("NameTag", Vector3.new(0.36, 0.18, 0.04), CFrame.new(-0.32, 3.12, -0.54), Color3.fromRGB(28, 62, 118), Enum.Material.SmoothPlastic, false, false)
+		addPart("KnitScarf", Vector3.new(1.20, 0.28, 0.94), CFrame.new(0, 3.82, 0), Color3.fromRGB(196, 54, 48), Enum.Material.Fabric, false, false)
+	end
+
+	for _, xSign in { -1, 1 } do
+		addPart("Arm", Vector3.new(0.42, 1.42, 0.46), CFrame.new(xSign * 1.00, 2.96, 0), coatColor, Enum.Material.Fabric, false, false)
+		addPart("Glove", Vector3.new(0.40, 0.34, 0.42), CFrame.new(xSign * 1.00, 2.10, 0), bootColor, Enum.Material.Fabric, false, false)
+	end
+
+	addPart("Head", Vector3.new(1.02, 1.02, 1.02), CFrame.new(0, 4.38, 0), skinColor, Enum.Material.SmoothPlastic, true, false)
+	for _, xSign in { -1, 1 } do
+		addPart("Eye", Vector3.new(0.14, 0.14, 0.06), CFrame.new(xSign * 0.22, 4.46, -0.52), Color3.fromRGB(26, 28, 32), Enum.Material.SmoothPlastic, false, false)
+	end
+	addPart("Nose", Vector3.new(0.14, 0.18, 0.14), CFrame.new(0, 4.36, -0.54), Color3.fromRGB(224, 174, 146), Enum.Material.SmoothPlastic, false, false)
+	addPart("Mustache", Vector3.new(0.48, 0.12, 0.08), CFrame.new(0, 4.18, -0.53), Color3.fromRGB(84, 72, 62), Enum.Material.Fabric, false, false)
+
+	if isGuard then
+		addPart("UshankaCrown", Vector3.new(1.12, 0.48, 1.12), CFrame.new(0, 5.04, 0), Color3.fromRGB(36, 40, 48), Enum.Material.Fabric, false, false)
+		addPart("UshankaVisor", Vector3.new(1.14, 0.34, 0.18), CFrame.new(0, 4.98, -0.56), Color3.fromRGB(68, 72, 80), Enum.Material.Fabric, false, false)
+		addPart("UshankaCockade", Vector3.new(0.22, 0.22, 0.06), CFrame.new(0, 5.00, -0.66), Color3.fromRGB(228, 184, 56), Enum.Material.Metal, false, false)
+		for _, xSign in { -1, 1 } do
+			addPart("UshankaEarFlap", Vector3.new(0.16, 0.56, 0.42), CFrame.new(xSign * 0.58, 4.64, 0.04), Color3.fromRGB(68, 72, 80), Enum.Material.Fabric, false, false)
+		end
+	else
+		addPart("VendorCap", Vector3.new(1.10, 0.46, 1.10), CFrame.new(0, 5.02, 0), Color3.fromRGB(196, 54, 48), Enum.Material.Fabric, false, false)
+		addPart("VendorCapTrim", Vector3.new(1.16, 0.22, 1.16), CFrame.new(0, 4.86, 0), Color3.fromRGB(238, 242, 248), Enum.Material.Fabric, false, false)
+		addPart("VendorCapPom", Vector3.new(0.28, 0.28, 0.28), CFrame.new(0, 5.34, 0), Color3.fromRGB(238, 242, 248), Enum.Material.Fabric, false, false)
+	end
+
+	npc.Parent = parent
+	return npc
 end
 
 local function buildEntranceCheckpoint(parent: Instance)
@@ -369,7 +461,9 @@ local function buildEntranceCheckpoint(parent: Instance)
 			Vector3.new(-77.4, 8.8, zPillar),
 			Color3.fromRGB(34, 96, 48),
 			Enum.Material.LeafyGrass,
-			kppFolder
+			kppFolder,
+			false,
+			false
 		)
 	end
 
@@ -474,6 +568,7 @@ local function buildEntranceCheckpoint(parent: Instance)
 		Color = Color3.fromRGB(208, 218, 232),
 		Material = Enum.Material.Snow,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = kppFolder,
 	})
 
@@ -502,12 +597,15 @@ local function buildEntranceCheckpoint(parent: Instance)
 		Position = boothPos + Vector3.new(0, 7.8, 0.5),
 		Color = Color3.fromRGB(255, 224, 168),
 		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = kppFolder,
 	})
 	local boothLight = Instance.new("PointLight")
 	boothLight.Color = Color3.fromRGB(255, 218, 158)
 	boothLight.Brightness = 1.4
 	boothLight.Range = 16
+	boothLight.Shadows = false
 	boothLight.Parent = boothLamp
 
 	BuildUtils.createPart({
@@ -525,6 +623,8 @@ local function buildEntranceCheckpoint(parent: Instance)
 		Position = boothPos + Vector3.new(-0.9, 2.93, 1.9),
 		Color = Color3.fromRGB(48, 72, 122),
 		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = kppFolder,
 	})
 	BuildUtils.createVerticalCylinder(
@@ -534,11 +634,13 @@ local function buildEntranceCheckpoint(parent: Instance)
 		boothPos + Vector3.new(1.2, 3.03, 1.85),
 		Color3.fromRGB(224, 224, 220),
 		Enum.Material.SmoothPlastic,
-		kppFolder
+		kppFolder,
+		false,
+		false
 	)
 
 	-- Security Guard NPC from Creator Store (asset 109861458350818)
-	local guardFloorPos = boothPos + Vector3.new(0, 0.4, 0.8)
+	local guardFloorPos = boothPos + Vector3.new(0, 0.4, 0.15)
 	loadAssetModel(
 		109861458350818,
 		"GuardNPC",
@@ -546,45 +648,39 @@ local function buildEntranceCheckpoint(parent: Instance)
 		guardFloorPos + Vector3.new(0, 0, 5),
 		kppFolder,
 		function()
-			BuildUtils.createPart({
-				Name = "GuardFallback",
-				Size = Vector3.new(1.8, 4.5, 1.0),
-				Position = guardFloorPos + Vector3.new(0, 2.25, 0),
-				Color = Color3.fromRGB(36, 52, 82),
-				Material = Enum.Material.Fabric,
-				Parent = kppFolder,
-			})
+			buildFallbackNPC(kppFolder, "GuardFallback", guardFloorPos, guardFloorPos + Vector3.new(0, 0, 5), true)
 		end
 	)
 
-	-- Striped red-and-white barrier gate (шлагбаум) with counterweight & STOP sign
+	-- Striped red-and-white barrier gate (шлагбаум) with counterweight & STOP sign (clear of BoothFrontLower)
 	BuildUtils.createPart({
 		Name = "BarrierPost",
 		Size = Vector3.new(0.85, 3.4, 0.85),
-		Position = Vector3.new(-75, 1.7, -9.5),
+		Position = Vector3.new(-75, 1.7, -9.0),
 		Color = Color3.fromRGB(214, 152, 32),
 		Material = Enum.Material.Metal,
 		Parent = kppFolder,
 	})
 	BuildUtils.createPart({
 		Name = "BarrierCounterweight",
-		Size = Vector3.new(0.55, 0.65, 1.8),
-		Position = Vector3.new(-75, 2.8, -10.3),
+		Size = Vector3.new(0.55, 0.65, 1.0),
+		Position = Vector3.new(-75, 2.8, -9.55),
 		Color = DARK_STEEL_COLOR,
 		Material = Enum.Material.Metal,
 		Parent = kppFolder,
 	})
 	local stripeCount = 12
-	local armLen = 18.5
+	local armLen = 18.0
 	local segLen = armLen / stripeCount
 	for s = 1, stripeCount do
-		local zPos = -9.25 + (s - 0.5) * segLen
+		local zPos = -8.75 + (s - 0.5) * segLen
 		BuildUtils.createPart({
 			Name = "BarrierArmStripe",
 			Size = Vector3.new(0.24, 0.3, segLen),
 			Position = Vector3.new(-75, 2.8, zPos),
 			Color = if s % 2 == 1 then Color3.fromRGB(218, 44, 40) else Color3.fromRGB(242, 244, 248),
 			Material = Enum.Material.SmoothPlastic,
+			CastShadow = false,
 			Parent = kppFolder,
 		})
 	end
@@ -612,8 +708,10 @@ local function buildParkedCar(
 	bodyColor: Color3,
 	plateLetters: string,
 	plateDigits: string,
-	plateRegion: string
+	plateRegion: string,
+	scale: number?
 )
+	local s = scale or 1.0
 	local carModel = Instance.new("Model")
 	carModel.Name = name
 	local cf = CFrame.new(origin) * CFrame.Angles(0, rotationY, 0)
@@ -621,8 +719,8 @@ local function buildParkedCar(
 	-- Lower chassis / body
 	BuildUtils.createPart({
 		Name = "BodyLower",
-		Size = Vector3.new(6.2, 2.1, 13.6),
-		CFrame = cf * CFrame.new(0, 1.9, 0),
+		Size = Vector3.new(6.2 * s, 2.1 * s, 13.6 * s),
+		CFrame = cf * CFrame.new(0, 1.9 * s, 0),
 		Color = bodyColor,
 		Material = Enum.Material.SmoothPlastic,
 		Reflectance = 0.15,
@@ -631,8 +729,8 @@ local function buildParkedCar(
 	-- Cabin / greenhouse + snow dusting on roof and hood
 	BuildUtils.createPart({
 		Name = "Cabin",
-		Size = Vector3.new(5.5, 1.8, 6.8),
-		CFrame = cf * CFrame.new(0, 3.85, -0.3),
+		Size = Vector3.new(5.5 * s, 1.8 * s, 6.8 * s),
+		CFrame = cf * CFrame.new(0, 3.85 * s, -0.3 * s),
 		Color = bodyColor,
 		Material = Enum.Material.SmoothPlastic,
 		Reflectance = 0.15,
@@ -640,27 +738,29 @@ local function buildParkedCar(
 	})
 	BuildUtils.createPart({
 		Name = "CarRoofSnow",
-		Size = Vector3.new(5.1, 0.18, 6.3),
-		CFrame = cf * CFrame.new(0, 4.82, -0.3),
+		Size = Vector3.new(5.1 * s, 0.18 * s, 6.3 * s),
+		CFrame = cf * CFrame.new(0, 4.82 * s, -0.3 * s),
 		Color = Color3.fromRGB(208, 218, 232),
 		Material = Enum.Material.Snow,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = carModel,
 	})
 	BuildUtils.createPart({
 		Name = "CarHoodSnow",
-		Size = Vector3.new(5.6, 0.14, 3.3),
-		CFrame = cf * CFrame.new(0, 3.0, 4.9),
+		Size = Vector3.new(5.6 * s, 0.14 * s, 3.3 * s),
+		CFrame = cf * CFrame.new(0, 3.0 * s, 4.9 * s),
 		Color = Color3.fromRGB(208, 218, 232),
 		Material = Enum.Material.Snow,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = carModel,
 	})
 	-- Tinted windshields
 	BuildUtils.createPart({
 		Name = "WindshieldFront",
-		Size = Vector3.new(5.1, 1.4, 0.15),
-		CFrame = cf * CFrame.new(0, 3.8, 3.12),
+		Size = Vector3.new(5.1 * s, 1.4 * s, 0.15 * s),
+		CFrame = cf * CFrame.new(0, 3.8 * s, 3.12 * s),
 		Color = Color3.fromRGB(48, 66, 82),
 		Material = Enum.Material.Glass,
 		Reflectance = 0.35,
@@ -668,8 +768,8 @@ local function buildParkedCar(
 	})
 	BuildUtils.createPart({
 		Name = "WindshieldRear",
-		Size = Vector3.new(5.1, 1.4, 0.15),
-		CFrame = cf * CFrame.new(0, 3.8, -3.72),
+		Size = Vector3.new(5.1 * s, 1.4 * s, 0.15 * s),
+		CFrame = cf * CFrame.new(0, 3.8 * s, -3.72 * s),
 		Color = Color3.fromRGB(48, 66, 82),
 		Material = Enum.Material.Glass,
 		Reflectance = 0.35,
@@ -679,8 +779,8 @@ local function buildParkedCar(
 	for _, zSign in { -1, 1 } do
 		BuildUtils.createPart({
 			Name = "Bumper",
-			Size = Vector3.new(6.3, 0.55, 0.45),
-			CFrame = cf * CFrame.new(0, 1.15, zSign * 6.95),
+			Size = Vector3.new(6.3 * s, 0.55 * s, 0.45 * s),
+			CFrame = cf * CFrame.new(0, 1.15 * s, zSign * 6.95 * s),
 			Color = Color3.fromRGB(36, 38, 42),
 			Material = Enum.Material.Metal,
 			Parent = carModel,
@@ -690,18 +790,20 @@ local function buildParkedCar(
 	for _, xSign in { -1, 1 } do
 		BuildUtils.createPart({
 			Name = "Headlight",
-			Size = Vector3.new(1.0, 0.55, 0.15),
-			CFrame = cf * CFrame.new(xSign * 2.1, 2.1, 6.84),
+			Size = Vector3.new(1.0 * s, 0.55 * s, 0.15 * s),
+			CFrame = cf * CFrame.new(xSign * 2.1 * s, 2.1 * s, 6.84 * s),
 			Color = Color3.fromRGB(255, 242, 200),
 			Material = Enum.Material.Neon,
+			CastShadow = false,
 			Parent = carModel,
 		})
 		BuildUtils.createPart({
 			Name = "Taillight",
-			Size = Vector3.new(1.1, 0.5, 0.15),
-			CFrame = cf * CFrame.new(xSign * 2.05, 2.1, -6.84),
+			Size = Vector3.new(1.1 * s, 0.5 * s, 0.15 * s),
+			CFrame = cf * CFrame.new(xSign * 2.05 * s, 2.1 * s, -6.84 * s),
 			Color = Color3.fromRGB(215, 42, 40),
 			Material = Enum.Material.Neon,
+			CastShadow = false,
 			Parent = carModel,
 		})
 	end
@@ -713,9 +815,9 @@ local function buildParkedCar(
 			letters = plateLetters,
 			digits = plateDigits,
 			region = plateRegion,
-			width = 2.55,
+			width = 2.55 * s,
 			thickness = 0.06,
-			cframe = cf * CFrame.new(0, 1.74, zSign * 6.84) * CFrame.Angles(0, rotY, 0),
+			cframe = cf * CFrame.new(0, 1.74 * s, zSign * 6.84 * s) * CFrame.Angles(0, rotY, 0),
 			includeBolts = true,
 			highDetail = true,
 			emitPointLight = false,
@@ -724,21 +826,22 @@ local function buildParkedCar(
 	end
 	-- 4 Cylindrical Wheels + alloy rims
 	for _, xSign in { -1, 1 } do
-		for _, zOff in { -4.1, 4.1 } do
+		for _, zOff in { -4.1 * s, 4.1 * s } do
 			BuildUtils.createCylinder({
 				Name = "Wheel",
-				Size = Vector3.new(0.85, 2.3, 2.3),
-				CFrame = cf * CFrame.new(xSign * 2.95, 1.15, zOff),
+				Size = Vector3.new(0.85 * s, 2.3 * s, 2.3 * s),
+				CFrame = cf * CFrame.new(xSign * 2.95 * s, 1.15 * s, zOff),
 				Color = Color3.fromRGB(28, 28, 30),
 				Material = Enum.Material.Rubber,
 				Parent = carModel,
 			})
 			BuildUtils.createCylinder({
 				Name = "Rim",
-				Size = Vector3.new(0.92, 1.35, 1.35),
-				CFrame = cf * CFrame.new(xSign * 2.95, 1.15, zOff),
+				Size = Vector3.new(0.92 * s, 1.35 * s, 1.35 * s),
+				CFrame = cf * CFrame.new(xSign * 2.95 * s, 1.15 * s, zOff),
 				Color = Color3.fromRGB(184, 188, 194),
 				Material = Enum.Material.Metal,
+				CastShadow = false,
 				Parent = carModel,
 			})
 		end
@@ -786,6 +889,8 @@ local function buildStreetProps(parent: Instance)
 				Position = Vector3.new(xPos, 15.6, zPos - zSign * 2.8),
 				Color = Color3.fromRGB(255, 226, 175),
 				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CastShadow = false,
 				Parent = propsFolder,
 			})
 			local light = Instance.new("PointLight")
@@ -797,14 +902,15 @@ local function buildStreetProps(parent: Instance)
 		end
 	end
 
-	-- Sagging catenary power lines + festive New Year garland bulbs along the street
+	-- Sagging catenary power lines + festive New Year garland bulbs anchored strictly to real LightPoles
 	local garlandColors = {
 		Color3.fromRGB(255, 78, 72),
 		Color3.fromRGB(255, 210, 66),
 		Color3.fromRGB(72, 224, 128),
 		Color3.fromRGB(76, 178, 255),
 	}
-	local poleXs = { -75, -32, 0, 32, 74 }
+	local poleXs = { -32, 0, 32 }
+	local sag = 0.95
 	for _, zPos in { -17.0, 17.0 } do
 		for i = 1, #poleXs - 1 do
 			local x1, x2 = poleXs[i], poleXs[i + 1]
@@ -812,8 +918,10 @@ local function buildStreetProps(parent: Instance)
 			for s = 1, steps do
 				local t1 = (s - 1) / steps
 				local t2 = s / steps
-				local p1 = Vector3.new(x1 + (x2 - x1) * t1, 15.6 - math.sin(t1 * math.pi) * 1.35, zPos)
-				local p2 = Vector3.new(x1 + (x2 - x1) * t2, 15.6 - math.sin(t2 * math.pi) * 1.35, zPos)
+				local tMid = (t1 + t2) / 2
+				local p1 = Vector3.new(x1 + (x2 - x1) * t1, 15.6 - math.sin(t1 * math.pi) * sag, zPos)
+				local p2 = Vector3.new(x1 + (x2 - x1) * t2, 15.6 - math.sin(t2 * math.pi) * sag, zPos)
+				local pMid = Vector3.new(x1 + (x2 - x1) * tMid, 15.6 - math.sin(tMid * math.pi) * sag, zPos)
 				local len = (p2 - p1).Magnitude
 				BuildUtils.createPart({
 					Name = "PowerWireSegment",
@@ -828,7 +936,7 @@ local function buildStreetProps(parent: Instance)
 				BuildUtils.createBall({
 					Name = "StreetGarlandBulb",
 					Size = Vector3.new(0.42, 0.42, 0.42),
-					Position = p2 - Vector3.new(0, 0.28, 0),
+					Position = pMid - Vector3.new(0, 0.28, 0),
 					Color = garlandColors[((i + s) % #garlandColors) + 1],
 					Material = Enum.Material.Neon,
 					CanCollide = false,
@@ -970,7 +1078,7 @@ local function buildStreetProps(parent: Instance)
 	local dirSign = BuildUtils.createPart({
 		Name = "DirectionSignBoard",
 		Size = Vector3.new(4.6, 1.8, 0.24),
-		Position = dirPostPos + Vector3.new(0, 5.6, 0),
+		Position = dirPostPos + Vector3.new(0, 5.6, 0.30),
 		Color = Color3.fromRGB(28, 62, 118),
 		Material = Enum.Material.Metal,
 		Parent = propsFolder,
@@ -978,7 +1086,7 @@ local function buildStreetProps(parent: Instance)
 	BuildUtils.attachSignGui(
 		dirSign,
 		Enum.NormalId.Back,
-		"← КПП · БОКСЫ 45–52 · ЁЛКА И ЛАРЁК →",
+		"<< КПП · БОКСЫ 45–52 · ЁЛКА И ЛАРЁК >>",
 		Color3.fromRGB(28, 62, 118),
 		Color3.fromRGB(246, 248, 252),
 		Color3.fromRGB(242, 188, 42),
@@ -1019,6 +1127,7 @@ local function buildStreetProps(parent: Instance)
 		Color = Color3.fromRGB(208, 218, 232),
 		Material = Enum.Material.Snow,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = propsFolder,
 	})
 
@@ -1049,6 +1158,8 @@ local function buildStreetProps(parent: Instance)
 				Position = boxPos + Vector3.new(0, 2.7, -zSide * 0.35),
 				Color = Color3.fromRGB(238, 178, 36),
 				Material = Enum.Material.SmoothPlastic,
+				CanCollide = false,
+				CastShadow = false,
 				Parent = propsFolder,
 			})
 		end
@@ -1060,7 +1171,7 @@ local function buildStreetProps(parent: Instance)
 		BuildUtils.createPart({
 			Name = "AuctionBoardLeg",
 			Size = Vector3.new(0.35, 6.2, 0.35),
-			Position = boardPos + Vector3.new(xOff, 3.1, 0),
+			Position = boardPos + Vector3.new(xOff, 3.1, 0.35),
 			Color = DARK_STEEL_COLOR,
 			Material = Enum.Material.Metal,
 			Parent = propsFolder,
@@ -1115,9 +1226,9 @@ local function buildStreetProps(parent: Instance)
 		)
 	end
 
-	-- Two Parked Classic Russian Cars in the cooperative courtyard (clear of driveways)
-	buildParkedCar(propsFolder, "ParkedCar_Zhiguli", Vector3.new(-59.5, 0.15, 11.4), math.rad(90), Color3.fromRGB(168, 52, 46), "ААА", "777", "77")
-	buildParkedCar(propsFolder, "ParkedCar_Niva", Vector3.new(-32.0, 0.15, -11.4), math.rad(-90), Color3.fromRGB(224, 222, 212), "ООО", "001", "97")
+	-- Two Parked Classic Russian Cars in the cooperative courtyard (clear of 100-deg gate arcs & driveways)
+	buildParkedCar(propsFolder, "ParkedCar_Zhiguli", Vector3.new(32.0, 0.15, 11.4), math.rad(90), Color3.fromRGB(168, 52, 46), "ААА", "777", "77", 0.80)
+	buildParkedCar(propsFolder, "ParkedCar_Niva", Vector3.new(-32.0, 0.15, -11.4), math.rad(-90), Color3.fromRGB(224, 222, 212), "ООО", "001", "97", 0.80)
 
 	-- Shop Kiosk (Ларёк / Магазин) at the East end of the ГСК street (facing -X)
 	local kioskPos = Vector3.new(70.5, 0, 0)
@@ -1209,6 +1320,7 @@ local function buildStreetProps(parent: Instance)
 		Color = Color3.fromRGB(208, 218, 232),
 		Material = Enum.Material.Snow,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = kioskFolder,
 	})
 
@@ -1221,6 +1333,7 @@ local function buildStreetProps(parent: Instance)
 			CFrame = CFrame.new(kioskPos + Vector3.new(-5.76, 6.46, zOff)) * CFrame.Angles(0, 0, math.rad(16)),
 			Color = if a % 2 == 1 then Color3.fromRGB(214, 52, 46) else Color3.fromRGB(244, 244, 240),
 			Material = Enum.Material.Fabric,
+			CastShadow = false,
 			Parent = kioskFolder,
 		})
 	end
@@ -1289,12 +1402,15 @@ local function buildStreetProps(parent: Instance)
 		Position = kioskPos + Vector3.new(-1.0, 8.9, 0),
 		Color = Color3.fromRGB(255, 232, 184),
 		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = kioskFolder,
 	})
 	local kioskLight = Instance.new("PointLight")
 	kioskLight.Color = Color3.fromRGB(255, 228, 178)
 	kioskLight.Brightness = 1.6
 	kioskLight.Range = 20
+	kioskLight.Shadows = false
 	kioskLight.Parent = kioskLamp
 
 	for _, levelY in { 2.4, 4.4, 6.4 } do
@@ -1320,6 +1436,8 @@ local function buildStreetProps(parent: Instance)
 			Position = kioskPos + Vector3.new(3.1, 4.95, -3.6 + (i - 1) * 1.2),
 			Color = itemColors[((i - 1) % #itemColors) + 1],
 			Material = Enum.Material.Plastic,
+			CanCollide = false,
+			CastShadow = false,
 			Parent = kioskFolder,
 		})
 		BuildUtils.createPart({
@@ -1328,6 +1446,8 @@ local function buildStreetProps(parent: Instance)
 			Position = kioskPos + Vector3.new(3.1, 6.85, -3.6 + (i - 1) * 1.2),
 			Color = Color3.fromRGB(178, 144, 104),
 			Material = Enum.Material.Cardboard,
+			CanCollide = false,
+			CastShadow = false,
 			Parent = kioskFolder,
 		})
 	end
@@ -1348,6 +1468,8 @@ local function buildStreetProps(parent: Instance)
 			Position = kioskPos + Vector3.new(-5.1, 8.98, zOff),
 			Color = DARK_STEEL_COLOR,
 			Material = Enum.Material.Metal,
+			CanCollide = false,
+			CastShadow = false,
 			Parent = kioskFolder,
 		})
 		BuildUtils.createPart({
@@ -1356,6 +1478,8 @@ local function buildStreetProps(parent: Instance)
 			Position = kioskPos + Vector3.new(-5.6, 8.83, zOff),
 			Color = Color3.fromRGB(255, 232, 178),
 			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CastShadow = false,
 			Parent = kioskFolder,
 		})
 	end
@@ -1403,14 +1527,7 @@ local function buildStreetProps(parent: Instance)
 		vendorFloorPos + Vector3.new(-6, 0, 0),
 		kioskFolder,
 		function()
-			BuildUtils.createPart({
-				Name = "VendorFallback",
-				Size = Vector3.new(1.0, 4.5, 1.8),
-				Position = vendorFloorPos + Vector3.new(0, 2.25, 0),
-				Color = Color3.fromRGB(64, 96, 148),
-				Material = Enum.Material.Fabric,
-				Parent = kioskFolder,
-			})
+			buildFallbackNPC(kioskFolder, "VendorFallback", vendorFloorPos, vendorFloorPos + Vector3.new(-6, 0, 0), false)
 		end
 	)
 
@@ -1503,6 +1620,8 @@ local function buildNewYearTreePlaza(parent: Instance)
 		Position = center + Vector3.new(0, 0.56, 0),
 		Color = Color3.fromRGB(208, 218, 232),
 		Material = Enum.Material.Snow,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = holidayFolder,
 	})
 
@@ -1525,6 +1644,8 @@ local function buildNewYearTreePlaza(parent: Instance)
 				Position = postPos + Vector3.new(0, 2.55, 0),
 				Color = Color3.fromRGB(255, 214, 110),
 				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CastShadow = false,
 				Parent = holidayFolder,
 			})
 		end
@@ -1572,6 +1693,7 @@ local function buildNewYearTreePlaza(parent: Instance)
 				Color = Color3.fromRGB(210, 220, 234),
 				Material = Enum.Material.Snow,
 				CanCollide = false,
+				CastShadow = false,
 				Parent = holidayFolder,
 			})
 		end
@@ -1590,6 +1712,7 @@ local function buildNewYearTreePlaza(parent: Instance)
 				Color = bulbColors[((tier + b) % #bulbColors) + 1],
 				Material = Enum.Material.Neon,
 				CanCollide = false,
+				CastShadow = false,
 				Parent = holidayFolder,
 			})
 		end
@@ -1603,6 +1726,8 @@ local function buildNewYearTreePlaza(parent: Instance)
 		CFrame = CFrame.new(center + Vector3.new(0, topY, 0)) * CFrame.Angles(0, 0, math.rad(45)),
 		Color = Color3.fromRGB(255, 58, 52),
 		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = holidayFolder,
 	})
 	BuildUtils.createPart({
@@ -1611,6 +1736,8 @@ local function buildNewYearTreePlaza(parent: Instance)
 		CFrame = CFrame.new(center + Vector3.new(0, topY, 0)) * CFrame.Angles(0, math.pi / 2, math.rad(45)),
 		Color = Color3.fromRGB(255, 58, 52),
 		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = holidayFolder,
 	})
 	local treeGlow = Instance.new("PointLight")
@@ -1644,6 +1771,7 @@ local function buildNewYearTreePlaza(parent: Instance)
 			Color = g.Ribbon,
 			Material = Enum.Material.Neon,
 			CanCollide = false,
+			CastShadow = false,
 			Parent = holidayFolder,
 		})
 	end
@@ -1682,7 +1810,9 @@ local function buildNewYearTreePlaza(parent: Instance)
 		smPos + Vector3.new(0, 3.55, 0),
 		Color3.fromRGB(214, 46, 44),
 		Enum.Material.Fabric,
-		holidayFolder
+		holidayFolder,
+		false,
+		false
 	)
 	BuildUtils.createPart({
 		Name = "SnowmanCarrotNose",
@@ -1690,6 +1820,8 @@ local function buildNewYearTreePlaza(parent: Instance)
 		Position = smPos + Vector3.new(-0.82, 4.15, 0),
 		Color = Color3.fromRGB(242, 118, 32),
 		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = holidayFolder,
 	})
 	BuildUtils.createVerticalCylinder(
@@ -1699,7 +1831,9 @@ local function buildNewYearTreePlaza(parent: Instance)
 		smPos + Vector3.new(0, 5.15, 0),
 		Color3.fromRGB(98, 104, 112),
 		Enum.Material.Metal,
-		holidayFolder
+		holidayFolder,
+		false,
+		false
 	)
 	-- Coal eyes, chest buttons & twig arms
 	for _, zEye in { -0.22, 0.22 } do
@@ -1709,6 +1843,8 @@ local function buildNewYearTreePlaza(parent: Instance)
 			Position = smPos + Vector3.new(-0.62, 4.35, zEye),
 			Color = Color3.fromRGB(24, 24, 28),
 			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CastShadow = false,
 			Parent = holidayFolder,
 		})
 	end
@@ -1719,6 +1855,8 @@ local function buildNewYearTreePlaza(parent: Instance)
 			Position = smPos + Vector3.new(-0.92, 2.3 + (b - 1) * 0.42, 0),
 			Color = Color3.fromRGB(24, 24, 28),
 			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CastShadow = false,
 			Parent = holidayFolder,
 		})
 	end
@@ -1729,6 +1867,8 @@ local function buildNewYearTreePlaza(parent: Instance)
 			CFrame = CFrame.new(smPos + Vector3.new(0, 2.95, zSide * 1.25)) * CFrame.Angles(zSide * math.rad(-24), 0, 0),
 			Color = Color3.fromRGB(88, 58, 36),
 			Material = Enum.Material.Wood,
+			CanCollide = false,
+			CastShadow = false,
 			Parent = holidayFolder,
 		})
 	end
@@ -1772,12 +1912,14 @@ local function buildNewYearTreePlaza(parent: Instance)
 			Position = lPos + Vector3.new(0, 6.5, 0),
 			Color = Color3.fromRGB(255, 224, 152),
 			Material = Enum.Material.Neon,
+			CastShadow = false,
 			Parent = holidayFolder,
 		})
 		local pLight = Instance.new("PointLight")
 		pLight.Color = Color3.fromRGB(255, 212, 138)
 		pLight.Brightness = 1.4
 		pLight.Range = 22
+		pLight.Shadows = false
 		pLight.Parent = lanternGlobe
 	end
 end
@@ -1933,6 +2075,7 @@ local function buildFlyingNewYearSkyObjects(parent: Instance)
 	sleighLight.Color = Color3.fromRGB(255, 218, 128)
 	sleighLight.Brightness = 2.4
 	sleighLight.Range = 42
+	sleighLight.Shadows = false
 	sleighLight.Parent = rootPart
 
 	-- Stardust trail behind the sleigh
@@ -2022,6 +2165,7 @@ local function buildFlyingNewYearSkyObjects(parent: Instance)
 			noseLight.Color = Color3.fromRGB(255, 72, 64)
 			noseLight.Brightness = 1.8
 			noseLight.Range = 20
+			noseLight.Shadows = false
 			noseLight.Parent = nose
 		end
 	end
@@ -2086,6 +2230,7 @@ local function buildFlyingNewYearSkyObjects(parent: Instance)
 		glow.Color = cfg.Color
 		glow.Brightness = 1.1
 		glow.Range = 16
+		glow.Shadows = false
 		glow.Parent = body
 
 		table.insert(floaters, {

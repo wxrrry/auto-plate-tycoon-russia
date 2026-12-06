@@ -39,6 +39,7 @@ local function buildBirchTree(parent: Instance, pos: Vector3, idx: number)
 			Color = Color3.fromRGB(42, 40, 38),
 			Material = Enum.Material.Wood,
 			CanCollide = false,
+			CastShadow = false,
 			Parent = parent,
 		})
 	end
@@ -58,6 +59,7 @@ local function buildBirchTree(parent: Instance, pos: Vector3, idx: number)
 			Color = f.Col,
 			Material = Enum.Material.Snow,
 			CanCollide = false,
+			CastShadow = false,
 			Parent = parent,
 		})
 		local cm = Instance.new("SpecialMesh")
@@ -92,6 +94,7 @@ local function buildSpruceTree(parent: Instance, pos: Vector3, idx: number)
 				Color = Color3.fromRGB(28 + tier * 3, 68 + tier * 4, 42),
 				Material = Enum.Material.LeafyGrass,
 				CanCollide = false,
+				CastShadow = false,
 				Parent = parent,
 			})
 			BuildUtils.createPart({
@@ -101,6 +104,7 @@ local function buildSpruceTree(parent: Instance, pos: Vector3, idx: number)
 				Color = Color3.fromRGB(208, 218, 232),
 				Material = Enum.Material.Snow,
 				CanCollide = false,
+				CastShadow = false,
 				Parent = parent,
 			})
 		end
@@ -112,6 +116,7 @@ local function buildSpruceTree(parent: Instance, pos: Vector3, idx: number)
 		Color = Color3.fromRGB(208, 218, 232),
 		Material = Enum.Material.Snow,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = parent,
 	})
 	local topMesh = Instance.new("SpecialMesh")
@@ -125,7 +130,7 @@ function CityAndNatureBuilder.buildNature(parent: Instance)
 
 	local treeSpecs = {
 		{ Pos = Vector3.new(-83.5, 0, -48), Type = "Spruce" },
-		{ Pos = Vector3.new(-83.5, 0, -17), Type = "Birch" },
+		{ Pos = Vector3.new(-83.5, 0, -22), Type = "Birch" },
 		{ Pos = Vector3.new(-83.5, 0, 22), Type = "Birch" },
 		{ Pos = Vector3.new(-83.5, 0, 48), Type = "Spruce" },
 		{ Pos = Vector3.new(-58, 0, -70), Type = "Birch" },
@@ -182,6 +187,7 @@ function CityAndNatureBuilder.buildNature(parent: Instance)
 				Color = Color3.fromRGB(204, 214, 228),
 				Material = Enum.Material.Snow,
 				CanCollide = false,
+				CastShadow = false,
 				Parent = natureFolder,
 			})
 			local bm = Instance.new("SpecialMesh")
@@ -265,6 +271,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 			Position = Vector3.new(-112.8, 17.6, zPos),
 			Color = Color3.fromRGB(255, 224, 170),
 			Material = Enum.Material.Neon,
+			CastShadow = false,
 			Parent = bgFolder,
 		})
 	end
@@ -315,6 +322,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 			Color = Color3.fromRGB(208, 218, 232),
 			Material = Enum.Material.Snow,
 			CanCollide = false,
+			CastShadow = false,
 			Parent = bgFolder,
 		})
 		for _, xWheel in { -2.4, 2.4 } do
@@ -335,6 +343,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 				Position = cPos + Vector3.new(xWheel * 0.72, 1.55, dz * 5.75),
 				Color = Color3.fromRGB(255, 244, 210),
 				Material = Enum.Material.Neon,
+				CastShadow = false,
 				Parent = bgFolder,
 			})
 			BuildUtils.createPart({
@@ -343,6 +352,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 				Position = cPos + Vector3.new(xWheel * 0.72, 1.55, -dz * 5.75),
 				Color = Color3.fromRGB(255, 48, 42),
 				Material = Enum.Material.Neon,
+				CastShadow = false,
 				Parent = bgFolder,
 			})
 		end
@@ -373,6 +383,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		Color = Color3.fromRGB(208, 218, 232),
 		Material = Enum.Material.Snow,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = bgFolder,
 	})
 	local tireSign = BuildUtils.createPart({
@@ -394,7 +405,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 	)
 
 	-- Russian Bus Stop Pavilion ("ОСТАНОВКА: ГСК АВТОЛЮБИТЕЛЬ") outside KPP
-	local busPos = Vector3.new(-87.2, 0, -28)
+	local busPos = Vector3.new(-86.0, 0, -28)
 	local busFolder = BuildUtils.getOrCreateFolder(bgFolder, "BusStopPavilion")
 	BuildUtils.createPart({
 		Name = "BusPad",
@@ -428,6 +439,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		Color = Color3.fromRGB(208, 218, 232),
 		Material = Enum.Material.Snow,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = busFolder,
 	})
 	for _, zOff in { -4.6, 4.6 } do
@@ -600,6 +612,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 					Color = Color3.fromRGB(204, 214, 228),
 					Material = Enum.Material.Snow,
 					CanCollide = false,
+					CastShadow = false,
 					Parent = bgFolder,
 				})
 			end
@@ -623,6 +636,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 					Color = Color3.fromRGB(204, 214, 228),
 					Material = Enum.Material.Snow,
 					CanCollide = false,
+					CastShadow = false,
 					Parent = bgFolder,
 				})
 			end
@@ -680,6 +694,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 				Color = Color3.fromRGB(204, 214, 228),
 				Material = Enum.Material.Snow,
 				CanCollide = false,
+				CastShadow = false,
 				Parent = bgFolder,
 			})
 			BuildUtils.createPart({
@@ -704,6 +719,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 				CFrame = baseCF * CFrame.new(spec.Width * 0.28, totalHeight + 13.85, 0),
 				Color = Color3.fromRGB(255, 65, 55),
 				Material = Enum.Material.Neon,
+				CastShadow = false,
 				Parent = bgFolder,
 			})
 		else
@@ -748,6 +764,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 				CFrame = baseCF * CFrame.new(0, totalHeight + 2.41, 0),
 				Color = Color3.fromRGB(255, 214, 148),
 				Material = Enum.Material.Neon,
+				CastShadow = false,
 				Parent = bgFolder,
 			})
 			BuildUtils.createPart({
@@ -765,6 +782,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 				Color = Color3.fromRGB(204, 214, 228),
 				Material = Enum.Material.Snow,
 				CanCollide = false,
+				CastShadow = false,
 				Parent = bgFolder,
 			})
 			for _, xSign in { -1, 1 } do
@@ -782,6 +800,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 					CFrame = baseCF * CFrame.new(xSign * (spec.Width * 0.25), totalHeight + 16.55, 0),
 					Color = Color3.fromRGB(255, 58, 52),
 					Material = Enum.Material.Neon,
+					CastShadow = false,
 					Parent = bgFolder,
 				})
 			end
@@ -814,6 +833,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 				CFrame = baseCF * CFrame.new(0, 5.4, spec.Depth / 2 + 1.45),
 				Color = Color3.fromRGB(64, 68, 76),
 				Material = Enum.Material.Metal,
+				CastShadow = false,
 				Parent = bgFolder,
 			})
 			BuildUtils.createPart({
@@ -1156,6 +1176,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		Color = Color3.fromRGB(204, 214, 228),
 		Material = Enum.Material.Snow,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = bgFolder,
 	})
 	for w = -9, 9, 6 do

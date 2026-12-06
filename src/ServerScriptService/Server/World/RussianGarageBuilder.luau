@@ -11,11 +11,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local PlatesFolder = Shared:WaitForChild("Plates")
+local Shared = ReplicatedStorage:WaitForChild("Shared", 10)
+assert(Shared, "[RussianGarageBuilder] ReplicatedStorage.Shared did not load within 10s")
+local PlatesFolder = Shared:WaitForChild("Plates", 10)
+assert(PlatesFolder, "[RussianGarageBuilder] Shared.Plates did not load within 10s")
 
-local PlateModelBuilder = require(PlatesFolder:WaitForChild("PlateModelBuilder") :: ModuleScript)
-local PlateStyles = require(PlatesFolder:WaitForChild("PlateStyles") :: ModuleScript)
+local PlateModelBuilderModule = PlatesFolder:WaitForChild("PlateModelBuilder", 10)
+assert(PlateModelBuilderModule and PlateModelBuilderModule:IsA("ModuleScript"), "[RussianGarageBuilder] Missing PlateModelBuilder")
+local PlateStylesModule = PlatesFolder:WaitForChild("PlateStyles", 10)
+assert(PlateStylesModule and PlateStylesModule:IsA("ModuleScript"), "[RussianGarageBuilder] Missing PlateStyles")
+
+local PlateModelBuilder = require(PlateModelBuilderModule)
+local PlateStyles = require(PlateStylesModule)
 local BuildUtils = require(script.Parent.BuildUtils)
 
 local RussianGarageBuilder = {}
@@ -175,8 +182,8 @@ local function buildSlabAndPit(model: Model, origin: Vector3)
 	-- Non-slip rubber / diamond-plate work mat in front of workbench & computer desk
 	BuildUtils.createPart({
 		Name = "WorkbenchFloorMat",
-		Size = Vector3.new(8.2, 0.04, 2.2),
-		Position = origin + Vector3.new(2.5, SLAB_TOP_Y + 0.02, -OUTER_DEPTH / 2 + WALL_THICKNESS + 4.1),
+		Size = Vector3.new(4.2, 0.04, 2.2),
+		Position = origin + Vector3.new(1.75, SLAB_TOP_Y + 0.02, -OUTER_DEPTH / 2 + WALL_THICKNESS + 4.1),
 		Color = Color3.fromRGB(48, 52, 58),
 		Material = Enum.Material.DiamondPlate,
 		CanCollide = false,
@@ -403,6 +410,7 @@ local function buildRoof(model: Model, origin: Vector3)
 		Color = Color3.fromRGB(208, 218, 232),
 		Material = Enum.Material.Snow,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 	local garlandPalette = {
@@ -411,12 +419,61 @@ local function buildRoof(model: Model, origin: Vector3)
 		Color3.fromRGB(74, 224, 134),
 		Color3.fromRGB(78, 178, 255),
 	}
+	local cordZ = roofDepth / 2 + 0.05
+	for _, mountX in { -13.2, 13.2 } do
+		BuildUtils.createPart({
+			Name = "FacadeGarlandMount",
+			Size = Vector3.new(0.16, 0.24, 0.22),
+			CFrame = roofCFrame * CFrame.new(mountX, -0.34, cordZ),
+			Color = DARK_STEEL_COLOR,
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = model,
+		})
+	end
+	local garlandAnchorXs = { -13.2, -12.8, -9.6, -6.4, -3.2, 0, 3.2, 6.4, 9.6, 12.8, 13.2 }
+	for idx = 1, #garlandAnchorXs - 1 do
+		local ax1 = garlandAnchorXs[idx]
+		local ax2 = garlandAnchorXs[idx + 1]
+		local hasSag = math.abs(ax2 - ax1) > 1.0
+		local steps = 2
+		for s = 1, steps do
+			local t1 = (s - 1) / steps
+			local t2 = s / steps
+			local sag1 = if hasSag then math.sin(t1 * math.pi) * 0.12 else 0
+			local sag2 = if hasSag then math.sin(t2 * math.pi) * 0.12 else 0
+			local p1 = (roofCFrame * CFrame.new(ax1 + (ax2 - ax1) * t1, -0.32 - sag1, cordZ)).Position
+			local p2 = (roofCFrame * CFrame.new(ax1 + (ax2 - ax1) * t2, -0.32 - sag2, cordZ)).Position
+			local segLen = (p2 - p1).Magnitude
+			BuildUtils.createPart({
+				Name = "FacadeGarlandCord",
+				Size = Vector3.new(0.06, 0.06, segLen + 0.03),
+				CFrame = CFrame.lookAt((p1 + p2) / 2, p2),
+				Color = DARK_STEEL_COLOR,
+				Material = Enum.Material.Metal,
+				CanCollide = false,
+				CastShadow = false,
+				Parent = model,
+			})
+		end
+	end
 	for gIdx = 1, 9 do
 		local gx = -12.8 + (gIdx - 1) * 3.2
+		BuildUtils.createPart({
+			Name = string.format("FacadeGarlandSocket_%d", gIdx),
+			Size = Vector3.new(0.10, 0.14, 0.10),
+			CFrame = roofCFrame * CFrame.new(gx, -0.34, cordZ),
+			Color = DARK_STEEL_COLOR,
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = model,
+		})
 		BuildUtils.createBall({
 			Name = string.format("FacadeGarland_%d", gIdx),
 			Size = Vector3.new(0.28, 0.28, 0.28),
-			CFrame = roofCFrame * CFrame.new(gx, -0.45, roofDepth / 2 + 0.05),
+			CFrame = roofCFrame * CFrame.new(gx, -0.45, cordZ),
 			Color = garlandPalette[((gIdx - 1) % #garlandPalette) + 1],
 			Material = Enum.Material.Neon,
 			CanCollide = false,
@@ -823,6 +880,8 @@ local function buildFacadeDetails(model: Model, origin: Vector3, garageNumber: s
 		Position = origin + Vector3.new(0, lampY, frontFaceZ + 0.5),
 		Color = DARK_STEEL_COLOR,
 		Material = Enum.Material.Metal,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 	BuildUtils.createPart({
@@ -831,6 +890,8 @@ local function buildFacadeDetails(model: Model, origin: Vector3, garageNumber: s
 		Position = origin + Vector3.new(0, lampY + 0.02, frontFaceZ + 0.95),
 		Color = DARK_STEEL_COLOR,
 		Material = Enum.Material.Metal,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 
@@ -840,6 +901,8 @@ local function buildFacadeDetails(model: Model, origin: Vector3, garageNumber: s
 		Position = origin + Vector3.new(0, lampY - 0.12, frontFaceZ + 0.95),
 		Color = Color3.fromRGB(255, 225, 170),
 		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 
@@ -849,7 +912,7 @@ local function buildFacadeDetails(model: Model, origin: Vector3, garageNumber: s
 	spot.Range = 36
 	spot.Angle = 98
 	spot.Face = Enum.NormalId.Bottom
-	spot.Shadows = true
+	spot.Shadows = false
 	spot.Parent = bulb
 
 	-- Electrical meter box with conduit & danger sticker on left front pillar
@@ -938,6 +1001,8 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 			Position = origin + Vector3.new(0, lampY + 0.1, zPos),
 			Color = DARK_STEEL_COLOR,
 			Material = Enum.Material.Metal,
+			CanCollide = false,
+			CastShadow = false,
 			Parent = model,
 		})
 		for _, rodX in { -1.8, 1.8 } do
@@ -949,6 +1014,7 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 				DARK_STEEL_COLOR,
 				Enum.Material.Metal,
 				model,
+				false,
 				false
 			)
 		end
@@ -958,6 +1024,8 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 			Position = origin + Vector3.new(0, lampY, zPos),
 			Color = Color3.fromRGB(238, 246, 255),
 			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CastShadow = false,
 			Parent = model,
 		})
 
@@ -965,7 +1033,7 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 		light.Color = Color3.fromRGB(235, 242, 255)
 		light.Brightness = 1.45
 		light.Range = 26
-		light.Shadows = true
+		light.Shadows = false
 		light.Parent = tube
 	end
 
@@ -978,6 +1046,7 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 		Position = origin + Vector3.new(switchX, SLAB_TOP_Y + 4.3, switchZ),
 		Color = Color3.fromRGB(224, 224, 218),
 		Material = Enum.Material.SmoothPlastic,
+		CastShadow = false,
 		Parent = model,
 	})
 	BuildUtils.createVerticalCylinder(
@@ -988,13 +1057,14 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 		Color3.fromRGB(112, 116, 122),
 		Enum.Material.Metal,
 		model,
+		false,
 		false
 	)
 
-	-- Workbench (верстак) along back wall (clear of back-left stairwell)
+	-- Workbench (верстак) along back wall (clear of shelving at X <= -0.60 and PlateStorageRacks Sec5 at X >= +4.125)
 	local benchZ = -OUTER_DEPTH / 2 + WALL_THICKNESS + 1.5
-	local benchX = 2.5
-	local benchWidth = 9.0
+	local benchX = 1.75
+	local benchWidth = 4.2
 	local benchDepth = 2.6
 	local benchHeight = 2.8
 
@@ -1033,25 +1103,31 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 	BuildUtils.createPart({
 		Name = "BenchVise",
 		Size = Vector3.new(0.65, 0.55, 0.8),
-		Position = origin + Vector3.new(benchX + 2.7, SLAB_TOP_Y + benchHeight + 0.4, benchZ + 0.5),
+		Position = origin + Vector3.new(benchX + 1.45, SLAB_TOP_Y + benchHeight + 0.4, benchZ + 0.5),
 		Color = Color3.fromRGB(158, 46, 42),
 		Material = Enum.Material.Metal,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 	BuildUtils.createPart({
 		Name = "BenchToolbox",
-		Size = Vector3.new(1.55, 0.75, 0.85),
-		Position = origin + Vector3.new(benchX - 2.4, SLAB_TOP_Y + benchHeight + 0.5, benchZ - 0.2),
+		Size = Vector3.new(1.25, 0.75, 0.85),
+		Position = origin + Vector3.new(benchX - 0.90, SLAB_TOP_Y + benchHeight + 0.5, benchZ - 0.2),
 		Color = Color3.fromRGB(186, 42, 38),
 		Material = Enum.Material.Metal,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 	BuildUtils.createPart({
 		Name = "BenchToolboxHandle",
-		Size = Vector3.new(0.55, 0.14, 0.14),
-		Position = origin + Vector3.new(benchX - 2.4, SLAB_TOP_Y + benchHeight + 0.94, benchZ - 0.2),
+		Size = Vector3.new(0.50, 0.14, 0.14),
+		Position = origin + Vector3.new(benchX - 0.90, SLAB_TOP_Y + benchHeight + 0.94, benchZ - 0.2),
 		Color = DARK_STEEL_COLOR,
 		Material = Enum.Material.Metal,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 	for idx, canCol in { Color3.fromRGB(48, 108, 178), Color3.fromRGB(224, 178, 42) } do
@@ -1059,10 +1135,12 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 			string.format("BenchSprayCan_%d", idx),
 			0.14,
 			0.55,
-			origin + Vector3.new(benchX + 0.6 + idx * 0.4, SLAB_TOP_Y + benchHeight + 0.4, benchZ - 0.45),
+			origin + Vector3.new(benchX + 0.15 + idx * 0.36, SLAB_TOP_Y + benchHeight + 0.4, benchZ - 0.45),
 			canCol,
 			Enum.Material.Metal,
-			model
+			model,
+			false,
+			false
 		)
 	end
 	-- Articulated workbench desk lamp with warm glow
@@ -1070,61 +1148,74 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 		"BenchLampArm",
 		0.05,
 		1.4,
-		origin + Vector3.new(benchX - 3.8, SLAB_TOP_Y + benchHeight + 0.82, benchZ - 0.7),
+		origin + Vector3.new(benchX - 1.82, SLAB_TOP_Y + benchHeight + 0.82, benchZ - 0.7),
 		DARK_STEEL_COLOR,
 		Enum.Material.Metal,
-		model
+		model,
+		false,
+		false
 	)
 	local benchBulb = BuildUtils.createPart({
 		Name = "BenchLampHead",
 		Size = Vector3.new(0.5, 0.24, 0.5),
-		Position = origin + Vector3.new(benchX - 3.6, SLAB_TOP_Y + benchHeight + 1.55, benchZ - 0.5),
+		Position = origin + Vector3.new(benchX - 1.65, SLAB_TOP_Y + benchHeight + 1.55, benchZ - 0.5),
 		Color = Color3.fromRGB(255, 224, 160),
 		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 	local benchLight = Instance.new("PointLight")
 	benchLight.Color = Color3.fromRGB(255, 214, 148)
 	benchLight.Brightness = 0.85
 	benchLight.Range = 9
+	benchLight.Shadows = false
 	benchLight.Parent = benchBulb
 
 	-- Tool pegboard (перфопанель с рамкой и инструментами) above workbench
 	local pegboardZ = -OUTER_DEPTH / 2 + WALL_THICKNESS + 0.08
 	BuildUtils.createPart({
 		Name = "ToolPegboardFrame",
-		Size = Vector3.new(7.1, 3.1, 0.08),
+		Size = Vector3.new(4.0, 3.0, 0.08),
 		Position = origin + Vector3.new(benchX, SLAB_TOP_Y + 5.2, pegboardZ - 0.02),
 		Color = DARK_STEEL_COLOR,
 		Material = Enum.Material.Metal,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 	BuildUtils.createPart({
 		Name = "ToolPegboard",
-		Size = Vector3.new(6.8, 2.8, 0.1),
+		Size = Vector3.new(3.7, 2.7, 0.1),
 		Position = origin + Vector3.new(benchX, SLAB_TOP_Y + 5.2, pegboardZ),
 		Color = Color3.fromRGB(72, 76, 82),
 		Material = Enum.Material.DiamondPlate,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 	for i = 1, 6 do
-		local toolX = benchX - 2.5 + (i - 1) * 1.0
+		local toolX = benchX - 1.45 + (i - 1) * 0.58
 		BuildUtils.createPart({
 			Name = string.format("ToolSilhouette_%d", i),
-			Size = Vector3.new(0.18, 1.1 + (i % 3) * 0.25, 0.06),
+			Size = Vector3.new(0.16, 1.1 + (i % 3) * 0.25, 0.06),
 			Position = origin + Vector3.new(toolX, SLAB_TOP_Y + 5.2, pegboardZ + 0.08),
 			Color = Color3.fromRGB(190, 194, 200),
 			Material = Enum.Material.Metal,
+			CanCollide = false,
+			CastShadow = false,
 			Parent = model,
 		})
 		-- Colored rubber handles on half the tools
 		if i % 2 == 0 then
 			BuildUtils.createPart({
 				Name = string.format("ToolHandle_%d", i),
-				Size = Vector3.new(0.24, 0.42, 0.09),
+				Size = Vector3.new(0.22, 0.42, 0.09),
 				Position = origin + Vector3.new(toolX, SLAB_TOP_Y + 5.65, pegboardZ + 0.09),
 				Color = Color3.fromRGB(196, 54, 48),
 				Material = Enum.Material.Rubber,
+				CanCollide = false,
+				CastShadow = false,
 				Parent = model,
 			})
 		end
@@ -1137,6 +1228,8 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 		CFrame = CFrame.new(origin + Vector3.new(-3.8, SLAB_TOP_Y + 7.6, pegboardZ + 0.04)) * CFrame.Angles(0, math.pi / 2, 0),
 		Color = Color3.fromRGB(238, 238, 234),
 		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 	local techPoster = BuildUtils.createPart({
@@ -1145,6 +1238,8 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 		Position = origin + Vector3.new(-3.8, SLAB_TOP_Y + 5.2, pegboardZ + 0.04),
 		Color = Color3.fromRGB(224, 218, 204),
 		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 	BuildUtils.attachSignGui(
@@ -1177,9 +1272,9 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 		Parent = model,
 	})
 
-	-- Metal shelving unit (стеллаж) on the back wall between compressor and plate racks
-	local shelfX = -0.5
-	local shelfWidth = 2.4
+	-- Metal shelving unit (стеллаж) on the back wall cleanly between CompressorTank (-3.05) and Workbench (-0.35)
+	local shelfX = -1.6
+	local shelfWidth = 2.0
 	local shelfDepth = 1.8
 	local shelfHeight = 6.2
 	local shelfCenterZ = -OUTER_DEPTH / 2 + WALL_THICKNESS + shelfDepth / 2 + 0.25
@@ -1212,27 +1307,30 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 	for i, color in { Color3.fromRGB(186, 54, 48), Color3.fromRGB(48, 108, 168), Color3.fromRGB(204, 162, 46) } do
 		BuildUtils.createPart({
 			Name = string.format("Canister_%d", i),
-			Size = Vector3.new(0.5, 1.05, 0.7),
-			Position = origin + Vector3.new(shelfX - 0.7 + (i - 1) * 0.7, SLAB_TOP_Y + 3.4 + 0.6, shelfCenterZ),
+			Size = Vector3.new(0.45, 1.05, 0.7),
+			Position = origin + Vector3.new(shelfX - 0.56 + (i - 1) * 0.56, SLAB_TOP_Y + 3.4 + 0.6, shelfCenterZ),
 			Color = color,
 			Material = Enum.Material.Plastic,
+			CastShadow = false,
 			Parent = model,
 		})
 	end
 	BuildUtils.createPart({
 		Name = "SparePartsBox",
-		Size = Vector3.new(1.5, 0.95, 1.2),
-		Position = origin + Vector3.new(shelfX - 0.2, SLAB_TOP_Y + 1.2 + 0.55, shelfCenterZ),
+		Size = Vector3.new(1.3, 0.95, 1.2),
+		Position = origin + Vector3.new(shelfX - 0.1, SLAB_TOP_Y + 1.2 + 0.55, shelfCenterZ),
 		Color = Color3.fromRGB(174, 140, 100),
 		Material = Enum.Material.Cardboard,
+		CastShadow = false,
 		Parent = model,
 	})
 	BuildUtils.createPart({
 		Name = "CarBattery12V",
-		Size = Vector3.new(1.3, 0.85, 0.9),
-		Position = origin + Vector3.new(shelfX + 0.35, SLAB_TOP_Y + 5.6 + 0.5, shelfCenterZ),
+		Size = Vector3.new(1.15, 0.85, 0.9),
+		Position = origin + Vector3.new(shelfX + 0.2, SLAB_TOP_Y + 5.6 + 0.5, shelfCenterZ),
 		Color = Color3.fromRGB(34, 36, 40),
 		Material = Enum.Material.SmoothPlastic,
+		CastShadow = false,
 		Parent = model,
 	})
 
@@ -1271,7 +1369,9 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 		origin + Vector3.new(OUTER_WIDTH / 2 - WALL_THICKNESS - 0.6, SLAB_TOP_Y + 4.2, OUTER_DEPTH / 2 - WALL_THICKNESS - 0.25),
 		DARK_STEEL_COLOR,
 		Enum.Material.Metal,
-		model
+		model,
+		false,
+		false
 	)
 
 	-- Safety poster on left inner wall near front entrance
@@ -1281,6 +1381,8 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 		Position = origin + Vector3.new(-OUTER_WIDTH / 2 + WALL_THICKNESS + 0.08, SLAB_TOP_Y + 5.2, 14.1),
 		Color = Color3.fromRGB(230, 224, 210),
 		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 	local posterGui = Instance.new("SurfaceGui")
@@ -1527,13 +1629,15 @@ local function buildBasement(model: Model, origin: Vector3)
 			Position = origin + Vector3.new(1.0, ceilingY - 0.15, zPos),
 			Color = Color3.fromRGB(255, 224, 172),
 			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CastShadow = false,
 			Parent = basementFolder,
 		})
 		local light = Instance.new("PointLight")
 		light.Color = Color3.fromRGB(255, 214, 158)
 		light.Brightness = 1.5
 		light.Range = 24
-		light.Shadows = true
+		light.Shadows = false
 		light.Parent = lamp
 	end
 
@@ -1583,6 +1687,8 @@ local function buildBasement(model: Model, origin: Vector3)
 			CFrame = CFrame.new(origin + Vector3.new(sofaX + 0.75, floorY + 1.5, sofaZ + zPillow)) * CFrame.Angles(0, 0, math.rad(-14)),
 			Color = Color3.fromRGB(162, 118, 68),
 			Material = Enum.Material.Fabric,
+			CanCollide = false,
+			CastShadow = false,
 			Parent = basementFolder,
 		})
 	end
@@ -1620,6 +1726,8 @@ local function buildBasement(model: Model, origin: Vector3)
 		Position = origin + Vector3.new(3.2, floorY + 0.02, sofaZ),
 		Color = Color3.fromRGB(128, 44, 42),
 		Material = Enum.Material.Fabric,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = basementFolder,
 	})
 	BuildUtils.createPart({
@@ -1629,6 +1737,7 @@ local function buildBasement(model: Model, origin: Vector3)
 		Color = Color3.fromRGB(168, 128, 72),
 		Material = Enum.Material.Fabric,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = basementFolder,
 	})
 	BuildUtils.createPart({
@@ -1638,6 +1747,7 @@ local function buildBasement(model: Model, origin: Vector3)
 		Color = Color3.fromRGB(112, 36, 36),
 		Material = Enum.Material.Fabric,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = basementFolder,
 	})
 
@@ -1657,7 +1767,9 @@ local function buildBasement(model: Model, origin: Vector3)
 		origin + Vector3.new(3.7, floorY + 1.23, sofaZ - 0.6),
 		Color3.fromRGB(232, 232, 226),
 		Enum.Material.SmoothPlastic,
-		basementFolder
+		basementFolder,
+		false,
+		false
 	)
 	BuildUtils.createPart({
 		Name = "BasementTVStand",
@@ -1766,7 +1878,9 @@ local function buildBasement(model: Model, origin: Vector3)
 			jarPos,
 			jar.Color,
 			Enum.Material.Glass,
-			basementFolder
+			basementFolder,
+			false,
+			false
 		)
 		BuildUtils.createVerticalCylinder(
 			string.format("PreserveJarLid_%d", i),
@@ -1775,7 +1889,9 @@ local function buildBasement(model: Model, origin: Vector3)
 			jarPos + Vector3.new(0, 0.44, 0),
 			Color3.fromRGB(218, 184, 92),
 			Enum.Material.Metal,
-			basementFolder
+			basementFolder,
+			false,
+			false
 		)
 	end
 
@@ -1848,6 +1964,7 @@ local function buildBasement(model: Model, origin: Vector3)
 				Position = origin + Vector3.new(crateX, floorY + bandY, crateZ),
 				Color = DARK_STEEL_COLOR,
 				Material = Enum.Material.Metal,
+				CastShadow = false,
 				Parent = crateModel,
 			})
 		end
@@ -1965,6 +2082,8 @@ local function buildWallPlateMounts(model: Model, origin: Vector3)
 		Position = origin + Vector3.new(wallX + 0.42, 8.75, 3.0),
 		Color = DARK_STEEL_COLOR,
 		Material = Enum.Material.Metal,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = wallFolder,
 	})
 	local galleryStrip = BuildUtils.createPart({
@@ -1974,12 +2093,14 @@ local function buildWallPlateMounts(model: Model, origin: Vector3)
 		Color = Color3.fromRGB(255, 232, 186),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
+		CastShadow = false,
 		Parent = wallFolder,
 	})
 	local galleryLight = Instance.new("PointLight")
 	galleryLight.Color = Color3.fromRGB(255, 228, 178)
 	galleryLight.Brightness = 0.9
 	galleryLight.Range = 14
+	galleryLight.Shadows = false
 	galleryLight.Parent = galleryStrip
 
 	local galleryHeader = BuildUtils.createPart({
@@ -1988,6 +2109,8 @@ local function buildWallPlateMounts(model: Model, origin: Vector3)
 		Position = origin + Vector3.new(wallX + 0.04, 9.35, 3.0),
 		Color = Color3.fromRGB(28, 52, 92),
 		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = wallFolder,
 	})
 	BuildUtils.attachSignGui(
@@ -2070,6 +2193,8 @@ local function buildOwnerPortrait(model: Model, origin: Vector3)
 		Position = origin + Vector3.new(portraitX, portraitY + 1.85, frontZ + 0.25),
 		Color = DARK_STEEL_COLOR,
 		Material = Enum.Material.Metal,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 	BuildUtils.createPart({
@@ -2078,6 +2203,8 @@ local function buildOwnerPortrait(model: Model, origin: Vector3)
 		Position = origin + Vector3.new(portraitX, portraitY + 1.82, frontZ + 0.52),
 		Color = Color3.fromRGB(255, 228, 174),
 		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 
@@ -2337,6 +2464,8 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 		Position = towerPos + Vector3.new(0.66, 0.35, 0.18),
 		Color = Color3.fromRGB(70, 210, 140),
 		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 
@@ -2428,6 +2557,7 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 	screenGlow.Color = Color3.fromRGB(130, 185, 255)
 	screenGlow.Brightness = 0.55
 	screenGlow.Range = 6
+	screenGlow.Shadows = false
 	screenGlow.Parent = screenPart
 
 	BuildUtils.createVerticalCylinder(
@@ -2437,7 +2567,9 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 		origin + Vector3.new(deskX + 0.35, deskTopY + 0.21, deskZ + 1.75),
 		Color3.fromRGB(214, 62, 54),
 		Enum.Material.SmoothPlastic,
-		model
+		model,
+		false,
+		false
 	)
 	for _, spkZ in { monitorZ - 1.05, monitorZ + 1.05 } do
 		BuildUtils.createPart({
@@ -2446,6 +2578,8 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 			Position = origin + Vector3.new(monitorX - 0.1, deskTopY + 0.34, spkZ),
 			Color = Color3.fromRGB(36, 38, 44),
 			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CastShadow = false,
 			Parent = model,
 		})
 	end
@@ -2457,6 +2591,8 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 		Position = origin + Vector3.new(deskX + 0.32, deskTopY + 0.095, monitorZ + 0.25),
 		Color = Color3.fromRGB(32, 34, 38),
 		Material = Enum.Material.Fabric,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 	BuildUtils.createPart({
@@ -2465,6 +2601,8 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 		Position = origin + Vector3.new(deskX + 0.3, deskTopY + 0.13, monitorZ),
 		Color = Color3.fromRGB(46, 50, 56),
 		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 	BuildUtils.createPart({
@@ -2473,6 +2611,8 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 		Position = origin + Vector3.new(deskX + 0.3, deskTopY + 0.14, monitorZ + 0.85),
 		Color = Color3.fromRGB(46, 50, 56),
 		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CastShadow = false,
 		Parent = model,
 	})
 
