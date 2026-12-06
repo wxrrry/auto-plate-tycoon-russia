@@ -581,9 +581,12 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	local stripSlot = Instance.new("Frame")
 	stripSlot.Name = "StripSlot"
 	stripSlot.BackgroundTransparency = 1
-	stripSlot.Size = UDim2.fromOffset(260, 56)
+	stripSlot.Size = UDim2.new(1, 0, 0, 84)
 	stripSlot.LayoutOrder = 1
 	stripSlot.Parent = inspContent
+	local stripConstraint = Instance.new("UISizeConstraint")
+	stripConstraint.MaxSize = Vector2.new(390, 84)
+	stripConstraint.Parent = stripSlot
 	inspectorStripSlot = stripSlot
 
 	local metaLbl = Instance.new("TextLabel")
@@ -738,8 +741,8 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	grid.Parent = listBody
 
 	local gridLayout = Instance.new("UIGridLayout")
-	gridLayout.CellSize = UDim2.fromOffset(178, 112)
-	gridLayout.CellPadding = UDim2.fromOffset(8, 8)
+	gridLayout.CellSize = UDim2.fromOffset(236, 132)
+	gridLayout.CellPadding = UDim2.fromOffset(10, 10)
 	gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	gridLayout.Parent = grid
 	gridFrame = grid

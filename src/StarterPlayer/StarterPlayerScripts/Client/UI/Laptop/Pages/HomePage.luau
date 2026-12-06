@@ -262,8 +262,8 @@ function HomePage.mount(parentScroll: ScrollingFrame, cb: HomeCallbacks)
 	recGrid.Parent = recentBody
 
 	local recLayout = Instance.new("UIGridLayout")
-	recLayout.CellSize = UDim2.fromOffset(182, 112)
-	recLayout.CellPadding = UDim2.fromOffset(8, 8)
+	recLayout.CellSize = UDim2.fromOffset(236, 132)
+	recLayout.CellPadding = UDim2.fromOffset(10, 10)
 	recLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	recLayout.Parent = recGrid
 	recentGrid = recGrid

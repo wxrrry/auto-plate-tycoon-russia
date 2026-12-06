@@ -59,7 +59,7 @@ function PlateCard.createGostPlateStrip(
 	plateFrame.Name = "GostPlate"
 	plateFrame.BackgroundTransparency = 1
 	plateFrame.BorderSizePixel = 0
-	plateFrame.Size = UDim2.new(1, 0, 0, if isLarge then 54 elseif isCompact then 34 else 40)
+	plateFrame.Size = UDim2.new(1, 0, 0, if isLarge then 82 elseif isCompact then 48 else 56)
 
 	local face = PlateGuiBuilder.buildFace(plateFrame, {
 		letters = letters,
@@ -68,9 +68,9 @@ function PlateCard.createGostPlateStrip(
 		plateType = plateType,
 		renderMode = "Full",
 		glyphStrokeThickness = 0,
-		showBoltHoles = false,
+		showBoltHoles = true,
 		showHolograms = not isCompact,
-		borderThicknessScale = if isLarge then 2.8 elseif isCompact then 2.0 else 2.4,
+		borderThicknessScale = if isLarge then 3.2 elseif isCompact then 2.2 else 2.6,
 	})
 	face.AnchorPoint = Vector2.new(0.5, 0.5)
 	face.Position = UDim2.fromScale(0.5, 0.5)
@@ -95,7 +95,7 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 	local wrapper = Instance.new("Frame")
 	wrapper.Name = `PlateCard_{plate.id}`
 	wrapper.BackgroundTransparency = 1
-	wrapper.Size = UDim2.fromOffset(if isCompact then 178 else 210, if isCompact then 112 else 124)
+	wrapper.Size = UDim2.fromOffset(if isCompact then 236 else 272, if isCompact then 132 else 146)
 	wrapper.LayoutOrder = options.layoutOrder or 0
 
 	local card = Instance.new("CanvasGroup")
@@ -167,7 +167,7 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 	strip.Parent = card
 
 	-- Bottom info row: region name + status pill
-	local bottomY = if isCompact then 62 else 70
+	local bottomY = if isCompact then 76 else 84
 	local regionName = PlateFormatter.getRegionName(plate.region)
 	local regionLbl = Instance.new("TextLabel")
 	regionLbl.Name = "RegionName"

@@ -330,7 +330,7 @@ function RollPage.mount(parentScroll: ScrollingFrame, cb: RollCallbacks)
 	grid.Parent = resultBody
 
 	local resLayout = Instance.new("UIGridLayout")
-	resLayout.CellSize = UDim2.fromOffset(210, 124)
+	resLayout.CellSize = UDim2.fromOffset(272, 146)
 	resLayout.CellPadding = UDim2.fromOffset(10, 10)
 	resLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	resLayout.Parent = grid
