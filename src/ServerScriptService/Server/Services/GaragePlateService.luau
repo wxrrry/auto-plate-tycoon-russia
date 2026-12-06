@@ -16,6 +16,7 @@ local PlatesFolder = Shared:WaitForChild("Plates")
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
 local PlateModelBuilder = require(PlatesFolder:WaitForChild("PlateModelBuilder") :: ModuleScript)
+local PlateStyles = require(PlatesFolder:WaitForChild("PlateStyles") :: ModuleScript)
 
 local ServerFolder = script.Parent.Parent
 local ServicesFolder = ServerFolder:WaitForChild("Services")
@@ -99,8 +100,8 @@ local function renderSingleSlot(garage: Model, slotKind: SlotKind, slotIndex: nu
 			region = plate.region,
 			rarity = plate.rarity,
 			plateType = plate.plateType,
-			width = 2.42,
-			thickness = 0.06,
+			width = PlateStyles.RACK_PLATE_WIDTH,
+			thickness = 0.065,
 			cframe = slotPart.CFrame,
 			includeBolts = true,
 			highDetail = true,
@@ -126,7 +127,7 @@ local function renderSingleSlot(garage: Model, slotKind: SlotKind, slotIndex: nu
 			region = plate.region,
 			rarity = plate.rarity,
 			plateType = plate.plateType,
-			width = 4.35,
+			width = PlateStyles.WALL_PLATE_WIDTH,
 			thickness = 0.075,
 			cframe = wallCF,
 			includeBolts = true,

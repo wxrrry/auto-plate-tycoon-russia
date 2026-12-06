@@ -120,7 +120,9 @@ local STYLES: { [string]: PlateStyleSpec } = {
 PlateStyles.DEFAULT_TYPE = "Civilian" :: PlateTypeId
 PlateStyles.ASPECT_RATIO = 520 / 112 -- Official GOST R 50577 Type 1 ratio (~4.6429)
 PlateStyles.CORNER_RADIUS_RATIO = 14 / 112 -- 14mm corner radius on 112mm plate height
-PlateStyles.BOLT_OFFSET_X_RATIO = 235 / 520 -- 470mm spacing between mounting holes
+PlateStyles.BOLT_OFFSET_X_RATIO = 244 / 520 -- Mounting holes tucked cleanly near outer rim away from glyphs
+PlateStyles.RACK_PLATE_WIDTH = 3.45 -- Stud width of 3D plates displayed on garage storage racks
+PlateStyles.WALL_PLATE_WIDTH = 4.35 -- Stud width of 3D plates showcased on the Wall of Fame
 
 --- Returns the PlateStyleSpec for `plateType`, falling back to Civilian Type 1.
 function PlateStyles.get(plateType: string?): PlateStyleSpec

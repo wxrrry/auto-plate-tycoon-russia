@@ -29,7 +29,7 @@ export type FaceOptions = {
 
 local PlateGuiBuilder = {}
 
-local GOST_FONT = Font.fromEnum(Enum.Font.RobotoCondensed)
+local GOST_FONT = Font.fromEnum(Enum.Font.Roboto)
 local GOST_FONT_BOLD = Font.new(GOST_FONT.Family, Enum.FontWeight.Bold, Enum.FontStyle.Normal)
 local GOST_FONT_SEMIBOLD = Font.new(GOST_FONT.Family, Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
 
@@ -155,8 +155,8 @@ local function createBoltHole(parent: GuiObject, xScale: number, style: PlateSty
 	hole.Name = "BoltHole"
 	hole.AnchorPoint = Vector2.new(0.5, 0.5)
 	hole.Position = UDim2.fromScale(xScale, 0.5)
-	hole.Size = UDim2.fromScale(0.015, 0.072)
-	hole.BackgroundColor3 = Color3.fromRGB(44, 48, 54)
+	hole.Size = UDim2.fromScale(0.011, 0.052)
+	hole.BackgroundColor3 = Color3.fromRGB(26, 28, 32)
 	hole.BorderSizePixel = 0
 	hole.ZIndex = 4
 
@@ -166,7 +166,7 @@ local function createBoltHole(parent: GuiObject, xScale: number, style: PlateSty
 
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = style.metalBackColor
-	stroke.Thickness = 1.1
+	stroke.Thickness = 0.8
 	stroke.Parent = hole
 
 	hole.Parent = parent
@@ -176,8 +176,8 @@ local function createTricolorFlag(parent: GuiObject, borderThick: number)
 	local flag = Instance.new("Frame")
 	flag.Name = "TricolorFlag"
 	flag.BackgroundTransparency = 1
-	flag.Position = UDim2.fromScale(0.50, 0.14)
-	flag.Size = UDim2.fromScale(0.45, 0.72)
+	flag.Position = UDim2.fromScale(0.47, 0.12)
+	flag.Size = UDim2.fromScale(0.49, 0.76)
 	flag.ZIndex = 3
 	flag.Parent = parent
 
@@ -277,13 +277,13 @@ local function populateMainBlock(
 	local d3 = string.sub(digits, 3, 3)
 
 	local xs = if isFullWindowSpace
-		then { 0.135, 0.285, 0.430, 0.575, 0.725, 0.870 }
-		else { 0.122, 0.228, 0.332, 0.436, 0.542, 0.646 }
+		then { 0.150, 0.292, 0.432, 0.572, 0.728, 0.882 }
+		else { 0.115, 0.213, 0.310, 0.407, 0.515, 0.621 }
 
-	local digitSize = if isFullWindowSpace then UDim2.fromScale(0.24, 0.90) else UDim2.fromScale(0.18, 0.94)
-	local letterSize = if isFullWindowSpace then UDim2.fromScale(0.21, 0.72) else UDim2.fromScale(0.16, 0.72)
-	local digitY = 0.51
-	local letterY = 0.58
+	local digitSize = if isFullWindowSpace then UDim2.fromScale(0.19, 1.18) else UDim2.fromScale(0.135, 1.08)
+	local letterSize = if isFullWindowSpace then UDim2.fromScale(0.17, 0.90) else UDim2.fromScale(0.120, 0.824)
+	local digitY = 0.505
+	local letterY = if isFullWindowSpace then 0.602 else 0.594
 
 	createEmbossedGlyph(parent, "Letter1", l1, UDim2.fromScale(xs[1], letterY), letterSize, glyphColor, fontFace, strokeThick, embossStyle)
 	createEmbossedGlyph(parent, "Digit1", d1, UDim2.fromScale(xs[2], digitY), digitSize, glyphColor, fontFace, strokeThick, embossStyle)
@@ -309,8 +309,8 @@ local function populateRegionBlock(
 		regionParent,
 		"RegionDigits",
 		region,
-		UDim2.fromScale(0.50, 0.35),
-		UDim2.fromScale(if isThreeDigitRegion then 0.96 else 0.88, 0.66),
+		UDim2.fromScale(0.43, 0.345),
+		UDim2.fromScale(if isThreeDigitRegion then 0.78 else 0.74, 0.80),
 		glyphColor,
 		fontFace,
 		strokeThick * 0.65,
@@ -321,8 +321,8 @@ local function populateRegionBlock(
 		local footer = Instance.new("Frame")
 		footer.Name = "RegionFooter"
 		footer.BackgroundTransparency = 1
-		footer.Position = UDim2.fromScale(0.04, 0.65)
-		footer.Size = UDim2.fromScale(0.92, 0.29)
+		footer.Position = UDim2.fromScale(0.05, 0.64)
+		footer.Size = UDim2.fromScale(0.88, 0.29)
 		footer.ZIndex = 3
 		footer.Parent = regionParent
 
@@ -331,8 +331,8 @@ local function populateRegionBlock(
 				footer,
 				"RusLabel",
 				"RUS",
-				UDim2.fromScale(if style.showFlag then 0.24 else 0.50, 0.50),
-				UDim2.fromScale(if style.showFlag then 0.46 else 0.94, 0.92),
+				UDim2.fromScale(if style.showFlag then 0.22 else 0.50, 0.50),
+				UDim2.fromScale(if style.showFlag then 0.44 else 0.92, 1.06),
 				glyphColor,
 				GOST_FONT_SEMIBOLD,
 				0,
@@ -380,8 +380,8 @@ function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): F
 		local regionBox = Instance.new("Frame")
 		regionBox.Name = "RegionSection"
 		regionBox.BackgroundTransparency = 1
-		regionBox.Position = UDim2.fromScale(0.742, 0.06)
-		regionBox.Size = UDim2.fromScale(0.223, 0.88)
+		regionBox.Position = UDim2.fromScale(0.716, 0.042)
+		regionBox.Size = UDim2.fromScale(0.268, 0.916)
 		regionBox.ZIndex = 3
 		regionBox.Parent = embossFilm
 
@@ -423,7 +423,7 @@ function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): F
 		rimBody.Name = "StampedRimBody"
 		rimBody.AnchorPoint = Vector2.new(0.5, 0.5)
 		rimBody.Position = UDim2.fromScale(0.5, 0.5)
-		rimBody.Size = UDim2.fromScale(0.986, 0.946)
+		rimBody.Size = UDim2.fromScale(0.988, 0.958)
 		rimBody.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 		rimBody.BorderSizePixel = 0
 		rimBody.ClipsDescendants = true
@@ -448,8 +448,8 @@ function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): F
 		-- Left rounded white window (main combination)
 		local mainWindow = Instance.new("Frame")
 		mainWindow.Name = "MainWindow"
-		mainWindow.Position = UDim2.fromScale(0.013, 0.068)
-		mainWindow.Size = UDim2.fromScale(0.713, 0.864)
+		mainWindow.Position = UDim2.fromScale(0.011, 0.042)
+		mainWindow.Size = UDim2.fromScale(0.692, 0.916)
 		mainWindow.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 		mainWindow.BorderSizePixel = 0
 		mainWindow.ClipsDescendants = true
@@ -457,17 +457,17 @@ function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): F
 		mainWindow.Parent = rimBody
 
 		local mainWinCorner = Instance.new("UICorner")
-		mainWinCorner.CornerRadius = UDim.new(PlateStyles.CORNER_RADIUS_RATIO * 0.82, 0)
+		mainWinCorner.CornerRadius = UDim.new(PlateStyles.CORNER_RADIUS_RATIO * 0.78, 0)
 		mainWinCorner.Parent = mainWindow
 
 		addCleanRetroreflectiveFilm(mainWindow, style, true, true)
-		populateMainBlock(mainWindow, letters, digits, style.textColor, GOST_FONT_SEMIBOLD, 0, "FullRelief", true)
+		populateMainBlock(mainWindow, letters, digits, style.textColor, GOST_FONT_BOLD, 0, "FullRelief", true)
 
 		-- Right rounded white window (region + RUS + flag)
 		local regionWindow = Instance.new("Frame")
 		regionWindow.Name = "RegionWindow"
-		regionWindow.Position = UDim2.fromScale(0.739, 0.068)
-		regionWindow.Size = UDim2.fromScale(0.248, 0.864)
+		regionWindow.Position = UDim2.fromScale(0.715, 0.042)
+		regionWindow.Size = UDim2.fromScale(0.274, 0.916)
 		regionWindow.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 		regionWindow.BorderSizePixel = 0
 		regionWindow.ClipsDescendants = true
@@ -475,7 +475,7 @@ function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): F
 		regionWindow.Parent = rimBody
 
 		local regWinCorner = Instance.new("UICorner")
-		regWinCorner.CornerRadius = UDim.new(PlateStyles.CORNER_RADIUS_RATIO * 0.82, 0)
+		regWinCorner.CornerRadius = UDim.new(PlateStyles.CORNER_RADIUS_RATIO * 0.78, 0)
 		regWinCorner.Parent = regionWindow
 
 		if style.regionBoxColor then
@@ -490,7 +490,7 @@ function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): F
 			addCleanRetroreflectiveFilm(regionWindow, style, false, true)
 		end
 
-		populateRegionBlock(regionWindow, region, style.textColor, style, GOST_FONT_SEMIBOLD, 0, "FullRelief", true, borderThick)
+		populateRegionBlock(regionWindow, region, style.textColor, style, GOST_FONT_BOLD, 0, "FullRelief", true, borderThick)
 
 		if options.showBoltHoles == true then
 			createBoltHole(rimBody, 0.5 - PlateStyles.BOLT_OFFSET_X_RATIO, style)
@@ -531,8 +531,8 @@ function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): F
 		regBg.Name = "RegionHighlight"
 		regBg.BackgroundColor3 = style.regionBoxColor
 		regBg.BorderSizePixel = 0
-		regBg.Position = UDim2.fromScale(0.735, 0.02)
-		regBg.Size = UDim2.fromScale(0.260, 0.96)
+		regBg.Position = UDim2.fromScale(0.712, 0.02)
+		regBg.Size = UDim2.fromScale(0.282, 0.96)
 		regBg.ZIndex = 1
 		regBg.Parent = film
 	end
@@ -561,8 +561,8 @@ function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): F
 	local shadowRegionBox = Instance.new("Frame")
 	shadowRegionBox.Name = "RegionShadowSection"
 	shadowRegionBox.BackgroundTransparency = 1
-	shadowRegionBox.Position = UDim2.fromScale(0.742, 0.06)
-	shadowRegionBox.Size = UDim2.fromScale(0.223, 0.88)
+	shadowRegionBox.Position = UDim2.fromScale(0.716, 0.042)
+	shadowRegionBox.Size = UDim2.fromScale(0.268, 0.916)
 	shadowRegionBox.ZIndex = 3
 	shadowRegionBox.Parent = film
 	populateRegionBlock(shadowRegionBox, region, style.textColor, style, GOST_FONT_BOLD, 0, "ShadowOnly", false, borderThick)
@@ -571,7 +571,7 @@ function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): F
 	divider.Name = "GostDivider"
 	divider.BackgroundColor3 = style.dividerColor
 	divider.BorderSizePixel = 0
-	divider.Position = UDim2.fromScale(0.728, 0.02)
+	divider.Position = UDim2.fromScale(0.703, 0.02)
 	divider.Size = UDim2.fromScale(0.011, 0.96)
 	divider.ZIndex = 4
 	divider.Parent = film
@@ -580,16 +580,16 @@ function PlateGuiBuilder.buildFace(container: Instance, options: FaceOptions): F
 		local flagContainer = Instance.new("Frame")
 		flagContainer.Name = "FlagSection"
 		flagContainer.BackgroundTransparency = 1
-		flagContainer.Position = UDim2.fromScale(0.742, 0.06)
-		flagContainer.Size = UDim2.fromScale(0.223, 0.88)
+		flagContainer.Position = UDim2.fromScale(0.716, 0.042)
+		flagContainer.Size = UDim2.fromScale(0.268, 0.916)
 		flagContainer.ZIndex = 3
 		flagContainer.Parent = film
 
 		local footer = Instance.new("Frame")
 		footer.Name = "FlagFooter"
 		footer.BackgroundTransparency = 1
-		footer.Position = UDim2.fromScale(0.04, 0.65)
-		footer.Size = UDim2.fromScale(0.92, 0.29)
+		footer.Position = UDim2.fromScale(0.05, 0.64)
+		footer.Size = UDim2.fromScale(0.88, 0.29)
 		footer.ZIndex = 3
 		footer.Parent = flagContainer
 

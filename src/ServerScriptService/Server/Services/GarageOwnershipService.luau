@@ -6,9 +6,19 @@
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local NetFolder = Shared:WaitForChild("Net")
+local RemotesSchema = require(NetFolder:WaitForChild("RemotesSchema") :: ModuleScript)
+
+local RateLimiter = require(script.Parent.Parent.Net.RateLimiter)
+local RemoteRegistry = require(script.Parent.Parent.Net.RemoteRegistry)
 local RussianGarageBuilder = require(script.Parent.Parent.World.RussianGarageBuilder)
+
+local COMPUTER_DESK_LOCAL_CF = CFrame.lookAt(Vector3.new(-8.8, 3.5, 12.7), Vector3.new(-13.3, 3.5, 12.7))
+local ENTRANCE_SPAWN_LOCAL_CF = CFrame.lookAt(Vector3.new(0, 3.5, 22), Vector3.new(0, 3.5, 0))
 
 local GarageOwnershipService = {}
 
@@ -17,7 +27,20 @@ local playerToGarage: { [Player]: Model } = {}
 local charConnections: { [Player]: RBXScriptConnection } = {}
 local assignedListeners: { (player: Player, garage: Model) -> () } = {}
 local releasedListeners: { (player: Player, garage: Model) -> () } = {}
+local teleportLimiter = RateLimiter.new(1, 3.0)
 local started = false
+
+local function extractGarageNumber(garage: Model): string
+	local numberPlate = garage:FindFirstChild("NumberPlate")
+	if numberPlate then
+		local attr = numberPlate:GetAttribute("GarageNumber")
+		if typeof(attr) == "string" and #attr > 0 then
+			return attr
+		end
+	end
+	local matched = string.match(garage.Name, "Garage_(%d+)")
+	return matched or garage.Name
+end
 
 local function emitAssigned(player: Player, garage: Model)
 	for _, listener in table.clone(assignedListeners) do
@@ -59,8 +82,7 @@ local function teleportToGarage(character: Model, garage: Model)
 	if not character.Parent then
 		return
 	end
-	local spawnLocal = CFrame.lookAt(Vector3.new(0, 3.5, 22), Vector3.new(0, 3.5, 0))
-	character:PivotTo(garage:GetPivot():ToWorldSpace(spawnLocal))
+	character:PivotTo(garage:GetPivot():ToWorldSpace(ENTRANCE_SPAWN_LOCAL_CF))
 end
 
 --- Picks a random unoccupied garage and assigns it to the joining player.
@@ -104,6 +126,7 @@ end
 
 --- Releases the garage owned by the given player.
 local function releaseGarage(player: Player)
+	teleportLimiter:clearPlayer(player)
 	if charConnections[player] then
 		charConnections[player]:Disconnect()
 		charConnections[player] = nil
@@ -143,12 +166,58 @@ function GarageOwnershipService.getPlayerGarage(player: Player): Model?
 	return playerToGarage[player]
 end
 
---- Starts listening for players joining and leaving.
+--- Starts listening for players joining and leaving and binds TeleportToGarage RPC.
 function GarageOwnershipService.start()
 	if started then
 		return
 	end
 	started = true
+
+	RemoteRegistry.init()
+	local teleportFn = RemoteRegistry.getFunction(RemotesSchema.Functions.TeleportToGarage)
+	teleportFn.OnServerInvoke = function(player: Player): RemotesSchema.TeleportToGarageResult
+		if not teleportLimiter:allow(player) then
+			return { ok = false, error = "RateLimited" }
+		end
+
+		local ownedGarage = GarageOwnershipService.getPlayerGarage(player)
+		if not ownedGarage or not ownedGarage.Parent then
+			return { ok = false, error = "NoOwnedGarage" }
+		end
+
+		local character = player.Character
+		if not character or not character.Parent then
+			return { ok = false, error = "CharacterNotAlive" }
+		end
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local hrp = character:FindFirstChild("HumanoidRootPart")
+		if not humanoid or humanoid.Health <= 0 or not hrp or not hrp:IsA("BasePart") then
+			return { ok = false, error = "CharacterNotAlive" }
+		end
+
+		if humanoid.Sit then
+			local seatPart = humanoid.SeatPart
+			if seatPart then
+				local seatWeld = seatPart:FindFirstChild("SeatWeld")
+				if seatWeld and (seatWeld:IsA("JointInstance") or seatWeld:IsA("WeldConstraint")) then
+					seatWeld:Destroy()
+				end
+			end
+			for _, desc in character:GetDescendants() do
+				if desc.Name == "SeatWeld" and (desc:IsA("JointInstance") or desc:IsA("WeldConstraint")) then
+					desc:Destroy()
+				end
+			end
+			humanoid.Sit = false
+		end
+		hrp.AssemblyLinearVelocity = Vector3.zero
+		character:PivotTo(ownedGarage:GetPivot():ToWorldSpace(COMPUTER_DESK_LOCAL_CF))
+
+		return {
+			ok = true,
+			garageNumber = extractGarageNumber(ownedGarage),
+		}
+	end
 
 	Players.PlayerAdded:Connect(assignFreeGarage)
 	Players.PlayerRemoving:Connect(releaseGarage)

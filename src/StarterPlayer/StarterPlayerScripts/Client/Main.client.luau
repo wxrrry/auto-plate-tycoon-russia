@@ -17,6 +17,7 @@ end)
 local ControllersFolder = script.Parent:WaitForChild("Controllers")
 
 local NotificationController = require(ControllersFolder:WaitForChild("NotificationController") :: ModuleScript)
+local ProximityController = require(ControllersFolder:WaitForChild("ProximityController") :: ModuleScript)
 local HudController = require(ControllersFolder:WaitForChild("HudController") :: ModuleScript)
 local LaptopController = require(ControllersFolder:WaitForChild("LaptopController") :: ModuleScript)
 local BasementController = require(ControllersFolder:WaitForChild("BasementController") :: ModuleScript)
@@ -30,6 +31,7 @@ local function safeInit(name: string, fn: () -> ())
 end
 
 safeInit("NotificationController", NotificationController.init)
+safeInit("ProximityController", ProximityController.init)
 safeInit("HudController", HudController.init)
 safeInit("LaptopController", LaptopController.init)
 safeInit("BasementController", BasementController.init)

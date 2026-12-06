@@ -33,7 +33,14 @@ RemotesSchema.Functions = table.freeze({
 	StorePlateInCrate = "StorePlateInCrate",
 	StoreMatchingInCrate = "StoreMatchingInCrate",
 	WithdrawPlateFromCrate = "WithdrawPlateFromCrate",
+	TeleportToGarage = "TeleportToGarage",
 })
+
+export type TeleportToGarageResult = {
+	ok: boolean,
+	error: string?,
+	garageNumber: string?,
+}
 
 export type RollPlatesResult = {
 	ok: boolean,

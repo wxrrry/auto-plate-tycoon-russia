@@ -144,8 +144,8 @@ local function buildStampedBorderRim(
 	style: PlateStyles.PlateStyleSpec,
 	castShadow: boolean
 )
-	local edgeBevelInset = height * 0.014
-	local rimBarWidth = height * 0.048
+	local edgeBevelInset = height * 0.010
+	local rimBarWidth = height * 0.036
 	local rimOuterW = width - edgeBevelInset * 2
 	local rimOuterH = height - edgeBevelInset * 2
 	local rimOuterR = math.max(rimBarWidth * 1.15, cornerRadius - edgeBevelInset)
@@ -224,7 +224,7 @@ local function buildStampedBorderRim(
 
 	-- Raised vertical divider connecting top & bottom rails.
 	-- On NormalId.Front (-Z), local +X maps to GUI left (u=0) and local -X maps to GUI right (u=1).
-	local dividerLocalX = -(width * 0.992 * (0.7335 - 0.5))
+	local dividerLocalX = -(width * 0.992 * (0.709 - 0.5))
 	createPlatePart(
 		"Rim_Divider",
 		Vector3.new(rimBarWidth * 0.92, rimOuterH - rimBarWidth, rimDepth),
@@ -269,10 +269,10 @@ function PlateModelBuilder.build(spec: PlateModelSpec): Model
 	-- Deeper 3D stamped protrusion for rim, divider, and black characters
 	local rimDepth = math.clamp(height * 0.072, 0.024, 0.060)
 	local isHighDetail = spec.highDetail == true
-	-- Keep CanvasSize at 520x112 (1px = 1mm GOST) because Roblox caps TextScaled/TextSize at 100px:
-	-- at 224px height, 100px text shrinks to <45% of plate height; at 112px height, 100px fills full GOST digit height.
-	local canvasSize = Vector2.new(520, 112)
-	local strokeScale = 0.35
+	-- Keep CanvasSize at 390x84 (exact 520:112 GOST aspect) so Roblox's 100px TextSize cap
+	-- never shrinks 1.08x digit TextLabels down, allowing full GOST height relative to the plate rim.
+	local canvasSize = Vector2.new(390, 84)
+	local strokeScale = 0.25
 	local baseCF = spec.cframe
 
 	local model = Instance.new("Model")
@@ -389,10 +389,10 @@ function PlateModelBuilder.build(spec: PlateModelSpec): Model
 
 	-- 6. Detailed 3D metallic mounting bolts with washers
 	if spec.includeBolts ~= false then
-		local washerDiam = math.max(0.028, height * 0.092)
-		local washerLen = 0.004
-		local boltDiam = math.max(0.020, height * 0.064)
-		local boltLen = math.max(0.012, rimDepth * 0.85)
+		local washerDiam = math.max(0.022, height * 0.068)
+		local washerLen = 0.003
+		local boltDiam = math.max(0.016, height * 0.048)
+		local boltLen = math.max(0.010, rimDepth * 0.72)
 		local boltX = width * 0.992 * PlateStyles.BOLT_OFFSET_X_RATIO
 		local cylOrient = CFrame.Angles(0, math.pi / 2, 0)
 

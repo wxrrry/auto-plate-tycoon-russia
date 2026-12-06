@@ -1,7 +1,7 @@
 --!strict
 --[[
-	HudController: Bridges StateController's authoritative server state into
-	HudView, deriving all human-readable labels and status indicator states.
+	HudController: Bridges StateController, ProximityController, LaptopApi, and
+	NotificationController into HudView using the ГСК-Тюнинг HudRenderModel.
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -15,42 +15,41 @@ local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
+local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 
 local ClientRoot = script.Parent.Parent
 local UIFolder = ClientRoot:WaitForChild("UI")
-local Theme = require(UIFolder:WaitForChild("Theme") :: ModuleScript)
 local ViewsFolder = UIFolder:WaitForChild("Views")
 local HudView = require(ViewsFolder:WaitForChild("HudView") :: ModuleScript)
-local StateController = require(script.Parent:WaitForChild("StateController") :: ModuleScript)
+
+local ControllersFolder = script.Parent
+local LaptopApi = require(ControllersFolder:WaitForChild("LaptopApi") :: ModuleScript)
+local NotificationController = require(ControllersFolder:WaitForChild("NotificationController") :: ModuleScript)
+local ProximityController = require(ControllersFolder:WaitForChild("ProximityController") :: ModuleScript)
+local StateController = require(ControllersFolder:WaitForChild("StateController") :: ModuleScript)
 
 type ProfileSnapshot = GameTypes.ProfileSnapshot
 
 local HudController = {}
 
 local initialized = false
+local teleportPending = false
+local autoRollPending = false
 local unsubState: (() -> ())? = nil
 local unsubAutoRoll: (() -> ())? = nil
+local unsubLastDrop: (() -> ())? = nil
+local unsubNear: (() -> ())? = nil
 
-local function countMapEntries(tbl: { [string]: string }): number
-	local n = 0
-	for _ in tbl do
-		n += 1
-	end
-	return n
-end
-
-local function buildAutoSellFilterSummary(rarities: { [string]: boolean }): string
-	local names: { string } = {}
-	for _, rarityId in EconomyConfig.RARITY_ORDER do
-		if rarities[rarityId] == true then
-			local spec = EconomyConfig.RARITIES[rarityId]
-			table.insert(names, if spec then spec.displayName else rarityId)
+local function computeHasAffordableUpgrade(snapshot: ProfileSnapshot): boolean
+	for _, upgradeId in UpgradeConfig.UPGRADE_ORDER do
+		local status = UpgradeConfig.getStatusForProfile(snapshot :: any, upgradeId)
+		if status and not status.isMaxLevel and status.isUnlocked and status.nextCost ~= nil then
+			if snapshot.balance >= status.nextCost then
+				return true
+			end
 		end
 	end
-	if #names == 0 then
-		return "фильтр пуст"
-	end
-	return table.concat(names, ", ")
+	return false
 end
 
 local function refreshHud()
@@ -60,6 +59,10 @@ local function refreshHud()
 	end
 
 	local autoRollActive = StateController.isAutoRollActive()
+	local lastDrop = StateController.getLastDrop()
+	local isNearComputer = ProximityController.isNearComputer()
+	local garageNumber = ProximityController.getGarageNumber()
+	local hasOwnedGarage = garageNumber ~= nil and #garageNumber > 0
 
 	local multiLevel = math.clamp(snapshot.upgrades.multiRoll, 1, EconomyConfig.MAX_MULTI_ROLL_LEVEL)
 	local selectedCount = math.clamp(snapshot.automation.selectedRollCount, 1, multiLevel)
@@ -72,14 +75,6 @@ local function refreshHud()
 	local costMult = if preserveSpec then preserveSpec.rollCostMultiplier else 1.0
 	local rollCost = EconomyConfig.getRollCost(selectedCount, costMult) or (EconomyConfig.ROLL_COST * selectedCount)
 	local hasEnoughMoney = snapshot.balance >= rollCost
-
-	local placedCount = countMapEntries(snapshot.garageRackPlacements) + countMapEntries(snapshot.wallPlacements)
-	local crateStoredCount = 0
-	if snapshot.basementCrates then
-		for _, crate in snapshot.basementCrates do
-			crateStoredCount += #crate.plates
-		end
-	end
 
 	local isNight = BasementConfig.isNightHour(Lighting.ClockTime)
 	local preserveBuffVisible = false
@@ -99,73 +94,97 @@ local function refreshHud()
 		preserveBuffColor = Color3.fromRGB(132, 188, 255)
 	end
 
-	-- Auto-roll status indicator
-	local autoRollStatusText: string
-	local autoRollStatusTone: "Active" | "Stopped" | "Warning" | "Locked"
-	if not snapshot.unlocks.autoRoll or snapshot.upgrades.autoRoll < 1 then
-		autoRollStatusText = "АВТО: ЗАКРЫТО"
-		autoRollStatusTone = "Locked"
-	elseif autoRollActive then
-		local spec = EconomyConfig.AUTO_ROLL_LEVELS[snapshot.upgrades.autoRoll]
-		local baseInterval = if spec and spec.intervalSeconds then spec.intervalSeconds else 4.0
-		local speedMult = if preserveSpec then preserveSpec.autoRollSpeedMultiplier else 1.0
-		local interval = math.max(0.45, baseInterval * speedMult)
-		autoRollStatusText = string.format("АВТО: ×%d · %.1fс", selectedCount, interval)
-		autoRollStatusTone = "Active"
-	elseif not hasEnoughMoney then
-		autoRollStatusText = "АВТО: НЕТ ДЕНЕГ"
-		autoRollStatusTone = "Warning"
-	else
-		autoRollStatusText = "АВТО: СТОП"
-		autoRollStatusTone = "Stopped"
-	end
+	local collectionCount = #snapshot.plates
+	local maxCollection = ProfileConfig.MAX_COLLECTION_SIZE
+	local hasCollectionSpace = collectionCount < maxCollection
 
-	-- Auto-sell status indicator
-	local autoSellStatusText: string
-	local autoSellStatusTone: "Active" | "Stopped" | "Locked"
-	if not snapshot.unlocks.autoSell or snapshot.upgrades.autoSell < 1 then
-		autoSellStatusText = "ПРОДАЖА: ЗАКР."
-		autoSellStatusTone = "Locked"
-	elseif snapshot.automation.autoSellEnabled then
-		local filterText = buildAutoSellFilterSummary(snapshot.automation.autoSellRarities)
-		autoSellStatusText = `ПРОДАЖА: {filterText}`
-		autoSellStatusTone = "Active"
-	else
-		autoSellStatusText = "ПРОДАЖА: ВЫКЛ"
-		autoSellStatusTone = "Stopped"
-	end
+	local autoRollUnlocked = snapshot.unlocks.autoRoll and snapshot.upgrades.autoRoll >= 1
+	local autoRollSpec = EconomyConfig.AUTO_ROLL_LEVELS[snapshot.upgrades.autoRoll]
+	local baseInterval = if autoRollUnlocked and autoRollSpec then autoRollSpec.intervalSeconds else nil
+	local speedMult = if preserveSpec then preserveSpec.autoRollSpeedMultiplier else 1.0
+	local autoRollIntervalSeconds = if baseInterval then math.max(0.45, baseInterval * speedMult) else nil
 
-	local autoRollLevelStr = if snapshot.upgrades.autoRoll >= 1
-		then `Ур. {snapshot.upgrades.autoRoll}/{EconomyConfig.MAX_AUTO_ROLL_LEVEL}`
-		else "Закрыто"
-	local autoSellLevelStr = if snapshot.upgrades.autoSell >= 1
-		then `Ур. {snapshot.upgrades.autoSell}/{EconomyConfig.MAX_AUTO_SELL_LEVEL}`
-		else "Закрыто"
+	local autoSellUnlocked = snapshot.unlocks.autoSell and snapshot.upgrades.autoSell >= 1
+	local autoSellActive = autoSellUnlocked and snapshot.automation.autoSellEnabled
 
 	HudView.render({
-		balanceText = Theme.formatCurrency(snapshot.balance),
-		collectionText = `{#snapshot.plates} / {ProfileConfig.MAX_COLLECTION_SIZE}`,
-		placedHintText = if crateStoredCount > 0
-			then `В гараже: {placedCount} · Ящики: {crateStoredCount}`
-			else `В гараже: {placedCount}`,
-		rollPowerText = `×{selectedCount} (макс. ×{multiLevel})`,
-		rollCostText = `{Theme.formatCurrency(rollCost)} / крутка`,
-		multiRollLevelText = `Ур. {multiLevel}/{EconomyConfig.MAX_MULTI_ROLL_LEVEL}`,
-		autoRollLevelText = autoRollLevelStr,
-		autoSellLevelText = autoSellLevelStr,
-		lowBalanceVisible = not hasEnoughMoney,
-		lowBalanceText = `! Недостаточно денег (нужно {Theme.formatCurrency(rollCost)})`,
+		balance = snapshot.balance,
+		garageNumber = garageNumber,
+		hasOwnedGarage = hasOwnedGarage,
+		collectionCount = collectionCount,
+		maxCollection = maxCollection,
+		autoRollActive = autoRollActive,
+		autoRollUnlocked = autoRollUnlocked,
+		autoRollIntervalSeconds = autoRollIntervalSeconds,
+		autoSellActive = autoSellActive,
+		autoSellUnlocked = autoSellUnlocked,
+		isNearComputer = isNearComputer,
+		hasAffordableUpgrade = computeHasAffordableUpgrade(snapshot),
+		lastDrop = lastDrop,
+		showLastDropWidget = snapshot.stats.totalRolled > 0,
+		totalRolled = snapshot.stats.totalRolled,
+		rollCost = rollCost,
+		selectedRollCount = selectedCount,
+		hasEnoughMoney = hasEnoughMoney,
+		hasCollectionSpace = hasCollectionSpace,
+		isActionBusy = teleportPending or autoRollPending or LaptopApi.isBusy(),
 		preserveBuffVisible = preserveBuffVisible,
 		preserveBuffText = preserveBuffText,
 		preserveBuffColor = preserveBuffColor,
-		autoRollStatusText = autoRollStatusText,
-		autoRollStatusTone = autoRollStatusTone,
-		autoSellStatusText = autoSellStatusText,
-		autoSellStatusTone = autoSellStatusTone,
 	})
 end
 
---- Mounts HudView and subscribes to StateController updates.
+local function handleTeleportClicked()
+	if teleportPending then
+		return
+	end
+	teleportPending = true
+	refreshHud()
+
+	task.spawn(function()
+		local res = LaptopApi.teleportToGarage()
+		teleportPending = false
+		if res.ok then
+			ProximityController.refresh()
+			local garageNum = if typeof(res.garageNumber) == "string" and #(res.garageNumber :: string) > 0
+				then (res.garageNumber :: string)
+				else ProximityController.getGarageNumber()
+			NotificationController.notifyTeleported(garageNum)
+		else
+			NotificationController.notifyErrorCode(tostring(res.error or "OperationFailed"))
+		end
+		refreshHud()
+	end)
+end
+
+local function handleToggleAutoRoll()
+	if autoRollPending then
+		return
+	end
+	local snapshot = StateController.getSnapshot()
+	if not snapshot then
+		return
+	end
+	if not snapshot.unlocks.autoRoll or snapshot.upgrades.autoRoll < 1 then
+		NotificationController.notifyErrorCode("AutoRollLocked")
+		return
+	end
+
+	autoRollPending = true
+	refreshHud()
+
+	task.spawn(function()
+		local nextEnabled = not StateController.isAutoRollActive()
+		local res = LaptopApi.setAutoRollEnabled(nextEnabled)
+		autoRollPending = false
+		if not res.ok then
+			NotificationController.notifyErrorCode(tostring(res.error or "OperationFailed"))
+		end
+		refreshHud()
+	end)
+end
+
+--- Mounts HudView and subscribes to StateController and ProximityController updates.
 function HudController.init()
 	if initialized then
 		return
@@ -173,11 +192,21 @@ function HudController.init()
 	initialized = true
 
 	HudView.mount()
+	HudView.setCallbacks({
+		onTeleportClicked = handleTeleportClicked,
+		onToggleAutoRoll = handleToggleAutoRoll,
+	})
 
 	unsubState = StateController.onStateChanged(function()
 		refreshHud()
 	end)
 	unsubAutoRoll = StateController.onAutoRollStateChanged(function()
+		refreshHud()
+	end)
+	unsubLastDrop = StateController.onLastDropChanged(function()
+		refreshHud()
+	end)
+	unsubNear = ProximityController.onNearChanged(function()
 		refreshHud()
 	end)
 

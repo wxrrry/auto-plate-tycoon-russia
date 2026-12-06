@@ -1177,12 +1177,12 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 		Parent = model,
 	})
 
-	-- Metal shelving unit (стеллаж) in the back-right corner
-	local shelfX = OUTER_WIDTH / 2 - WALL_THICKNESS - 1.1
-	local shelfDepth = 2.4
-	local shelfWidth = 1.8
+	-- Metal shelving unit (стеллаж) on the back wall between compressor and plate racks
+	local shelfX = -0.5
+	local shelfWidth = 2.4
+	local shelfDepth = 1.8
 	local shelfHeight = 6.2
-	local shelfCenterZ = -13.4
+	local shelfCenterZ = -OUTER_DEPTH / 2 + WALL_THICKNESS + shelfDepth / 2 + 0.25
 
 	for _, xOff in { -shelfWidth / 2 + 0.12, shelfWidth / 2 - 0.12 } do
 		for _, zOff in { -shelfDepth / 2 + 0.12, shelfDepth / 2 - 0.12 } do
@@ -1212,8 +1212,8 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 	for i, color in { Color3.fromRGB(186, 54, 48), Color3.fromRGB(48, 108, 168), Color3.fromRGB(204, 162, 46) } do
 		BuildUtils.createPart({
 			Name = string.format("Canister_%d", i),
-			Size = Vector3.new(0.7, 1.05, 0.5),
-			Position = origin + Vector3.new(shelfX, SLAB_TOP_Y + 3.4 + 0.6, shelfCenterZ - 0.7 + (i - 1) * 0.7),
+			Size = Vector3.new(0.5, 1.05, 0.7),
+			Position = origin + Vector3.new(shelfX - 0.7 + (i - 1) * 0.7, SLAB_TOP_Y + 3.4 + 0.6, shelfCenterZ),
 			Color = color,
 			Material = Enum.Material.Plastic,
 			Parent = model,
@@ -1221,16 +1221,16 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 	end
 	BuildUtils.createPart({
 		Name = "SparePartsBox",
-		Size = Vector3.new(1.2, 0.95, 1.5),
-		Position = origin + Vector3.new(shelfX, SLAB_TOP_Y + 1.2 + 0.55, shelfCenterZ - 0.2),
+		Size = Vector3.new(1.5, 0.95, 1.2),
+		Position = origin + Vector3.new(shelfX - 0.2, SLAB_TOP_Y + 1.2 + 0.55, shelfCenterZ),
 		Color = Color3.fromRGB(174, 140, 100),
 		Material = Enum.Material.Cardboard,
 		Parent = model,
 	})
 	BuildUtils.createPart({
 		Name = "CarBattery12V",
-		Size = Vector3.new(0.9, 0.85, 1.3),
-		Position = origin + Vector3.new(shelfX, SLAB_TOP_Y + 5.6 + 0.5, shelfCenterZ + 0.35),
+		Size = Vector3.new(1.3, 0.85, 0.9),
+		Position = origin + Vector3.new(shelfX + 0.35, SLAB_TOP_Y + 5.6 + 0.5, shelfCenterZ),
 		Color = Color3.fromRGB(34, 36, 40),
 		Material = Enum.Material.SmoothPlastic,
 		Parent = model,
@@ -1299,94 +1299,107 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 	posterText.Parent = posterGui
 end
 
---- Builds 5 sections x 5 tiers x 2 front-facing slots = 50 license plate storage slots along the right wall.
+--- Builds 5 sections x 5 tiers x 2 front-facing slots = 50 large license plate storage slots
+--- (Sections 1-4 along the right wall, Section 5 around the corner on the back wall).
 local function buildPlateRacks(model: Model, origin: Vector3)
 	local rackFolder = BuildUtils.getOrCreateFolder(model, "PlateStorageRacks")
 	local slotsFolder = BuildUtils.getOrCreateFolder(model, "PlateStorageSlots")
 
-	local rackX = OUTER_WIDTH / 2 - WALL_THICKNESS - 0.85 -- +13.15 against right wall
-	local rackDepthX = 1.6
-	local sectionWidthZ = 5.36
-	local sectionStepZ = 5.42
-	local sectionStartZ = -9.18 -- spans Z = [-11.86 .. +15.18], clear of back shelf & extinguisher
-	local sectionCount = 5
-	local tierLevels = { 1.1, 2.45, 3.8, 5.15, 6.5 }
+	local rackDepth = 1.6
+	local sectionWidth = 7.45
+	local sectionStepZ = 7.50
+	local rightSectionStartZ = -11.45 -- 4 sections span Z = [-15.18 .. +14.78], clear of back wall & extinguisher
+	local tierLevels = { 1.15, 2.60, 4.05, 5.50, 6.95 }
 	local slotsPerTier = 2
-	local rackHeight = 7.6
+	local rackHeight = 8.15
 
-	-- 2 large GOST plates per shelf bay facing directly into the garage (-X), 1 row deep (50 slots total)
-	local plateWidth = 2.42
+	-- 2 large GOST plates per shelf bay (width = 3.45, >2x larger surface area than before)
+	local plateWidth = PlateStyles.RACK_PLATE_WIDTH
 	local plateHeight = plateWidth / PlateStyles.ASPECT_RATIO
-	local slotOffsetsZ = { -1.27, 1.27 }
-	local slotX = rackX - 0.45
+	local slotOffsets = { -1.80, 1.80 }
 
 	local samplePlates = {
 		{ Letters = "ААА", Digits = "777", Region = "77", Rarity = "Legendary" },
 		{ Letters = "ООО", Digits = "001", Region = "97", Rarity = "Epic" },
-		{ Letters = "ЕКХ", Digits = "999", Region = "199", Rarity = "Rare" },
+		{ Letters = "СРМ", Digits = "020", Region = "177", Rarity = "Rare" },
 	}
 
-	local slotIndex = 0
-	for section = 1, sectionCount do
-		local sectionZ = sectionStartZ + (section - 1) * sectionStepZ
+	local rightRackX = OUTER_WIDTH / 2 - WALL_THICKNESS - 0.85 -- +13.15 against right wall
+	local backRackZ = -OUTER_DEPTH / 2 + WALL_THICKNESS + 0.85 -- -15.15 against back wall
+	local backSectionX = 7.85 -- spans X = [+4.12 .. +11.58], clear of right rack & shelf
 
+	local slotIndex = 0
+	for section = 1, 5 do
+		local isBackWall = (section == 5)
+		local sectionCF = if isBackWall
+			then CFrame.lookAt(
+				origin + Vector3.new(backSectionX, 0, backRackZ),
+				origin + Vector3.new(backSectionX, 0, backRackZ + 1)
+			)
+			else CFrame.lookAt(
+				origin + Vector3.new(rightRackX, 0, rightSectionStartZ + (section - 1) * sectionStepZ),
+				origin + Vector3.new(rightRackX - 1, 0, rightSectionStartZ + (section - 1) * sectionStepZ)
+			)
+
+		-- In sectionCF local coordinates: -Z points forward into the garage, +X points right along the bay
 		-- Vertical steel posts + header label for each rack section
-		for _, xOff in { -rackDepthX / 2 + 0.08, rackDepthX / 2 - 0.08 } do
-			for _, zOff in { -sectionWidthZ / 2 + 0.08, sectionWidthZ / 2 - 0.08 } do
+		for _, zOff in { -rackDepth / 2 + 0.08, rackDepth / 2 - 0.08 } do
+			for _, xOff in { -sectionWidth / 2 + 0.08, sectionWidth / 2 - 0.08 } do
 				BuildUtils.createPart({
 					Name = string.format("RackPost_%d", section),
 					Size = Vector3.new(0.14, rackHeight, 0.14),
-					Position = origin + Vector3.new(rackX + xOff, SLAB_TOP_Y + rackHeight / 2, sectionZ + zOff),
+					CFrame = sectionCF * CFrame.new(xOff, SLAB_TOP_Y + rackHeight / 2, zOff),
 					Color = DARK_STEEL_COLOR,
 					Material = Enum.Material.Metal,
 					Parent = rackFolder,
 				})
 			end
 		end
-		-- Top cornice plate & section number label facing -X (into garage)
+
+		-- Top cornice plate & section number label facing into the garage (-Z in sectionCF)
 		local rackHeader = BuildUtils.createPart({
 			Name = string.format("RackHeader_%d", section),
-			Size = Vector3.new(0.12, 0.45, sectionWidthZ),
-			Position = origin + Vector3.new(rackX - rackDepthX / 2 + 0.06, SLAB_TOP_Y + rackHeight - 0.15, sectionZ),
+			Size = Vector3.new(sectionWidth, 0.45, 0.12),
+			CFrame = sectionCF * CFrame.new(0, SLAB_TOP_Y + rackHeight - 0.15, -rackDepth / 2 + 0.06),
 			Color = Color3.fromRGB(42, 68, 108),
 			Material = Enum.Material.Metal,
 			Parent = rackFolder,
 		})
 		BuildUtils.attachSignGui(
 			rackHeader,
-			Enum.NormalId.Left,
+			Enum.NormalId.Front,
 			string.format("СЕКЦИЯ %d", section),
 			Color3.fromRGB(38, 64, 104),
 			Color3.fromRGB(240, 244, 250),
 			nil,
-			Vector2.new(260, 48)
+			Vector2.new(320, 48)
 		)
 
 		for tierIdx, levelY in tierLevels do
 			BuildUtils.createPart({
 				Name = string.format("RackShelf_%d_%d", section, tierIdx),
-				Size = Vector3.new(rackDepthX, 0.1, sectionWidthZ),
-				Position = origin + Vector3.new(rackX, SLAB_TOP_Y + levelY, sectionZ),
+				Size = Vector3.new(sectionWidth, 0.1, rackDepth),
+				CFrame = sectionCF * CFrame.new(0, SLAB_TOP_Y + levelY, 0),
 				Color = Color3.fromRGB(82, 86, 92),
 				Material = Enum.Material.Metal,
 				Parent = rackFolder,
 			})
 
 			local shelfTopY = SLAB_TOP_Y + levelY + 0.05
-			local slotY = shelfTopY + 0.042 + plateHeight / 2
+			local slotY = shelfTopY + 0.044 + plateHeight / 2
+			local slotFrontZ = -0.42
 
 			-- 2 front-facing plate slots per shelf bay
 			for slotInTier = 1, slotsPerTier do
 				slotIndex += 1
-				local slotZ = sectionZ + slotOffsetsZ[slotInTier]
-				local slotPos = origin + Vector3.new(slotX, slotY, slotZ)
-				local slotCF = CFrame.lookAt(slotPos, slotPos + Vector3.new(-1, 0, 0))
+				local slotXOffset = slotOffsets[slotInTier]
+				local slotCF = sectionCF * CFrame.new(slotXOffset, slotY, slotFrontZ)
 
 				-- Small metal display base rail slightly behind the plate so it never clips the front rim
 				BuildUtils.createPart({
 					Name = string.format("SlotStand_%03d", slotIndex),
-					Size = Vector3.new(0.14, 0.04, 2.28),
-					Position = origin + Vector3.new(slotX + 0.07, shelfTopY + 0.02, slotZ),
+					Size = Vector3.new(3.25, 0.04, 0.14),
+					CFrame = sectionCF * CFrame.new(slotXOffset, shelfTopY + 0.02, slotFrontZ + 0.07),
 					Color = Color3.fromRGB(58, 62, 68),
 					Material = Enum.Material.Metal,
 					CastShadow = false,
@@ -1415,7 +1428,7 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 						region = sample.Region,
 						rarity = sample.Rarity,
 						width = plateWidth,
-						thickness = 0.06,
+						thickness = 0.065,
 						cframe = slotCF,
 						includeBolts = true,
 						highDetail = true,
