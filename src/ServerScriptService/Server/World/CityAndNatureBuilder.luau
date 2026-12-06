@@ -43,27 +43,30 @@ local function buildBirchTree(parent: Instance, pos: Vector3, idx: number)
 		})
 	end
 
-	-- Organic layered birch leaf clusters (Balls)
+	-- Winter frosted birch crown clusters
 	local foliageOffsets = {
-		{ Off = Vector3.new(0, trunkHeight + 1.5, 0), R = 6.2, Col = Color3.fromRGB(92, 134, 62) },
-		{ Off = Vector3.new(-2.4, trunkHeight - 0.8, 1.8), R = 4.6, Col = Color3.fromRGB(102, 144, 68) },
-		{ Off = Vector3.new(2.5, trunkHeight - 0.5, -1.6), R = 4.8, Col = Color3.fromRGB(86, 126, 58) },
-		{ Off = Vector3.new(1.2, trunkHeight + 2.8, 1.4), R = 4.2, Col = Color3.fromRGB(110, 150, 72) },
+		{ Off = Vector3.new(0, trunkHeight + 1.5, 0), R = 6.2, Col = Color3.fromRGB(224, 234, 246) },
+		{ Off = Vector3.new(-2.4, trunkHeight - 0.8, 1.8), R = 4.6, Col = Color3.fromRGB(234, 242, 252) },
+		{ Off = Vector3.new(2.5, trunkHeight - 0.5, -1.6), R = 4.8, Col = Color3.fromRGB(216, 228, 242) },
+		{ Off = Vector3.new(1.2, trunkHeight + 2.8, 1.4), R = 4.2, Col = Color3.fromRGB(240, 246, 254) },
 	}
 	for cIdx, f in foliageOffsets do
-		BuildUtils.createBall({
+		local crown = BuildUtils.createPart({
 			Name = string.format("BirchLeaf_%d_%d", idx, cIdx),
-			Size = Vector3.new(f.R, f.R * 0.88, f.R),
+			Size = Vector3.new(f.R, f.R * 0.85, f.R),
 			Position = pos + f.Off,
 			Color = f.Col,
-			Material = Enum.Material.LeafyGrass,
+			Material = Enum.Material.Snow,
 			CanCollide = false,
 			Parent = parent,
 		})
+		local cm = Instance.new("SpecialMesh")
+		cm.MeshType = Enum.MeshType.Sphere
+		cm.Parent = crown
 	end
 end
 
---- Builds a realistic Spruce/Pine tree (Ель) with cylindrical brown trunk and angled wedge tiers.
+--- Builds a realistic snowy Spruce/Pine tree (Ель) with cylindrical brown trunk and snow-laden tiers.
 local function buildSpruceTree(parent: Instance, pos: Vector3, idx: number)
 	local trunkHeight = 16 + (idx % 3) * 3
 	BuildUtils.createVerticalCylinder(
@@ -76,30 +79,44 @@ local function buildSpruceTree(parent: Instance, pos: Vector3, idx: number)
 		parent
 	)
 
-	-- 4 overlapping rotated tiers of dark evergreen foliage
-	for tier = 1, 4 do
-		local tierSize = 11.0 - (tier - 1) * 2.1
-		local tierY = trunkHeight * 0.42 + (tier - 1) * 3.4
-		local rotY = (tier * 0.45) + idx * 0.3
-		BuildUtils.createPart({
-			Name = string.format("SpruceTier_%d_%d", idx, tier),
-			Size = Vector3.new(tierSize, 2.8, tierSize),
-			CFrame = CFrame.new(pos + Vector3.new(0, tierY, 0)) * CFrame.Angles(0, rotY, 0),
-			Color = Color3.fromRGB(34 + tier * 3, 72 + tier * 4, 42),
-			Material = Enum.Material.LeafyGrass,
-			CanCollide = false,
-			Parent = parent,
-		})
+	-- 5 overlapping rotated 8-point tiers of dark evergreen foliage topped with snow
+	for tier = 1, 5 do
+		local tierSize = 10.6 - (tier - 1) * 1.75
+		local tierY = trunkHeight * 0.36 + (tier - 1) * 2.8
+		local rotY = (tier * 0.35) + idx * 0.3
+		for _, subRot in { 0, math.pi / 4 } do
+			BuildUtils.createPart({
+				Name = string.format("SpruceTier_%d_%d", idx, tier),
+				Size = Vector3.new(tierSize, 1.9, tierSize),
+				CFrame = CFrame.new(pos + Vector3.new(0, tierY, 0)) * CFrame.Angles(0, rotY + subRot, 0),
+				Color = Color3.fromRGB(28 + tier * 3, 68 + tier * 4, 42),
+				Material = Enum.Material.LeafyGrass,
+				CanCollide = false,
+				Parent = parent,
+			})
+			BuildUtils.createPart({
+				Name = string.format("SpruceSnowCap_%d_%d", idx, tier),
+				Size = Vector3.new(tierSize * 0.92, 0.38, tierSize * 0.92),
+				CFrame = CFrame.new(pos + Vector3.new(0, tierY + 1.08, 0)) * CFrame.Angles(0, rotY + subRot, 0),
+				Color = Color3.fromRGB(208, 218, 232),
+				Material = Enum.Material.Snow,
+				CanCollide = false,
+				Parent = parent,
+			})
+		end
 	end
-	BuildUtils.createBall({
+	local topPart = BuildUtils.createPart({
 		Name = string.format("SpruceTop_%d", idx),
-		Size = Vector3.new(3.8, 4.4, 3.8),
+		Size = Vector3.new(2.8, 3.8, 2.8),
 		Position = pos + Vector3.new(0, trunkHeight + 1.4, 0),
-		Color = Color3.fromRGB(44, 84, 52),
-		Material = Enum.Material.LeafyGrass,
+		Color = Color3.fromRGB(208, 218, 232),
+		Material = Enum.Material.Snow,
 		CanCollide = false,
 		Parent = parent,
 	})
+	local topMesh = Instance.new("SpecialMesh")
+	topMesh.MeshType = Enum.MeshType.Sphere
+	topMesh.Parent = topPart
 end
 
 --- Builds natural trees and low shrubs around the cooperative perimeter.
@@ -149,16 +166,19 @@ function CityAndNatureBuilder.buildNature(parent: Instance)
 	}
 	for idx, pos in bushCoords do
 		for b = 1, 3 do
-			local r = 2.6 + (b % 2) * 0.9
-			BuildUtils.createBall({
+			local r = 2.8 + (b % 2) * 1.1
+			local bush = BuildUtils.createPart({
 				Name = string.format("Bush_%d_%d", idx, b),
-				Size = Vector3.new(r, r * 0.72, r),
-				Position = pos + Vector3.new((b - 2) * 1.4, r * 0.34, ((idx + b) % 2 - 0.5) * 1.1),
-				Color = Color3.fromRGB(58 + (b * 6), 96 + (b * 5), 48),
-				Material = Enum.Material.LeafyGrass,
+				Size = Vector3.new(r * 1.25, r * 0.72, r * 1.15),
+				Position = pos + Vector3.new((b - 2) * 1.4, r * 0.25, ((idx + b) % 2 - 0.5) * 1.1),
+				Color = Color3.fromRGB(204, 214, 228),
+				Material = Enum.Material.Snow,
 				CanCollide = false,
 				Parent = natureFolder,
 			})
+			local bm = Instance.new("SpecialMesh")
+			bm.MeshType = Enum.MeshType.Sphere
+			bm.Parent = bush
 		end
 	end
 end
@@ -260,6 +280,15 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		Material = Enum.Material.Metal,
 		Parent = busFolder,
 	})
+	BuildUtils.createPart({
+		Name = "BusRoofSnow",
+		Size = Vector3.new(4.4, 0.45, 10.4),
+		Position = busPos + Vector3.new(0.2, 6.95, 0),
+		Color = Color3.fromRGB(208, 218, 232),
+		Material = Enum.Material.Snow,
+		CanCollide = false,
+		Parent = busFolder,
+	})
 	for _, zOff in { -4.6, 4.6 } do
 		BuildUtils.createVerticalCylinder(
 			"BusPost",
@@ -326,12 +355,14 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		Vector2.new(640, 260)
 	)
 
-	-- Detailed Russian multi-story panel apartment blocks (Многоэтажки П-44 / Хрущёвки)
+	-- Detailed Russian multi-story panel apartment blocks with cozy glowing night windows
 	local litColors = {
-		Color3.fromRGB(252, 224, 148),
-		Color3.fromRGB(168, 222, 248),
-		Color3.fromRGB(224, 186, 242),
-		Color3.fromRGB(248, 242, 220),
+		Color3.fromRGB(255, 218, 128), -- Warm apartment yellow
+		Color3.fromRGB(255, 192, 104), -- Cozy amber lamp
+		Color3.fromRGB(252, 242, 218), -- Warm white kitchen
+		Color3.fromRGB(168, 218, 252), -- TV screen glow
+		Color3.fromRGB(255, 168, 196), -- Holiday tree/garland window
+		Color3.fromRGB(154, 244, 198), -- Festive green-cyan garland
 	}
 
 	local function addPanelHouse(
@@ -380,13 +411,22 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 			})
 		end
 
-		-- Roof parapet, elevator machine room, and rooftop antennas
+		-- Roof parapet, snow blanket, elevator machine room, and rooftop antennas
 		BuildUtils.createPart({
 			Name = name .. "_RoofTrim",
 			Size = Vector3.new(width + 1.0, 1.4, depth + 1.0),
 			CFrame = baseCF * CFrame.new(0, totalHeight + 0.7, 0),
 			Color = Color3.fromRGB(86, 90, 96),
 			Material = Enum.Material.Concrete,
+			Parent = bgFolder,
+		})
+		BuildUtils.createPart({
+			Name = name .. "_RoofSnow",
+			Size = Vector3.new(width, 0.65, depth),
+			CFrame = baseCF * CFrame.new(0, totalHeight + 1.45, 0),
+			Color = Color3.fromRGB(204, 214, 228),
+			Material = Enum.Material.Snow,
+			CanCollide = false,
 			Parent = bgFolder,
 		})
 		BuildUtils.createPart({
@@ -436,7 +476,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 			)
 		end
 
-		-- Dense window grid + protruding balconies on every 3rd column
+		-- Dense window grid (~74% warmly lit for winter night atmosphere) + balconies
 		local cols = math.floor(width / 6.5)
 		for _, zSign in { -1, 1 } do
 			for floorIdx = 1, floors do
@@ -444,10 +484,10 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 					local xOff = -width / 2 + 3.5 + (colIdx - 1) * ((width - 7) / math.max(1, cols - 1))
 					local yPos = (floorIdx - 0.5) * floorHeight
 					local seed = (floorIdx * 7 + colIdx * 13 + (if zSign > 0 then 3 else 11))
-					local isLit = (seed % 4 == 0)
+					local isLit = (seed % 7 ~= 0) and (seed % 5 ~= 0)
 					local winColor = if isLit
 						then litColors[(seed % #litColors) + 1]
-						else Color3.fromRGB(46, 54, 66)
+						else Color3.fromRGB(28, 36, 48)
 
 					BuildUtils.createPart({
 						Name = "Win",
@@ -491,13 +531,14 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 	addPanelHouse("PanelEast_1", Vector3.new(132, 0, -42), math.pi / 2, 72, 10, Color3.fromRGB(174, 172, 168), false)
 	addPanelHouse("PanelEast_2", Vector3.new(132, 0, 44), math.pi / 2, 74, 8, Color3.fromRGB(168, 170, 174), false)
 
-	-- Distant industrial boiler chimney (ТЭЦ / труба котельной) on the far East horizon
+	-- Distant industrial boiler chimney (ТЭЦ / труба котельной) with rising winter steam
 	local chimneyPos = Vector3.new(165, 0, -108)
+	local topPart: Part? = nil
 	for seg = 1, 5 do
 		local isRed = (seg % 2 == 0)
 		local segH = 22
 		local r = 5.2 - (seg - 1) * 0.55
-		BuildUtils.createVerticalCylinder(
+		topPart = BuildUtils.createVerticalCylinder(
 			string.format("BoilerChimney_%d", seg),
 			r,
 			segH,
@@ -506,6 +547,36 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 			Enum.Material.Concrete,
 			bgFolder
 		)
+	end
+	if topPart then
+		local steamEmitter = BuildUtils.createPart({
+			Name = "ChimneySteamOrigin",
+			Size = Vector3.new(4, 1, 4),
+			Position = chimneyPos + Vector3.new(0, 110.5, 0),
+			Transparency = 1,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = bgFolder,
+		})
+		local steam = Instance.new("ParticleEmitter")
+		steam.Name = "WinterSteam"
+		steam.EmissionDirection = Enum.NormalId.Top
+		steam.Rate = 6
+		steam.Lifetime = NumberRange.new(7, 10)
+		steam.Speed = NumberRange.new(4, 7)
+		steam.SpreadAngle = Vector2.new(10, 10)
+		steam.Acceleration = Vector3.new(1.8, 0.5, 0.8)
+		steam.Color = ColorSequence.new(Color3.fromRGB(228, 234, 246))
+		steam.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 4.5),
+			NumberSequenceKeypoint.new(1, 14.0),
+		})
+		steam.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.7),
+			NumberSequenceKeypoint.new(0.25, 0.45),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		steam.Parent = steamEmitter
 	end
 end
 

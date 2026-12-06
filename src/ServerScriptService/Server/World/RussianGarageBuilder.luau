@@ -395,6 +395,49 @@ local function buildRoof(model: Model, origin: Vector3)
 		Parent = model,
 	})
 
+	-- Winter snow blanket on the sloped garage roof & icicles along the front gutter
+	BuildUtils.createPart({
+		Name = "RoofSnow",
+		Size = Vector3.new(OUTER_WIDTH + 0.6, 0.42, roofDepth - 0.3),
+		CFrame = roofCFrame * CFrame.new(0, 0.42, 0),
+		Color = Color3.fromRGB(208, 218, 232),
+		Material = Enum.Material.Snow,
+		CanCollide = false,
+		Parent = model,
+	})
+	local garlandPalette = {
+		Color3.fromRGB(255, 78, 72),
+		Color3.fromRGB(255, 212, 68),
+		Color3.fromRGB(74, 224, 134),
+		Color3.fromRGB(78, 178, 255),
+	}
+	for gIdx = 1, 9 do
+		local gx = -12.8 + (gIdx - 1) * 3.2
+		BuildUtils.createBall({
+			Name = string.format("FacadeGarland_%d", gIdx),
+			Size = Vector3.new(0.28, 0.28, 0.28),
+			CFrame = roofCFrame * CFrame.new(gx, -0.45, roofDepth / 2 + 0.05),
+			Color = garlandPalette[((gIdx - 1) % #garlandPalette) + 1],
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = model,
+		})
+		if gIdx % 2 == 1 then
+			BuildUtils.createPart({
+				Name = string.format("RoofIcicle_%d", gIdx),
+				Size = Vector3.new(0.14, 0.55 + (gIdx % 3) * 0.2, 0.14),
+				CFrame = roofCFrame * CFrame.new(gx + 1.1, -0.68, roofDepth / 2 - 0.12),
+				Color = Color3.fromRGB(196, 228, 248),
+				Material = Enum.Material.Ice,
+				Transparency = 0.28,
+				CanCollide = false,
+				CastShadow = false,
+				Parent = model,
+			})
+		end
+	end
+
 	-- Front metal visor trim (козырёк) & rain gutter (водосточный жёлоб)
 	BuildUtils.createPart({
 		Name = "RoofFrontTrim",
@@ -802,9 +845,9 @@ local function buildFacadeDetails(model: Model, origin: Vector3, garageNumber: s
 
 	local spot = Instance.new("SpotLight")
 	spot.Color = Color3.fromRGB(255, 220, 165)
-	spot.Brightness = 2.2
-	spot.Range = 28
-	spot.Angle = 95
+	spot.Brightness = 2.85
+	spot.Range = 36
+	spot.Angle = 98
 	spot.Face = Enum.NormalId.Bottom
 	spot.Shadows = true
 	spot.Parent = bulb

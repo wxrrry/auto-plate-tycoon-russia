@@ -139,13 +139,22 @@ local function buildPerimeterFence(parent: Instance)
 			Parent = fenceFolder,
 		})
 
-		-- Top & bottom horizontal concrete coping rails
+		-- Top & bottom horizontal concrete coping rails + snow cap on fence top
 		BuildUtils.createPart({
 			Name = name .. "_TopCap",
 			Size = Vector3.new(0.7, 0.35, len),
 			CFrame = look * CFrame.new(0, height + 0.15, 0),
 			Color = postColor,
 			Material = Enum.Material.Concrete,
+			Parent = fenceFolder,
+		})
+		BuildUtils.createPart({
+			Name = name .. "_SnowCap",
+			Size = Vector3.new(0.64, 0.32, len),
+			CFrame = look * CFrame.new(0, height + 0.44, 0),
+			Color = Color3.fromRGB(208, 218, 232),
+			Material = Enum.Material.Snow,
+			CanCollide = false,
 			Parent = fenceFolder,
 		})
 		BuildUtils.createPart({
@@ -402,6 +411,15 @@ local function buildEntranceCheckpoint(parent: Instance)
 		Material = Enum.Material.Metal,
 		Parent = kppFolder,
 	})
+	BuildUtils.createPart({
+		Name = "GuardBoothRoofSnow",
+		Size = Vector3.new(7.6, 0.45, 8.0),
+		Position = boothPos + Vector3.new(0, 8.62, 0.3),
+		Color = Color3.fromRGB(208, 218, 232),
+		Material = Enum.Material.Snow,
+		CanCollide = false,
+		Parent = kppFolder,
+	})
 
 	local kppSign = BuildUtils.createPart({
 		Name = "KPPSign",
@@ -554,7 +572,7 @@ local function buildParkedCar(
 		Reflectance = 0.15,
 		Parent = carModel,
 	})
-	-- Cabin / greenhouse
+	-- Cabin / greenhouse + snow dusting on roof and hood
 	BuildUtils.createPart({
 		Name = "Cabin",
 		Size = Vector3.new(5.5, 1.8, 6.8),
@@ -562,6 +580,24 @@ local function buildParkedCar(
 		Color = bodyColor,
 		Material = Enum.Material.SmoothPlastic,
 		Reflectance = 0.15,
+		Parent = carModel,
+	})
+	BuildUtils.createPart({
+		Name = "CarRoofSnow",
+		Size = Vector3.new(5.1, 0.18, 6.3),
+		CFrame = cf * CFrame.new(0, 4.82, -0.3),
+		Color = Color3.fromRGB(208, 218, 232),
+		Material = Enum.Material.Snow,
+		CanCollide = false,
+		Parent = carModel,
+	})
+	BuildUtils.createPart({
+		Name = "CarHoodSnow",
+		Size = Vector3.new(5.6, 0.14, 3.3),
+		CFrame = cf * CFrame.new(0, 3.0, 4.9),
+		Color = Color3.fromRGB(208, 218, 232),
+		Material = Enum.Material.Snow,
+		CanCollide = false,
 		Parent = carModel,
 	})
 	-- Tinted windshields
@@ -697,15 +733,21 @@ local function buildStreetProps(parent: Instance)
 				Parent = propsFolder,
 			})
 			local light = Instance.new("PointLight")
-			light.Color = Color3.fromRGB(255, 220, 165)
-			light.Brightness = 1.45
-			light.Range = 38
+			light.Color = Color3.fromRGB(255, 218, 160)
+			light.Brightness = 2.15
+			light.Range = 48
 			light.Shadows = true
 			light.Parent = lamp
 		end
 	end
 
-	-- Sagging catenary power lines between street light poles
+	-- Sagging catenary power lines + festive New Year garland bulbs along the street
+	local garlandColors = {
+		Color3.fromRGB(255, 78, 72),
+		Color3.fromRGB(255, 210, 66),
+		Color3.fromRGB(72, 224, 128),
+		Color3.fromRGB(76, 178, 255),
+	}
 	local poleXs = { -75, -32, 0, 32, 74 }
 	for _, zPos in { -17.0, 17.0 } do
 		for i = 1, #poleXs - 1 do
@@ -723,6 +765,16 @@ local function buildStreetProps(parent: Instance)
 					CFrame = CFrame.lookAt((p1 + p2) / 2, p2),
 					Color = Color3.fromRGB(24, 26, 30),
 					Material = Enum.Material.Metal,
+					CanCollide = false,
+					CastShadow = false,
+					Parent = propsFolder,
+				})
+				BuildUtils.createBall({
+					Name = "StreetGarlandBulb",
+					Size = Vector3.new(0.42, 0.42, 0.42),
+					Position = p2 - Vector3.new(0, 0.28, 0),
+					Color = garlandColors[((i + s) % #garlandColors) + 1],
+					Material = Enum.Material.Neon,
 					CanCollide = false,
 					CastShadow = false,
 					Parent = propsFolder,
@@ -993,6 +1045,15 @@ local function buildStreetProps(parent: Instance)
 		Position = kioskPos + Vector3.new(-0.8, 9.3, 0),
 		Color = Color3.fromRGB(48, 52, 58),
 		Material = Enum.Material.Metal,
+		Parent = kioskFolder,
+	})
+	BuildUtils.createPart({
+		Name = "KioskRoofSnow",
+		Size = Vector3.new(11.1, 0.5, 12.5),
+		Position = kioskPos + Vector3.new(-0.8, 9.8, 0),
+		Color = Color3.fromRGB(208, 218, 232),
+		Material = Enum.Material.Snow,
+		CanCollide = false,
 		Parent = kioskFolder,
 	})
 
@@ -1267,6 +1328,257 @@ local function buildStreetProps(parent: Instance)
 	infoBody.Parent = infoBg
 end
 
+--- Builds the centerpiece Russian New Year Tree (Новогодняя ёлка) plaza with garlands, gifts & snowman.
+local function buildNewYearTreePlaza(parent: Instance)
+	local holidayFolder = BuildUtils.getOrCreateFolder(parent, "NewYearPlaza")
+	local center = Vector3.new(44, 0.15, 0)
+
+	-- Snowy timber & ice podium around the tree
+	BuildUtils.createPart({
+		Name = "TreePodiumBase",
+		Size = Vector3.new(11.0, 0.45, 11.0),
+		Position = center + Vector3.new(0, 0.225, 0),
+		Color = Color3.fromRGB(116, 82, 52),
+		Material = Enum.Material.WoodPlanks,
+		Parent = holidayFolder,
+	})
+	BuildUtils.createPart({
+		Name = "TreePodiumSnow",
+		Size = Vector3.new(10.4, 0.22, 10.4),
+		Position = center + Vector3.new(0, 0.52, 0),
+		Color = Color3.fromRGB(208, 218, 232),
+		Material = Enum.Material.Snow,
+		Parent = holidayFolder,
+	})
+
+	-- Corner festive bollards around the tree
+	for _, xSign in { -1, 1 } do
+		for _, zSign in { -1, 1 } do
+			local postPos = center + Vector3.new(xSign * 5.1, 0.45, zSign * 5.1)
+			BuildUtils.createVerticalCylinder(
+				"TreeFencePost",
+				0.22,
+				2.4,
+				postPos + Vector3.new(0, 1.2, 0),
+				Color3.fromRGB(168, 42, 38),
+				Enum.Material.Metal,
+				holidayFolder
+			)
+			BuildUtils.createBall({
+				Name = "TreeFenceBulb",
+				Size = Vector3.new(0.55, 0.55, 0.55),
+				Position = postPos + Vector3.new(0, 2.55, 0),
+				Color = Color3.fromRGB(255, 214, 110),
+				Material = Enum.Material.Neon,
+				Parent = holidayFolder,
+			})
+		end
+	end
+
+	-- Tree trunk
+	BuildUtils.createVerticalCylinder(
+		"NewYearTreeTrunk",
+		0.95,
+		4.0,
+		center + Vector3.new(0, 2.5, 0),
+		Color3.fromRGB(78, 52, 36),
+		Enum.Material.Wood,
+		holidayFolder
+	)
+
+	-- 9 lush 8-point evergreen & snow-dusted tiers tapering smoothly to the top
+	local bulbColors = {
+		Color3.fromRGB(255, 68, 64),
+		Color3.fromRGB(255, 208, 62),
+		Color3.fromRGB(68, 178, 255),
+		Color3.fromRGB(82, 236, 138),
+		Color3.fromRGB(246, 118, 224),
+	}
+	local tierCount = 9
+	for tier = 1, tierCount do
+		local tierY = 3.2 + (tier - 1) * 1.85
+		local tierWidth = 9.8 - (tier - 1) * 1.02
+		local rotY = tier * 0.32
+
+		-- Two crossed layers (45 deg offset) per tier give a rich 8-pointed bough silhouette
+		for _, subRot in { 0, math.pi / 4 } do
+			BuildUtils.createPart({
+				Name = string.format("TreeTier_%d", tier),
+				Size = Vector3.new(tierWidth, 1.55, tierWidth),
+				CFrame = CFrame.new(center + Vector3.new(0, tierY, 0)) * CFrame.Angles(0, rotY + subRot, 0),
+				Color = Color3.fromRGB(20 + tier * 2, 74 + tier * 3, 42),
+				Material = Enum.Material.LeafyGrass,
+				Parent = holidayFolder,
+			})
+			BuildUtils.createPart({
+				Name = string.format("TreeSnow_%d", tier),
+				Size = Vector3.new(tierWidth * 0.92, 0.3, tierWidth * 0.92),
+				CFrame = CFrame.new(center + Vector3.new(0, tierY + 0.85, 0)) * CFrame.Angles(0, rotY + subRot, 0),
+				Color = Color3.fromRGB(210, 220, 234),
+				Material = Enum.Material.Snow,
+				CanCollide = false,
+				Parent = holidayFolder,
+			})
+		end
+
+		-- Glowing ornaments & garland bulbs around the perimeter of this tier
+		local bulbsOnTier = math.max(4, 11 - tier)
+		local radius = tierWidth * 0.56
+		for b = 1, bulbsOnTier do
+			local angle = (b / bulbsOnTier) * math.pi * 2 + rotY
+			local bx = math.cos(angle) * radius
+			local bz = math.sin(angle) * radius
+			BuildUtils.createBall({
+				Name = string.format("TreeOrnament_%d_%d", tier, b),
+				Size = Vector3.new(0.56, 0.56, 0.56),
+				Position = center + Vector3.new(bx, tierY - 0.1, bz),
+				Color = bulbColors[((tier + b) % #bulbColors) + 1],
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				Parent = holidayFolder,
+			})
+		end
+	end
+
+	-- Glowing red star topper & festive warm PointLight
+	local topY = 3.2 + (tierCount - 1) * 1.85 + 2.1
+	local starCore = BuildUtils.createPart({
+		Name = "TreeStarCore",
+		Size = Vector3.new(1.5, 1.5, 0.45),
+		CFrame = CFrame.new(center + Vector3.new(0, topY, 0)) * CFrame.Angles(0, 0, math.rad(45)),
+		Color = Color3.fromRGB(255, 58, 52),
+		Material = Enum.Material.Neon,
+		Parent = holidayFolder,
+	})
+	BuildUtils.createPart({
+		Name = "TreeStarCross",
+		Size = Vector3.new(1.5, 1.5, 0.45),
+		CFrame = CFrame.new(center + Vector3.new(0, topY, 0)) * CFrame.Angles(0, math.pi / 2, math.rad(45)),
+		Color = Color3.fromRGB(255, 58, 52),
+		Material = Enum.Material.Neon,
+		Parent = holidayFolder,
+	})
+	local treeGlow = Instance.new("PointLight")
+	treeGlow.Color = Color3.fromRGB(255, 206, 128)
+	treeGlow.Brightness = 2.8
+	treeGlow.Range = 50
+	treeGlow.Shadows = true
+	treeGlow.Parent = starCore
+
+	-- Wrapped colorful gift boxes under the tree
+	local gifts = {
+		{ Off = Vector3.new(-2.8, 0.63, 2.2), Size = Vector3.new(1.5, 1.2, 1.5), Box = Color3.fromRGB(214, 48, 48), Ribbon = Color3.fromRGB(246, 204, 56) },
+		{ Off = Vector3.new(2.7, 0.63, 2.5), Size = Vector3.new(1.8, 1.4, 1.4), Box = Color3.fromRGB(46, 118, 204), Ribbon = Color3.fromRGB(242, 244, 248) },
+		{ Off = Vector3.new(-2.4, 0.63, -2.6), Size = Vector3.new(1.4, 1.1, 1.6), Box = Color3.fromRGB(54, 162, 88), Ribbon = Color3.fromRGB(246, 204, 56) },
+		{ Off = Vector3.new(2.5, 0.63, -2.4), Size = Vector3.new(1.6, 1.6, 1.6), Box = Color3.fromRGB(232, 178, 42), Ribbon = Color3.fromRGB(214, 48, 48) },
+	}
+	for idx, g in gifts do
+		local gPos = center + g.Off + Vector3.new(0, g.Size.Y / 2, 0)
+		BuildUtils.createPart({
+			Name = string.format("GiftBox_%d", idx),
+			Size = g.Size,
+			Position = gPos,
+			Color = g.Box,
+			Material = Enum.Material.SmoothPlastic,
+			Parent = holidayFolder,
+		})
+		BuildUtils.createPart({
+			Name = string.format("GiftRibbon_%d", idx),
+			Size = Vector3.new(g.Size.X + 0.08, g.Size.Y + 0.08, 0.25),
+			Position = gPos,
+			Color = g.Ribbon,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Parent = holidayFolder,
+		})
+	end
+
+	-- Cheerful Russian Snowman (Снеговик) beside the tree facing -X
+	local smPos = center + Vector3.new(-6.6, 0, 3.8)
+	BuildUtils.createBall({
+		Name = "SnowmanBottom",
+		Size = Vector3.new(2.6, 2.3, 2.6),
+		Position = smPos + Vector3.new(0, 1.15, 0),
+		Color = Color3.fromRGB(242, 246, 254),
+		Material = Enum.Material.Snow,
+		Parent = holidayFolder,
+	})
+	BuildUtils.createBall({
+		Name = "SnowmanMiddle",
+		Size = Vector3.new(1.9, 1.8, 1.9),
+		Position = smPos + Vector3.new(0, 2.8, 0),
+		Color = Color3.fromRGB(242, 246, 254),
+		Material = Enum.Material.Snow,
+		Parent = holidayFolder,
+	})
+	BuildUtils.createBall({
+		Name = "SnowmanHead",
+		Size = Vector3.new(1.35, 1.35, 1.35),
+		Position = smPos + Vector3.new(0, 4.15, 0),
+		Color = Color3.fromRGB(244, 248, 255),
+		Material = Enum.Material.Snow,
+		Parent = holidayFolder,
+	})
+	-- Red scarf & carrot nose & metal bucket hat
+	BuildUtils.createVerticalCylinder(
+		"SnowmanScarf",
+		0.72,
+		0.32,
+		smPos + Vector3.new(0, 3.55, 0),
+		Color3.fromRGB(214, 46, 44),
+		Enum.Material.Fabric,
+		holidayFolder
+	)
+	BuildUtils.createPart({
+		Name = "SnowmanCarrotNose",
+		Size = Vector3.new(0.65, 0.18, 0.18),
+		Position = smPos + Vector3.new(-0.82, 4.15, 0),
+		Color = Color3.fromRGB(242, 118, 32),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = holidayFolder,
+	})
+	BuildUtils.createVerticalCylinder(
+		"SnowmanBucketHat",
+		0.56,
+		0.95,
+		smPos + Vector3.new(0, 5.15, 0),
+		Color3.fromRGB(98, 104, 112),
+		Enum.Material.Metal,
+		holidayFolder
+	)
+	-- Coal eyes, chest buttons & twig arms
+	for _, zEye in { -0.22, 0.22 } do
+		BuildUtils.createBall({
+			Name = "SnowmanEye",
+			Size = Vector3.new(0.16, 0.16, 0.16),
+			Position = smPos + Vector3.new(-0.62, 4.35, zEye),
+			Color = Color3.fromRGB(24, 24, 28),
+			Material = Enum.Material.SmoothPlastic,
+			Parent = holidayFolder,
+		})
+	end
+	for b = 1, 3 do
+		BuildUtils.createBall({
+			Name = "SnowmanButton",
+			Size = Vector3.new(0.18, 0.18, 0.18),
+			Position = smPos + Vector3.new(-0.92, 2.3 + (b - 1) * 0.42, 0),
+			Color = Color3.fromRGB(24, 24, 28),
+			Material = Enum.Material.SmoothPlastic,
+			Parent = holidayFolder,
+		})
+	end
+	for _, zSide in { -1, 1 } do
+		BuildUtils.createPart({
+			Name = "SnowmanArm",
+			Size = Vector3.new(0.14, 0.14, 1.35),
+			CFrame = CFrame.new(smPos + Vector3.new(0, 2.95, zSide * 1.25)) * CFrame.Angles(zSide * math.rad(-24), 0, 0),
+			Color = Color3.fromRGB(88, 58, 36),
+			Material = Enum.Material.Wood,
+			Parent = holidayFolder,
+		})
+	end
+end
+
 --- Builds the entire cooperative and returns the list of created garage models.
 function CooperativeBuilder.build(parent: Instance?): { Model }
 	local targetParent = parent or Workspace
@@ -1282,6 +1594,7 @@ function CooperativeBuilder.build(parent: Instance?): { Model }
 	buildPerimeterFence(coopFolder)
 	buildEntranceCheckpoint(coopFolder)
 	buildStreetProps(coopFolder)
+	buildNewYearTreePlaza(coopFolder)
 	CityAndNatureBuilder.buildNature(coopFolder)
 	CityAndNatureBuilder.buildCitySkyline(coopFolder)
 
