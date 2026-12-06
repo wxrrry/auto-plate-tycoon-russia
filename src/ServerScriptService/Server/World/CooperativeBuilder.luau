@@ -341,6 +341,38 @@ local function buildEntranceCheckpoint(parent: Instance)
 		kppFolder
 	)
 
+	-- Festive New Year garland bulbs along KPP arch crossbeam & pillar wreaths
+	local archGarlandColors = {
+		Color3.fromRGB(255, 78, 72),
+		Color3.fromRGB(255, 210, 66),
+		Color3.fromRGB(72, 224, 128),
+		Color3.fromRGB(76, 178, 255),
+	}
+	for gIdx = 1, 13 do
+		local gz = -9.6 + (gIdx - 1) * 1.6
+		BuildUtils.createBall({
+			Name = "ArchGarlandBulb",
+			Size = Vector3.new(0.36, 0.36, 0.36),
+			Position = Vector3.new(-78, 13.48, gz),
+			Color = archGarlandColors[((gIdx - 1) % #archGarlandColors) + 1],
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = kppFolder,
+		})
+	end
+	for _, zPillar in { -10.7, 10.7 } do
+		BuildUtils.createVerticalCylinder(
+			"ArchPillarWreath",
+			0.95,
+			0.35,
+			Vector3.new(-77.4, 8.8, zPillar),
+			Color3.fromRGB(34, 96, 48),
+			Enum.Material.LeafyGrass,
+			kppFolder
+		)
+	end
+
 	-- Detailed Guard Booth (КПП / Будка сторожа) at X = -73.5, Z = -13.5
 	local boothPos = Vector3.new(-73.5, 0, -13.5)
 	BuildUtils.createPart({
@@ -361,7 +393,7 @@ local function buildEntranceCheckpoint(parent: Instance)
 	})
 	BuildUtils.createPart({
 		Name = "BoothWallLeft",
-		Size = Vector3.new(0.5, 7.6, 6.8),
+		Size = Vector3.new(0.5, 7.6, 5.8),
 		Position = boothPos + Vector3.new(-3.15, 4.2, 0),
 		Color = Color3.fromRGB(168, 152, 134),
 		Material = Enum.Material.Brick,
@@ -369,7 +401,7 @@ local function buildEntranceCheckpoint(parent: Instance)
 	})
 	BuildUtils.createPart({
 		Name = "BoothWallRight",
-		Size = Vector3.new(0.5, 7.6, 6.8),
+		Size = Vector3.new(0.5, 7.6, 5.8),
 		Position = boothPos + Vector3.new(3.15, 4.2, 0),
 		Color = Color3.fromRGB(168, 152, 134),
 		Material = Enum.Material.Brick,
@@ -378,7 +410,7 @@ local function buildEntranceCheckpoint(parent: Instance)
 	BuildUtils.createPart({
 		Name = "BoothDoor",
 		Size = Vector3.new(0.14, 6.2, 2.8),
-		Position = boothPos + Vector3.new(3.42, 3.5, -1.2),
+		Position = boothPos + Vector3.new(3.48, 3.5, -1.2),
 		Color = Color3.fromRGB(58, 72, 86),
 		Material = Enum.Material.Metal,
 		Parent = kppFolder,
@@ -430,15 +462,15 @@ local function buildEntranceCheckpoint(parent: Instance)
 	BuildUtils.createPart({
 		Name = "GuardBoothRoof",
 		Size = Vector3.new(7.8, 0.45, 8.2),
-		Position = boothPos + Vector3.new(0, 8.2, 0.3),
+		Position = boothPos + Vector3.new(0, 8.225, 0.3),
 		Color = Color3.fromRGB(54, 58, 62),
 		Material = Enum.Material.Metal,
 		Parent = kppFolder,
 	})
 	BuildUtils.createPart({
 		Name = "GuardBoothRoofSnow",
-		Size = Vector3.new(7.6, 0.45, 8.0),
-		Position = boothPos + Vector3.new(0, 8.62, 0.3),
+		Size = Vector3.new(7.5, 0.44, 7.9),
+		Position = boothPos + Vector3.new(0, 8.67, 0.3),
 		Color = Color3.fromRGB(208, 218, 232),
 		Material = Enum.Material.Snow,
 		CanCollide = false,
@@ -907,8 +939,8 @@ local function buildStreetProps(parent: Instance)
 	for _, xOff in { -2.6, 2.6 } do
 		BuildUtils.createPart({
 			Name = "RestBenchLeg",
-			Size = Vector3.new(0.28, 1.35, 1.4),
-			Position = benchPos + Vector3.new(xOff, 0.68, 0),
+			Size = Vector3.new(0.28, 1.24, 1.4),
+			Position = benchPos + Vector3.new(xOff, 0.62, 0),
 			Color = DARK_STEEL_COLOR,
 			Material = Enum.Material.Metal,
 			Parent = propsFolder,
@@ -923,6 +955,104 @@ local function buildStreetProps(parent: Instance)
 		Enum.Material.Metal,
 		propsFolder
 	)
+
+	-- ГСК Directional Signpost beside the North rest bench
+	local dirPostPos = Vector3.new(-5.2, 0.28, -16.2)
+	BuildUtils.createVerticalCylinder(
+		"DirectionSignPost",
+		0.18,
+		6.8,
+		dirPostPos + Vector3.new(0, 3.4, 0),
+		DARK_STEEL_COLOR,
+		Enum.Material.Metal,
+		propsFolder
+	)
+	local dirSign = BuildUtils.createPart({
+		Name = "DirectionSignBoard",
+		Size = Vector3.new(4.6, 1.8, 0.24),
+		Position = dirPostPos + Vector3.new(0, 5.6, 0),
+		Color = Color3.fromRGB(28, 62, 118),
+		Material = Enum.Material.Metal,
+		Parent = propsFolder,
+	})
+	BuildUtils.attachSignGui(
+		dirSign,
+		Enum.NormalId.Back,
+		"← КПП · БОКСЫ 45–52 · ЁЛКА И ЛАРЁК →",
+		Color3.fromRGB(28, 62, 118),
+		Color3.fromRGB(246, 248, 252),
+		Color3.fromRGB(242, 188, 42),
+		Vector2.new(520, 120)
+	)
+
+	-- Self-Service Car Wash / Vacuum Post ("АВТОМОЙКА / ПЫЛЕСОС") on South sidewalk (X = -32, Z = 16.2)
+	local washPos = Vector3.new(-32, 0.28, 16.2)
+	local washKiosk = BuildUtils.createPart({
+		Name = "SelfWashTerminal",
+		Size = Vector3.new(2.2, 4.2, 1.3),
+		Position = washPos + Vector3.new(0, 2.1, 0),
+		Color = Color3.fromRGB(36, 98, 168),
+		Material = Enum.Material.Metal,
+		Parent = propsFolder,
+	})
+	BuildUtils.attachSignGui(
+		washKiosk,
+		Enum.NormalId.Front,
+		"ПЫЛЕСОС\nИ ВОСК 24/7",
+		Color3.fromRGB(36, 98, 168),
+		Color3.fromRGB(246, 224, 92),
+		Color3.fromRGB(242, 244, 248),
+		Vector2.new(220, 140)
+	)
+	BuildUtils.createPart({
+		Name = "SelfWashRoof",
+		Size = Vector3.new(2.5, 0.25, 1.7),
+		Position = washPos + Vector3.new(0, 4.325, -0.1),
+		Color = Color3.fromRGB(242, 188, 42),
+		Material = Enum.Material.Metal,
+		Parent = propsFolder,
+	})
+	BuildUtils.createPart({
+		Name = "SelfWashRoofSnow",
+		Size = Vector3.new(2.3, 0.22, 1.5),
+		Position = washPos + Vector3.new(0, 4.56, -0.1),
+		Color = Color3.fromRGB(208, 218, 232),
+		Material = Enum.Material.Snow,
+		CanCollide = false,
+		Parent = propsFolder,
+	})
+
+	-- Garage alley utility details (electrical boxes ЩЭ-ГСК & fuel canisters in X = -32, 0, +32 alleys)
+	for _, zSide in { -1, 1 } do
+		for _, alleyX in { -32, 0, 32 } do
+			local boxPos = Vector3.new(alleyX, 0.4, zSide * 26.0)
+			BuildUtils.createVerticalCylinder(
+				"AlleyElecPost",
+				0.14,
+				3.4,
+				boxPos + Vector3.new(0, 1.7, 0),
+				DARK_STEEL_COLOR,
+				Enum.Material.Metal,
+				propsFolder
+			)
+			BuildUtils.createPart({
+				Name = "AlleyElecBox",
+				Size = Vector3.new(1.1, 1.5, 0.65),
+				Position = boxPos + Vector3.new(0, 2.7, 0),
+				Color = Color3.fromRGB(168, 172, 178),
+				Material = Enum.Material.Metal,
+				Parent = propsFolder,
+			})
+			BuildUtils.createPart({
+				Name = "AlleyElecStripe",
+				Size = Vector3.new(0.85, 0.22, 0.06),
+				Position = boxPos + Vector3.new(0, 2.7, -zSide * 0.35),
+				Color = Color3.fromRGB(238, 178, 36),
+				Material = Enum.Material.SmoothPlastic,
+				Parent = propsFolder,
+			})
+		end
+	end
 
 	-- Showcase Leaderboard / Auction Board on South sidewalk (X = 0, Z = 16.3)
 	local boardPos = Vector3.new(0, 0.28, 16.3)
@@ -1370,7 +1500,7 @@ local function buildNewYearTreePlaza(parent: Instance)
 	BuildUtils.createPart({
 		Name = "TreePodiumSnow",
 		Size = Vector3.new(10.4, 0.22, 10.4),
-		Position = center + Vector3.new(0, 0.52, 0),
+		Position = center + Vector3.new(0, 0.56, 0),
 		Color = Color3.fromRGB(208, 218, 232),
 		Material = Enum.Material.Snow,
 		Parent = holidayFolder,
@@ -1601,6 +1731,54 @@ local function buildNewYearTreePlaza(parent: Instance)
 			Material = Enum.Material.Wood,
 			Parent = holidayFolder,
 		})
+	end
+
+	-- 2 Cozy Plaza Benches flanking the New Year Tree + Glowing Approach Lantern Pillars
+	for _, zSide in { -1, 1 } do
+		local bPos = center + Vector3.new(0, 0, zSide * 8.6)
+		BuildUtils.createPart({
+			Name = "PlazaBenchSeat",
+			Size = Vector3.new(5.2, 0.22, 1.4),
+			Position = bPos + Vector3.new(0, 1.25, 0),
+			Color = Color3.fromRGB(134, 92, 54),
+			Material = Enum.Material.WoodPlanks,
+			Parent = holidayFolder,
+		})
+		for _, xLeg in { -2.1, 2.1 } do
+			BuildUtils.createPart({
+				Name = "PlazaBenchLeg",
+				Size = Vector3.new(0.26, 1.14, 1.3),
+				Position = bPos + Vector3.new(xLeg, 0.57, 0),
+				Color = DARK_STEEL_COLOR,
+				Material = Enum.Material.Metal,
+				Parent = holidayFolder,
+			})
+		end
+
+		-- Glowing warm approach lantern pillar on West side of the tree
+		local lPos = center + Vector3.new(-7.4, 0, zSide * 4.8)
+		BuildUtils.createVerticalCylinder(
+			"PlazaLanternPole",
+			0.18,
+			6.2,
+			lPos + Vector3.new(0, 3.1, 0),
+			DARK_STEEL_COLOR,
+			Enum.Material.Metal,
+			holidayFolder
+		)
+		local lanternGlobe = BuildUtils.createBall({
+			Name = "PlazaLanternGlobe",
+			Size = Vector3.new(0.95, 0.95, 0.95),
+			Position = lPos + Vector3.new(0, 6.5, 0),
+			Color = Color3.fromRGB(255, 224, 152),
+			Material = Enum.Material.Neon,
+			Parent = holidayFolder,
+		})
+		local pLight = Instance.new("PointLight")
+		pLight.Color = Color3.fromRGB(255, 212, 138)
+		pLight.Brightness = 1.4
+		pLight.Range = 22
+		pLight.Parent = lanternGlobe
 	end
 end
 

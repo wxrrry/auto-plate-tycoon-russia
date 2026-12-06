@@ -72,7 +72,7 @@ end
 local function buildDetailedStreet(parent: Instance)
 	local streetFolder = BuildUtils.getOrCreateFolder(parent, "StreetDetails")
 
-	local streetMinX = -96
+	local streetMinX = -88.8
 	local streetMaxX = 76
 	local streetWidthZ = 36
 	local streetLengthX = streetMaxX - streetMinX
@@ -92,8 +92,8 @@ local function buildDetailedStreet(parent: Instance)
 	for _, zOff in { -13.2, 13.2 } do
 		BuildUtils.createPart({
 			Name = "RoadSnowShoulder",
-			Size = Vector3.new(148, 0.04, 2.2),
-			Position = Vector3.new(-6, STREET_TOP_Y + 0.015, zOff),
+			Size = Vector3.new(146, 0.04, 2.2),
+			Position = Vector3.new(-4, STREET_TOP_Y + 0.02, zOff),
 			Color = Color3.fromRGB(198, 210, 226),
 			Material = Enum.Material.Snow,
 			CanCollide = false,
@@ -106,8 +106,8 @@ local function buildDetailedStreet(parent: Instance)
 	for _, zOff in { -4.2, -1.6, 1.6, 4.2 } do
 		BuildUtils.createPart({
 			Name = "TireTrack",
-			Size = Vector3.new(146, 0.02, 1.35),
-			Position = Vector3.new(-8, STREET_TOP_Y + 0.005, zOff),
+			Size = Vector3.new(144, 0.02, 1.35),
+			Position = Vector3.new(-6, STREET_TOP_Y + 0.01, zOff),
 			Color = Color3.fromRGB(50, 54, 60),
 			Material = Enum.Material.Asphalt,
 			CanCollide = false,
@@ -353,7 +353,7 @@ local function buildWinterTerrainAndSnowdrifts(parent: Instance)
 		{ Pos = Vector3.new(-68.0, 0.15, 16.4), Size = Vector3.new(9.2, 2.6, 4.4), Rot = 0.12 },
 		{ Pos = Vector3.new(-66.5, 0.15, -16.8), Size = Vector3.new(8.5, 2.3, 4.0), Rot = -0.1 },
 		-- Between garage driveways along sidewalks & piers
-		{ Pos = Vector3.new(-32.0, 0.15, 16.8), Size = Vector3.new(9.6, 2.4, 4.4), Rot = 0.08 },
+		{ Pos = Vector3.new(-35.6, 0.15, 16.9), Size = Vector3.new(4.8, 1.9, 3.4), Rot = 0.12 },
 		{ Pos = Vector3.new(-32.0, 0.15, -17.0), Size = Vector3.new(9.0, 2.2, 4.2), Rot = -0.15 },
 		{ Pos = Vector3.new(32.0, 0.15, 16.8), Size = Vector3.new(9.8, 2.5, 4.4), Rot = -0.06 },
 		{ Pos = Vector3.new(34.5, 0.15, -17.0), Size = Vector3.new(8.8, 2.3, 4.2), Rot = 0.18 },
@@ -403,6 +403,33 @@ local function buildWinterTerrainAndSnowdrifts(parent: Instance)
 			CFrame = CFrame.new(h.Pos + Vector3.new(0, h.Size.Y * 0.72, 0)) * CFrame.Angles(0, h.Rot, 0),
 			Color = Color3.fromRGB(204, 214, 230),
 			Material = Enum.Material.Snow,
+			Parent = detailFolder,
+		})
+	end
+
+	-- Distant warm park trail lanterns on the outer perimeter snow
+	local outerLanterns = {
+		Vector3.new(-92, 0, -78),
+		Vector3.new(92, 0, -78),
+		Vector3.new(94, 0, 78),
+		Vector3.new(-92, 0, 78),
+	}
+	for idx, lPos in outerLanterns do
+		BuildUtils.createVerticalCylinder(
+			string.format("OuterParkLampPole_%d", idx),
+			0.2,
+			10.5,
+			lPos + Vector3.new(0, 5.25, 0),
+			Color3.fromRGB(46, 50, 56),
+			Enum.Material.Metal,
+			detailFolder
+		)
+		BuildUtils.createBall({
+			Name = string.format("OuterParkLampGlobe_%d", idx),
+			Size = Vector3.new(0.9, 0.9, 0.9),
+			Position = lPos + Vector3.new(0, 10.8, 0),
+			Color = Color3.fromRGB(255, 222, 162),
+			Material = Enum.Material.Neon,
 			Parent = detailFolder,
 		})
 	end
