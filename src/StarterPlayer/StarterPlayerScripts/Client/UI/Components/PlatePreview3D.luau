@@ -38,6 +38,212 @@ local TRICOLOR_BANDS: { Color3 } = {
 	Color3.fromRGB(213, 43, 30),
 }
 
+type Segment = { number }
+
+local GLYPH_SEGMENTS: { [string]: { Segment } } = {
+	["0"] = {
+		{ -0.26, 0.45, 0.26, 0.45 },
+		{ 0.26, 0.45, 0.42, 0.24 },
+		{ 0.42, 0.24, 0.42, -0.24 },
+		{ 0.42, -0.24, 0.26, -0.45 },
+		{ 0.26, -0.45, -0.26, -0.45 },
+		{ -0.26, -0.45, -0.42, -0.24 },
+		{ -0.42, -0.24, -0.42, 0.24 },
+		{ -0.42, 0.24, -0.26, 0.45 },
+	},
+	["1"] = {
+		{ 0.08, 0.45, 0.08, -0.45 },
+		{ -0.28, 0.20, 0.08, 0.45 },
+		{ -0.32, -0.45, 0.36, -0.45 },
+	},
+	["2"] = {
+		{ -0.40, 0.30, -0.14, 0.45 },
+		{ -0.14, 0.45, 0.24, 0.45 },
+		{ 0.24, 0.45, 0.42, 0.24 },
+		{ 0.42, 0.24, 0.36, 0.02 },
+		{ 0.36, 0.02, -0.42, -0.45 },
+		{ -0.42, -0.45, 0.44, -0.45 },
+	},
+	["3"] = {
+		{ -0.40, 0.34, -0.10, 0.45 },
+		{ -0.10, 0.45, 0.28, 0.45 },
+		{ 0.28, 0.45, 0.42, 0.24 },
+		{ 0.42, 0.24, 0.20, 0.02 },
+		{ -0.10, 0.02, 0.24, 0.02 },
+		{ 0.20, 0.02, 0.44, -0.20 },
+		{ 0.44, -0.20, 0.26, -0.45 },
+		{ 0.26, -0.45, -0.14, -0.45 },
+		{ -0.14, -0.45, -0.40, -0.32 },
+	},
+	["4"] = {
+		{ 0.22, 0.45, 0.22, -0.45 },
+		{ 0.22, 0.45, -0.44, -0.12 },
+		{ -0.44, -0.12, 0.44, -0.12 },
+	},
+	["5"] = {
+		{ 0.40, 0.45, -0.36, 0.45 },
+		{ -0.36, 0.45, -0.38, 0.06 },
+		{ -0.38, 0.06, 0.20, 0.06 },
+		{ 0.20, 0.06, 0.42, -0.12 },
+		{ 0.42, -0.12, 0.38, -0.32 },
+		{ 0.38, -0.32, 0.14, -0.45 },
+		{ 0.14, -0.45, -0.40, -0.40 },
+	},
+	["6"] = {
+		{ 0.34, 0.42, -0.10, 0.45 },
+		{ -0.10, 0.45, -0.42, 0.22 },
+		{ -0.42, 0.22, -0.42, -0.28 },
+		{ -0.42, -0.28, -0.14, -0.45 },
+		{ -0.14, -0.45, 0.22, -0.45 },
+		{ 0.22, -0.45, 0.42, -0.24 },
+		{ 0.42, -0.24, 0.42, -0.02 },
+		{ 0.42, -0.02, 0.16, 0.08 },
+		{ 0.16, 0.08, -0.40, 0.05 },
+	},
+	["7"] = {
+		{ -0.42, 0.45, 0.42, 0.45 },
+		{ 0.42, 0.45, -0.12, -0.45 },
+	},
+	["8"] = {
+		{ -0.22, 0.45, 0.22, 0.45 },
+		{ 0.22, 0.45, 0.40, 0.28 },
+		{ 0.40, 0.28, 0.30, 0.05 },
+		{ 0.30, 0.05, -0.30, 0.05 },
+		{ -0.30, 0.05, -0.40, 0.28 },
+		{ -0.40, 0.28, -0.22, 0.45 },
+		{ -0.30, 0.05, -0.44, -0.22 },
+		{ -0.44, -0.22, -0.22, -0.45 },
+		{ -0.22, -0.45, 0.22, -0.45 },
+		{ 0.22, -0.45, 0.44, -0.22 },
+		{ 0.44, -0.22, 0.30, 0.05 },
+	},
+	["9"] = {
+		{ 0.40, -0.05, -0.22, -0.05 },
+		{ -0.22, -0.05, -0.42, 0.12 },
+		{ -0.42, 0.12, -0.42, 0.32 },
+		{ -0.42, 0.32, -0.14, 0.45 },
+		{ -0.14, 0.45, 0.22, 0.45 },
+		{ 0.22, 0.45, 0.42, 0.24 },
+		{ 0.42, 0.24, 0.42, -0.24 },
+		{ 0.42, -0.24, 0.14, -0.45 },
+		{ 0.14, -0.45, -0.34, -0.42 },
+	},
+	["А"] = {
+		{ -0.44, -0.45, 0, 0.45 },
+		{ 0, 0.45, 0.44, -0.45 },
+		{ -0.26, -0.10, 0.26, -0.10 },
+	},
+	["В"] = {
+		{ -0.38, 0.45, -0.38, -0.45 },
+		{ -0.38, 0.45, 0.18, 0.45 },
+		{ 0.18, 0.45, 0.38, 0.30 },
+		{ 0.38, 0.30, 0.34, 0.08 },
+		{ 0.34, 0.08, -0.38, 0.04 },
+		{ -0.38, 0.04, 0.24, 0.02 },
+		{ 0.24, 0.02, 0.42, -0.15 },
+		{ 0.42, -0.15, 0.40, -0.32 },
+		{ 0.40, -0.32, 0.18, -0.45 },
+		{ 0.18, -0.45, -0.38, -0.45 },
+	},
+	["Е"] = {
+		{ -0.36, 0.45, -0.36, -0.45 },
+		{ -0.36, 0.45, 0.38, 0.45 },
+		{ -0.36, 0.02, 0.26, 0.02 },
+		{ -0.36, -0.45, 0.38, -0.45 },
+	},
+	["К"] = {
+		{ -0.36, 0.45, -0.36, -0.45 },
+		{ -0.34, 0.02, 0.38, 0.45 },
+		{ -0.20, 0.08, 0.40, -0.45 },
+	},
+	["М"] = {
+		{ -0.42, -0.45, -0.42, 0.45 },
+		{ -0.42, 0.45, 0, -0.10 },
+		{ 0, -0.10, 0.42, 0.45 },
+		{ 0.42, 0.45, 0.42, -0.45 },
+	},
+	["Н"] = {
+		{ -0.36, 0.45, -0.36, -0.45 },
+		{ 0.36, 0.45, 0.36, -0.45 },
+		{ -0.36, 0.02, 0.36, 0.02 },
+	},
+	["О"] = {
+		{ -0.22, 0.45, 0.22, 0.45 },
+		{ 0.22, 0.45, 0.42, 0.22 },
+		{ 0.42, 0.22, 0.42, -0.22 },
+		{ 0.42, -0.22, 0.22, -0.45 },
+		{ 0.22, -0.45, -0.22, -0.45 },
+		{ -0.22, -0.45, -0.42, -0.22 },
+		{ -0.42, -0.22, -0.42, 0.22 },
+		{ -0.42, 0.22, -0.22, 0.45 },
+	},
+	["Р"] = {
+		{ -0.36, 0.45, -0.36, -0.45 },
+		{ -0.36, 0.45, 0.20, 0.45 },
+		{ 0.20, 0.45, 0.40, 0.28 },
+		{ 0.40, 0.28, 0.40, 0.08 },
+		{ 0.40, 0.08, 0.20, -0.04 },
+		{ 0.20, -0.04, -0.36, -0.04 },
+	},
+	["С"] = {
+		{ 0.38, 0.30, 0.16, 0.45 },
+		{ 0.16, 0.45, -0.18, 0.45 },
+		{ -0.18, 0.45, -0.42, 0.22 },
+		{ -0.42, 0.22, -0.42, -0.22 },
+		{ -0.42, -0.22, -0.18, -0.45 },
+		{ -0.18, -0.45, 0.16, -0.45 },
+		{ 0.16, -0.45, 0.38, -0.30 },
+	},
+	["Т"] = {
+		{ -0.42, 0.45, 0.42, 0.45 },
+		{ 0, 0.45, 0, -0.45 },
+	},
+	["У"] = {
+		{ -0.40, 0.45, 0.02, -0.05 },
+		{ 0.40, 0.45, -0.12, -0.32 },
+		{ -0.12, -0.32, -0.36, -0.45 },
+	},
+	["Х"] = {
+		{ -0.40, 0.45, 0.40, -0.45 },
+		{ 0.40, 0.45, -0.40, -0.45 },
+	},
+	["R"] = {
+		{ -0.36, 0.45, -0.36, -0.45 },
+		{ -0.36, 0.45, 0.18, 0.45 },
+		{ 0.18, 0.45, 0.38, 0.28 },
+		{ 0.38, 0.28, 0.38, 0.08 },
+		{ 0.38, 0.08, 0.18, -0.02 },
+		{ 0.18, -0.02, -0.36, -0.02 },
+		{ -0.02, -0.02, 0.40, -0.45 },
+	},
+	["U"] = {
+		{ -0.36, 0.45, -0.36, -0.22 },
+		{ -0.36, -0.22, -0.18, -0.45 },
+		{ -0.18, -0.45, 0.18, -0.45 },
+		{ 0.18, -0.45, 0.36, -0.22 },
+		{ 0.36, -0.22, 0.36, 0.45 },
+	},
+	["S"] = {
+		{ 0.36, 0.34, 0.14, 0.45 },
+		{ 0.14, 0.45, -0.20, 0.45 },
+		{ -0.20, 0.45, -0.38, 0.26 },
+		{ -0.38, 0.26, -0.34, 0.08 },
+		{ -0.34, 0.08, 0.24, -0.04 },
+		{ 0.24, -0.04, 0.40, -0.22 },
+		{ 0.40, -0.22, 0.22, -0.45 },
+		{ 0.22, -0.45, -0.22, -0.45 },
+		{ -0.22, -0.45, -0.38, -0.32 },
+	},
+}
+
+local function splitUtf8Chars(str: string): { string }
+	local chars: { string } = {}
+	for _, codepoint in utf8.codes(str) do
+		table.insert(chars, utf8.char(codepoint))
+	end
+	return chars
+end
+
 local PlatePreview3D = {}
 
 local function isRareOrBetter(rarity: string): boolean
@@ -64,6 +270,141 @@ local function createShowcasePart(
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Parent = parent
 	return part
+end
+
+local function build3DVectorGlyph(
+	parent: Instance,
+	prefix: string,
+	ch: string,
+	centerX: number,
+	centerY: number,
+	zCenter: number,
+	glyphW: number,
+	glyphH: number,
+	strokeThick: number,
+	embossDepth: number,
+	color: Color3
+)
+	local segs = GLYPH_SEGMENTS[ch]
+	if not segs then
+		return
+	end
+	for idx, seg in segs do
+		local x1 = centerX - seg[1] * glyphW
+		local y1 = centerY + seg[2] * glyphH
+		local x2 = centerX - seg[3] * glyphW
+		local y2 = centerY + seg[4] * glyphH
+		local dx = x2 - x1
+		local dy = y2 - y1
+		local len = math.sqrt(dx * dx + dy * dy)
+		if len > 0.001 then
+			local angle = math.atan2(dy, dx)
+			local midX = (x1 + x2) * 0.5
+			local midY = (y1 + y2) * 0.5
+			createShowcasePart(
+				`{prefix}_{idx}`,
+				Vector3.new(len + strokeThick * 0.72, strokeThick, embossDepth),
+				CFrame.new(midX, midY, zCenter) * CFrame.Angles(0, 0, angle),
+				color,
+				parent
+			)
+		end
+	end
+end
+
+local function build3DPlateText(
+	model: Model,
+	plate: PlateRecord,
+	style: PlateStyles.PlateStyleSpec,
+	plateWidth: number,
+	plateHeight: number,
+	plateThickness: number
+)
+	local embossDepth = math.clamp(plateHeight * 0.048, 0.018, 0.045)
+	local zCenter = -(plateThickness * 0.5 + 0.004 + embossDepth * 0.5)
+	local textColor = style.textColor
+
+	local function uvToXY(u: number, v: number): (number, number)
+		return -(u - 0.5) * plateWidth, (0.5 - v) * plateHeight
+	end
+
+	local letterChars = splitUtf8Chars(plate.letters)
+	local digitChars = splitUtf8Chars(plate.digits)
+	local mainSpecs: { { ch: string, u: number, v: number, w: number, h: number, thick: number } } = {
+		{ ch = letterChars[1] or "А", u = 0.115, v = 0.575, w = plateWidth * 0.064, h = plateHeight * 0.46, thick = plateHeight * 0.088 },
+		{ ch = digitChars[1] or "0", u = 0.213, v = 0.505, w = plateWidth * 0.072, h = plateHeight * 0.60, thick = plateHeight * 0.095 },
+		{ ch = digitChars[2] or "0", u = 0.310, v = 0.505, w = plateWidth * 0.072, h = plateHeight * 0.60, thick = plateHeight * 0.095 },
+		{ ch = digitChars[3] or "0", u = 0.407, v = 0.505, w = plateWidth * 0.072, h = plateHeight * 0.60, thick = plateHeight * 0.095 },
+		{ ch = letterChars[2] or "А", u = 0.515, v = 0.575, w = plateWidth * 0.064, h = plateHeight * 0.46, thick = plateHeight * 0.088 },
+		{ ch = letterChars[3] or "А", u = 0.621, v = 0.575, w = plateWidth * 0.064, h = plateHeight * 0.46, thick = plateHeight * 0.088 },
+	}
+
+	for idx, spec in mainSpecs do
+		local cx, cy = uvToXY(spec.u, spec.v)
+		build3DVectorGlyph(
+			model,
+			`ViewportMainGlyph_{idx}`,
+			spec.ch,
+			cx,
+			cy,
+			zCenter,
+			spec.w,
+			spec.h,
+			spec.thick,
+			embossDepth,
+			textColor
+		)
+	end
+
+	local regionChars = splitUtf8Chars(plate.region)
+	local regCount = #regionChars
+	if regCount > 0 then
+		local regStepU = if regCount >= 3 then 0.062 else 0.082
+		local regGlyphW = plateWidth * (if regCount >= 3 then 0.046 else 0.056)
+		local regGlyphH = plateHeight * 0.38
+		local regThick = plateHeight * (if regCount >= 3 then 0.064 else 0.072)
+		local regCenterU = 0.838
+		for i, ch in regionChars do
+			local u = regCenterU + (i - (regCount + 1) * 0.5) * regStepU
+			local cx, cy = uvToXY(u, 0.355)
+			build3DVectorGlyph(
+				model,
+				`ViewportRegGlyph_{i}`,
+				ch,
+				cx,
+				cy,
+				zCenter,
+				regGlyphW,
+				regGlyphH,
+				regThick,
+				embossDepth * 0.85,
+				textColor
+			)
+		end
+	end
+
+	if style.showRus then
+		local rusChars = { "R", "U", "S" }
+		local rusCenterU = if style.showFlag then 0.778 else 0.850
+		local rusStepU = 0.029
+		for i, ch in rusChars do
+			local u = rusCenterU + (i - 2) * rusStepU
+			local cx, cy = uvToXY(u, 0.765)
+			build3DVectorGlyph(
+				model,
+				`ViewportRusGlyph_{i}`,
+				ch,
+				cx,
+				cy,
+				zCenter,
+				plateWidth * 0.022,
+				plateHeight * 0.14,
+				plateHeight * 0.028,
+				embossDepth * 0.7,
+				textColor
+			)
+		end
+	end
 end
 
 --- Builds a hybrid 3D ViewportFrame + 2D GOST strip plate preview component.
@@ -174,14 +515,14 @@ function PlatePreview3D.create(options: {
 		local halfFovY = math.rad(camera.FieldOfView * 0.5)
 		local tanY = math.tan(halfFovY)
 		local tanX = tanY * aspect
-		local halfW = (plateWidth * 1.10) * 0.5
-		local halfH = (plateHeight * 1.24) * 0.5
-		camDist = math.max(halfH / tanY, halfW / tanX) * 1.18
+		local halfW = (plateWidth * 1.12) * 0.5
+		local halfH = (plateHeight * 1.30) * 0.5
+		camDist = math.max(halfH / tanY, halfW / tanX) * 1.24
 	end
 
 	local function applyCameraPose()
-		local yaw = math.sin(elapsed * 1.05) * math.rad(13)
-		local pitch = math.sin(elapsed * 0.72) * math.rad(5)
+		local yaw = math.sin(elapsed * 1.05) * math.rad(12)
+		local pitch = math.sin(elapsed * 0.72) * math.rad(3.5)
 		local camPos = (CFrame.Angles(pitch, yaw, 0) * Vector3.new(0, 0, -camDist))
 		camera.CFrame = CFrame.lookAt(camPos, Vector3.new(0, 0, 0))
 	end
@@ -348,6 +689,9 @@ function PlatePreview3D.create(options: {
 				)
 			end
 		end
+
+		-- 3D embossed characters (ViewportFrame does not render SurfaceGuis)
+		build3DPlateText(model, plate, style, plateWidth, plateHeight, plateThickness)
 
 		currentModel = model
 		elapsed = 0
