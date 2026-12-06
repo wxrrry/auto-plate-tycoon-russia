@@ -15,6 +15,14 @@ export type UpgradeKind = "multiRoll" | "autoRoll" | "autoSell"
 
 export type SlotKind = "Rack" | "Wall"
 
+export type PlateTypeId =
+	"Civilian"
+	| "Police"
+	| "Taxi"
+	| "Military"
+	| "Diplomatic"
+	| "Transit"
+
 export type PlatePlacement = {
 	kind: SlotKind,
 	slot: number,
@@ -27,6 +35,7 @@ export type PlateRecord = {
 	digits: string,
 	region: string,
 	rarity: RarityId | string,
+	plateType: (PlateTypeId | string)?,
 	rolledAt: number,
 	locked: boolean?,
 	placement: PlatePlacement?,

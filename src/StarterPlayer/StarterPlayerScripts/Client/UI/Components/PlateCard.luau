@@ -16,6 +16,8 @@ local PlatesFolder = Shared:WaitForChild("Plates")
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
+local PlateGuiBuilder = require(PlatesFolder:WaitForChild("PlateGuiBuilder") :: ModuleScript)
+local PlateStyles = require(PlatesFolder:WaitForChild("PlateStyles") :: ModuleScript)
 
 local Theme = require(script.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
 
@@ -40,98 +42,40 @@ local function isRareOrBetter(rarity: string): boolean
 	return rarity == "Rare" or rarity == "Epic" or rarity == "Legendary"
 end
 
---- Builds an authentic Russian GOST-style license plate miniature UI element.
-function PlateCard.createGostPlateStrip(letters: string, digits: string, region: string, compact: boolean?): Frame
+--- Builds an authentic Russian GOST-style license plate miniature UI element (1-to-1 with 3D model).
+function PlateCard.createGostPlateStrip(
+	letters: string,
+	digits: string,
+	region: string,
+	compact: boolean?,
+	plateType: string?
+): Frame
 	local isCompact = compact == true
 
 	local plateFrame = Instance.new("Frame")
 	plateFrame.Name = "GostPlate"
-	plateFrame.BackgroundColor3 = Color3.fromRGB(238, 241, 246)
+	plateFrame.BackgroundTransparency = 1
 	plateFrame.BorderSizePixel = 0
-	plateFrame.Size = UDim2.new(1, 0, 0, if isCompact then 34 else 42)
+	plateFrame.Size = UDim2.new(1, 0, 0, if isCompact then 34 else 40)
 
-	Theme.addCorner(plateFrame, UDim.new(0, 5))
-	Theme.addStroke(plateFrame, Color3.fromRGB(28, 32, 38), 1.5, 0)
+	local face = PlateGuiBuilder.buildFace(plateFrame, {
+		letters = letters,
+		digits = digits,
+		region = region,
+		plateType = plateType,
+		renderMode = "Full",
+		glyphStrokeThickness = 0,
+		showBoltHoles = true,
+		showHolograms = not isCompact,
+		borderThicknessScale = if isCompact then 2.0 else 2.4,
+	})
+	face.AnchorPoint = Vector2.new(0.5, 0.5)
+	face.Position = UDim2.fromScale(0.5, 0.5)
 
-	local mainText = PlateFormatter.formatMain(letters, digits)
-
-	local numLabel = Instance.new("TextLabel")
-	numLabel.Name = "MainCombo"
-	numLabel.BackgroundTransparency = 1
-	numLabel.Position = UDim2.new(0, 8, 0, 0)
-	numLabel.Size = UDim2.new(0.68, -10, 1, 0)
-	numLabel.Text = mainText
-	numLabel.TextColor3 = Color3.fromRGB(16, 18, 22)
-	numLabel.Font = Theme.Fonts.Bold
-	numLabel.TextSize = if isCompact then 15 else 19
-	numLabel.TextXAlignment = Enum.TextXAlignment.Center
-	numLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	numLabel.Parent = plateFrame
-
-	local divider = Instance.new("Frame")
-	divider.Name = "Divider"
-	divider.BackgroundColor3 = Color3.fromRGB(36, 40, 48)
-	divider.BorderSizePixel = 0
-	divider.Position = UDim2.fromScale(0.69, 0.1)
-	divider.Size = UDim2.new(0, 1.5, 0.8, 0)
-	divider.Parent = plateFrame
-
-	local regionBox = Instance.new("Frame")
-	regionBox.Name = "RegionBox"
-	regionBox.BackgroundTransparency = 1
-	regionBox.Position = UDim2.fromScale(0.70, 0)
-	regionBox.Size = UDim2.fromScale(0.30, 1)
-	regionBox.Parent = plateFrame
-
-	local regLabel = Instance.new("TextLabel")
-	regLabel.Name = "RegionCode"
-	regLabel.BackgroundTransparency = 1
-	regLabel.Position = UDim2.fromOffset(0, 2)
-	regLabel.Size = UDim2.new(1, 0, 0.62, 0)
-	regLabel.Text = region
-	regLabel.TextColor3 = Color3.fromRGB(16, 18, 22)
-	regLabel.Font = Theme.Fonts.Bold
-	regLabel.TextSize = if isCompact then 12 else 14
-	regLabel.Parent = regionBox
-
-	local rusRow = Instance.new("Frame")
-	rusRow.Name = "RusRow"
-	rusRow.BackgroundTransparency = 1
-	rusRow.Position = UDim2.fromScale(0.1, 0.62)
-	rusRow.Size = UDim2.fromScale(0.8, 0.30)
-	rusRow.Parent = regionBox
-
-	local rusText = Instance.new("TextLabel")
-	rusText.Name = "Rus"
-	rusText.BackgroundTransparency = 1
-	rusText.Size = UDim2.fromScale(0.54, 1)
-	rusText.Text = "RUS"
-	rusText.TextColor3 = Color3.fromRGB(24, 28, 34)
-	rusText.Font = Theme.Fonts.Bold
-	rusText.TextSize = 8
-	rusText.Parent = rusRow
-
-	-- Tiny stylized tricolor bar
-	local flag = Instance.new("Frame")
-	flag.Name = "Flag"
-	flag.BackgroundTransparency = 1
-	flag.Position = UDim2.fromScale(0.56, 0.15)
-	flag.Size = UDim2.fromScale(0.42, 0.7)
-	flag.Parent = rusRow
-
-	local stripeColors = {
-		Color3.fromRGB(255, 255, 255),
-		Color3.fromRGB(28, 86, 198),
-		Color3.fromRGB(210, 44, 44),
-	}
-	for i, c in stripeColors do
-		local stripe = Instance.new("Frame")
-		stripe.BackgroundColor3 = c
-		stripe.BorderSizePixel = 0
-		stripe.Position = UDim2.fromScale(0, (i - 1) / 3)
-		stripe.Size = UDim2.fromScale(1, 1 / 3)
-		stripe.Parent = flag
-	end
+	local aspect = Instance.new("UIAspectRatioConstraint")
+	aspect.AspectRatio = PlateStyles.ASPECT_RATIO
+	aspect.AspectType = Enum.AspectType.FitWithinMaxSize
+	aspect.Parent = face
 
 	return plateFrame
 end
@@ -215,7 +159,7 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 	end
 
 	-- Plate strip
-	local strip = PlateCard.createGostPlateStrip(plate.letters, plate.digits, plate.region, isCompact)
+	local strip = PlateCard.createGostPlateStrip(plate.letters, plate.digits, plate.region, isCompact, plate.plateType)
 	strip.Position = UDim2.fromOffset(0, 22)
 	strip.Parent = card
 

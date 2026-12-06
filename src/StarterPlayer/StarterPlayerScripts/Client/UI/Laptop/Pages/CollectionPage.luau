@@ -184,7 +184,7 @@ local function refreshInspector()
 			child:Destroy()
 		end
 	end
-	local strip = PlateCard.createGostPlateStrip(plate.letters, plate.digits, plate.region, false)
+	local strip = PlateCard.createGostPlateStrip(plate.letters, plate.digits, plate.region, false, plate.plateType)
 	strip.Parent = inspectorStripSlot
 
 	local raritySpec = EconomyConfig.RARITIES[plate.rarity]
