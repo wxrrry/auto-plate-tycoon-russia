@@ -76,6 +76,7 @@ local mounted = false
 
 local activeFilter = "All"
 local activeSort: SortMode = "Newest"
+local searchQuery = ""
 local selectedPlateId: string? = nil
 local cachedSnapshot: ProfileSnapshot? = nil
 local cachedBusy = false
@@ -184,7 +185,7 @@ local function refreshInspector()
 			child:Destroy()
 		end
 	end
-	local strip = PlateCard.createGostPlateStrip(plate.letters, plate.digits, plate.region, false)
+	local strip = PlateCard.createGostPlateStrip(plate.letters, plate.digits, plate.region, false, true)
 	strip.Parent = inspectorStripSlot
 
 	local raritySpec = EconomyConfig.RARITIES[plate.rarity]
@@ -320,9 +321,18 @@ local function rebuildCatalog()
 	updateFilterAndSortVisuals(plates)
 
 	local filtered: { PlateRecord } = {}
+	local q = string.lower(searchQuery)
 	for _, plate in plates do
 		if activeFilter == "All" or plate.rarity == activeFilter then
-			table.insert(filtered, plate)
+			if #q == 0 then
+				table.insert(filtered, plate)
+			else
+				local full = string.lower(PlateFormatter.formatFull(plate.letters, plate.digits, plate.region))
+				local regName = string.lower(PlateFormatter.getRegionName(plate.region))
+				if string.find(full, q, 1, true) or string.find(regName, q, 1, true) then
+					table.insert(filtered, plate)
+				end
+			end
 		end
 	end
 
@@ -354,7 +364,7 @@ local function rebuildCatalog()
 
 	countHeaderLabel.Text = `Показано: {#filtered} · Всего в коллекции: {#plates} / {ProfileConfig.MAX_COLLECTION_SIZE}`
 
-	local keyParts: { string } = { activeFilter, activeSort, selectedPlateId or "none" }
+	local keyParts: { string } = { activeFilter, activeSort, searchQuery, selectedPlateId or "none" }
 	for _, p in filtered do
 		local placed = if p.placement then `{p.placement.kind}{p.placement.slot}` else "-"
 		table.insert(keyParts, `{p.id}:{tostring(p.locked == true)}:{placed}`)
@@ -409,9 +419,39 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	mounted = true
 	callbacks = cb
 
-	-- 1. Filter & Sort Card
-	local filterCard, filterBody = UiWidgets.createSectionCard("CollectionFilters", "Каталог и фильтрация номеров", 1)
+	-- 1. Filter, Search & Sort Card
+	local filterCard, filterBody = UiWidgets.createSectionCard(
+		"CollectionFilters",
+		"Каталог, поиск и фильтрация номеров",
+		1,
+		nil,
+		"Filter",
+		Theme.Colors.Info
+	)
 	filterCard.Parent = parentScroll
+
+	local searchBox = Instance.new("TextBox")
+	searchBox.Name = "PlateSearchBox"
+	searchBox.BackgroundColor3 = Theme.Colors.SurfaceMuted
+	searchBox.BorderSizePixel = 0
+	searchBox.Size = UDim2.new(1, 0, 0, 34)
+	searchBox.PlaceholderText = "Поиск по номеру или региону (например: А777АА, 77, Москва)..."
+	searchBox.PlaceholderColor3 = Theme.Colors.TextMuted
+	searchBox.Text = ""
+	searchBox.TextColor3 = Theme.Colors.TextPrimary
+	searchBox.Font = Theme.Fonts.SemiBold
+	searchBox.TextSize = 12
+	searchBox.TextXAlignment = Enum.TextXAlignment.Left
+	searchBox.ClearTextOnFocus = false
+	searchBox.LayoutOrder = 0
+	Theme.addCorner(searchBox, Theme.Radii.Small)
+	Theme.addStroke(searchBox, Theme.Colors.Border, 1, 0.2)
+	Theme.addPadding(searchBox, 4, 10)
+	searchBox.Parent = filterBody
+	searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+		searchQuery = searchBox.Text
+		rebuildCatalog()
+	end)
 
 	local countLbl = Instance.new("TextLabel")
 	countLbl.BackgroundTransparency = 1
@@ -498,7 +538,14 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	end
 
 	-- 2. Selected Plate Inspector Card
-	local inspCard, inspBody = UiWidgets.createSectionCard("PlateInspector", "Инспектор выбранного номера", 2)
+	local inspCard, inspBody = UiWidgets.createSectionCard(
+		"PlateInspector",
+		"Инспектор выбранного номера",
+		2,
+		nil,
+		"Plate",
+		Theme.Colors.AccentAmber
+	)
 	inspCard.Parent = parentScroll
 
 	local inspEmpty = Instance.new("TextLabel")
@@ -534,7 +581,7 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	local stripSlot = Instance.new("Frame")
 	stripSlot.Name = "StripSlot"
 	stripSlot.BackgroundTransparency = 1
-	stripSlot.Size = UDim2.fromOffset(230, 44)
+	stripSlot.Size = UDim2.fromOffset(260, 56)
 	stripSlot.LayoutOrder = 1
 	stripSlot.Parent = inspContent
 	inspectorStripSlot = stripSlot
@@ -571,6 +618,7 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 		text = "На стеллаж",
 		size = UDim2.new(0.33, -5, 1, 0),
 		textSize = 11,
+		iconKind = "Rack",
 		layoutOrder = 1,
 	})
 	placeBtn.button.Parent = actionRow1
@@ -596,6 +644,7 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 		text = "Повесить на стену",
 		size = UDim2.new(0.33, -5, 1, 0),
 		textSize = 11,
+		iconKind = "Wall",
 		layoutOrder = 2,
 	})
 	wallBtn.button.Parent = actionRow1
@@ -620,6 +669,7 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 		text = "Защитить",
 		size = UDim2.new(0.34, -4, 1, 0),
 		textSize = 11,
+		iconKind = "Key",
 		layoutOrder = 3,
 	})
 	lockBtn.button.Parent = actionRow1
@@ -637,11 +687,12 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	local sellBtn = UiWidgets.createButton({
 		name = "SellSelectedBtn",
 		text = "Продать номер",
-		size = UDim2.new(1, 0, 0, 38),
+		size = UDim2.new(1, 0, 0, 42),
 		bgColor = Theme.Colors.Danger,
 		textColor = Theme.Colors.TextPrimary,
 		borderColor = Theme.Colors.Danger,
 		textSize = 13,
+		iconKind = "Sell",
 		layoutOrder = 4,
 	})
 	sellBtn.button.Parent = inspContent
@@ -661,7 +712,7 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	inspectorSellBtn = sellBtn
 
 	-- 3. Catalog Grid Card
-	local listCard, listBody = UiWidgets.createSectionCard("CollectionGridCard", "Номера в наличии", 3)
+	local listCard, listBody = UiWidgets.createSectionCard("CollectionGridCard", "Номера в наличии", 3, nil, "Garage", Theme.Colors.Success)
 	listCard.Parent = parentScroll
 
 	local emptyLbl = Instance.new("TextLabel")

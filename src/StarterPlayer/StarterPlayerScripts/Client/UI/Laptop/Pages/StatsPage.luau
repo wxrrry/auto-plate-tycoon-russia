@@ -53,7 +53,9 @@ function StatsPage.mount(parentScroll: ScrollingFrame)
 		"StatsKpis",
 		"Общие показатели профиля",
 		1,
-		"Реальные серверные данные о крутках, затратах и доходах с продаж."
+		"Реальные серверные данные о крутках, затратах и доходах с продаж.",
+		"Stats",
+		Theme.Colors.Info
 	)
 	kpiCard.Parent = parentScroll
 
@@ -69,27 +71,27 @@ function StatsPage.mount(parentScroll: ScrollingFrame)
 	gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	gridLayout.Parent = grid
 
-	local tRolls = UiWidgets.createStatTile("TotalRollsTile", "Выполнено круток", Theme.Colors.Info, 1)
+	local tRolls = UiWidgets.createStatTile("TotalRollsTile", "Выполнено круток", Theme.Colors.Info, 1, "Gauge")
 	tRolls.frame.Parent = grid
 	tileRolls = tRolls
 
-	local tCol = UiWidgets.createStatTile("InCollectionTile", "Номеров в коллекции", Theme.Colors.Primary, 2)
+	local tCol = UiWidgets.createStatTile("InCollectionTile", "Номеров в коллекции", Theme.Colors.Primary, 2, "Plate")
 	tCol.frame.Parent = grid
 	tileCollection = tCol
 
-	local tSold = UiWidgets.createStatTile("TotalSoldTile", "Продано номеров", Theme.Colors.Success, 3)
+	local tSold = UiWidgets.createStatTile("TotalSoldTile", "Продано номеров", Theme.Colors.Success, 3, "Sell")
 	tSold.frame.Parent = grid
 	tileSold = tSold
 
-	local tSpend = UiWidgets.createStatTile("RollSpendTile", "Затраты на крутки", Theme.Colors.Warning, 4)
+	local tSpend = UiWidgets.createStatTile("RollSpendTile", "Затраты на крутки", Theme.Colors.Warning, 4, "Turbo")
 	tSpend.frame.Parent = grid
 	tileRollSpend = tSpend
 
-	local tEarn = UiWidgets.createStatTile("SalesIncomeTile", "Доход от продаж", Theme.Colors.AccentAmber, 5)
+	local tEarn = UiWidgets.createStatTile("SalesIncomeTile", "Доход от продаж", Theme.Colors.AccentAmber, 5, "Coin")
 	tEarn.frame.Parent = grid
 	tileEarned = tEarn
 
-	local tTotal = UiWidgets.createStatTile("AllSpentTile", "Все траты (вкл. апгрейды)", Theme.Colors.Danger, 6)
+	local tTotal = UiWidgets.createStatTile("AllSpentTile", "Все траты (вкл. апгрейды)", Theme.Colors.Danger, 6, "Wrench")
 	tTotal.frame.Parent = grid
 	tileTotalSpent = tTotal
 
@@ -97,7 +99,10 @@ function StatsPage.mount(parentScroll: ScrollingFrame)
 	local rarityCard, rarityBody = UiWidgets.createSectionCard(
 		"RarityBreakdown",
 		"Количество номеров каждой редкости (в коллекции)",
-		2
+		2,
+		nil,
+		"Plate",
+		Theme.Colors.AccentAmber
 	)
 	rarityCard.Parent = parentScroll
 
@@ -153,7 +158,7 @@ function StatsPage.mount(parentScroll: ScrollingFrame)
 	end
 
 	-- 3. Current Upgrades Summary
-	local upgCard, upgBody = UiWidgets.createSectionCard("UpgradesSnapshot", "Текущие уровни оборудования", 3)
+	local upgCard, upgBody = UiWidgets.createSectionCard("UpgradesSnapshot", "Текущие уровни оборудования", 3, nil, "Wrench", Theme.Colors.Primary)
 	upgCard.Parent = parentScroll
 
 	local upgLbl = Instance.new("TextLabel")
@@ -210,7 +215,8 @@ function StatsPage.render(snapshot: ProfileSnapshot, _autoRollActive: boolean, _
 
 	for _, row in rarityRows do
 		local count = rarityCounts[row.rarityId] or 0
-		row.countLabel.Text = `{count} шт.`
+		local pct = if collectionCount > 0 then math.round((count / collectionCount) * 100) else 0
+		row.countLabel.Text = `{count} шт. ({pct}%)`
 		row.setProgress(if collectionCount > 0 then (count / collectionCount) else 0)
 	end
 

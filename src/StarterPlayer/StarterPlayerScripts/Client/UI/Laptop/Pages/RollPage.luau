@@ -1,9 +1,8 @@
 --!strict
 --[[
-	RollPage: Primary plate generation screen ("Крутка").
-	Displays single-roll cost, selectable multi-roll power up to the unlocked
-	tier, total operation cost, server-authoritative roll submission, and a
-	staggered rarity-aware reveal sequence of server-returned plates.
+	RollPage: Automotive-styled plate generation terminal ("Крутка").
+	Displays metric cards with icons, gearbox-style multi-roll selector (x1..x5),
+	capacity progress bar, session drop stats, and staggered 1:1 GOST plate reveals.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,6 +17,7 @@ local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: Modu
 
 local Theme = require(script.Parent.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
 local ComponentsFolder = script.Parent.Parent.Parent:WaitForChild("Components")
+local AutoIcons = require(ComponentsFolder:WaitForChild("AutoIcons") :: ModuleScript)
 local UiWidgets = require(ComponentsFolder:WaitForChild("UiWidgets") :: ModuleScript)
 local PlateCard = require(ComponentsFolder:WaitForChild("PlateCard") :: ModuleScript)
 
@@ -30,17 +30,30 @@ export type RollCallbacks = {
 	onBackRequested: () -> (),
 }
 
+local BATCH_TITLES: { string } = {
+	"Стандарт",
+	"Дуэт",
+	"Спорт",
+	"Профи",
+	"Турбо",
+}
+
 local RollPage = {}
 
 local callbacks: RollCallbacks? = nil
 local selectedBatchCount = 1
 local mounted = false
 
+local sessionRolls = 0
+local sessionRareHits = 0
+
 local costPerOneLabel: TextLabel? = nil
 local powerMaxLabel: TextLabel? = nil
 local totalCostLabel: TextLabel? = nil
 local balanceLabel: TextLabel? = nil
 local collectionSpaceLabel: TextLabel? = nil
+local setSpaceProgress: ((number) -> ())? = nil
+local sessionStatsLabel: TextLabel? = nil
 local rollButton: UiWidgets.ButtonHandle? = nil
 local batchButtons: { [number]: UiWidgets.ButtonHandle } = {}
 
@@ -97,7 +110,9 @@ function RollPage.mount(parentScroll: ScrollingFrame, cb: RollCallbacks)
 		"RollControlCard",
 		"Терминал выпуска номеров",
 		1,
-		"Выберите мощность серии. Выбитые номера попадают в коллекцию и сразу выставляются на стеллаж."
+		"Выберите режим серии. Выбитые номера попадают в коллекцию и автоматически выставляются на стеллаж.",
+		"Gauge",
+		Theme.Colors.Info
 	)
 	controlCard.Parent = parentScroll
 
@@ -110,24 +125,30 @@ function RollPage.mount(parentScroll: ScrollingFrame, cb: RollCallbacks)
 	infoGrid.Parent = controlBody
 
 	local gridLayout = Instance.new("UIGridLayout")
-	gridLayout.CellSize = UDim2.new(0.5, -5, 0, 48)
+	gridLayout.CellSize = UDim2.new(0.5, -5, 0, 52)
 	gridLayout.CellPadding = UDim2.fromOffset(8, 8)
 	gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	gridLayout.Parent = infoGrid
 
-	local function makeMetricBox(titleText: string, order: number): TextLabel
+	local function makeMetricBox(titleText: string, iconKind: AutoIcons.IconKind, accent: Color3, order: number): TextLabel
 		local box = Instance.new("Frame")
 		box.BackgroundColor3 = Theme.Colors.SurfaceElevated
 		box.BorderSizePixel = 0
 		box.LayoutOrder = order
 		Theme.addCorner(box, Theme.Radii.Small)
 		Theme.addStroke(box, Theme.Colors.Border, 1, 0.25)
+		Theme.addMetallicGradient(box, 90)
 		Theme.addPadding(box, 6, 10)
 		box.Parent = infoGrid
 
+		local icon = AutoIcons.create(iconKind, 22, accent)
+		icon.AnchorPoint = Vector2.new(1, 0.5)
+		icon.Position = UDim2.new(1, 0, 0.5, 0)
+		icon.Parent = box
+
 		local t = Instance.new("TextLabel")
 		t.BackgroundTransparency = 1
-		t.Size = UDim2.new(1, 0, 0, 14)
+		t.Size = UDim2.new(1, -28, 0, 14)
 		t.Text = titleText
 		t.TextColor3 = Theme.Colors.TextMuted
 		t.Font = Theme.Fonts.SemiBold
@@ -138,29 +159,29 @@ function RollPage.mount(parentScroll: ScrollingFrame, cb: RollCallbacks)
 		local v = Instance.new("TextLabel")
 		v.BackgroundTransparency = 1
 		v.Position = UDim2.fromOffset(0, 16)
-		v.Size = UDim2.new(1, 0, 0, 18)
+		v.Size = UDim2.new(1, -28, 0, 20)
 		v.Text = "—"
 		v.TextColor3 = Theme.Colors.TextPrimary
 		v.Font = Theme.Fonts.Bold
-		v.TextSize = 14
+		v.TextSize = 15
 		v.TextXAlignment = Enum.TextXAlignment.Left
 		v.TextTruncate = Enum.TextTruncate.AtEnd
 		v.Parent = box
 		return v
 	end
 
-	costPerOneLabel = makeMetricBox("Цена 1 попытки", 1)
-	powerMaxLabel = makeMetricBox("Доступная мощность", 2)
-	totalCostLabel = makeMetricBox("Стоимость операции", 3)
-	balanceLabel = makeMetricBox("Текущий баланс", 4)
+	costPerOneLabel = makeMetricBox("Цена 1 попытки", "Sell", Theme.Colors.TextSecondary, 1)
+	powerMaxLabel = makeMetricBox("Доступная мощность", "Turbo", Theme.Colors.Info, 2)
+	totalCostLabel = makeMetricBox("Стоимость запуска", "Gauge", Theme.Colors.AccentAmber, 3)
+	balanceLabel = makeMetricBox("Текущий баланс", "Coin", Theme.Colors.Success, 4)
 
-	-- Batch selector row
+	-- Gearbox-style Batch selector row
 	local selectorTitle = Instance.new("TextLabel")
 	selectorTitle.BackgroundTransparency = 1
 	selectorTitle.Size = UDim2.new(1, 0, 0, 16)
-	selectorTitle.Text = "Количество одновременных круток:"
+	selectorTitle.Text = "Режим выпуска (множитель крутки):"
 	selectorTitle.TextColor3 = Theme.Colors.TextSecondary
-	selectorTitle.Font = Theme.Fonts.SemiBold
+	selectorTitle.Font = Theme.Fonts.Bold
 	selectorTitle.TextSize = 12
 	selectorTitle.TextXAlignment = Enum.TextXAlignment.Left
 	selectorTitle.LayoutOrder = 2
@@ -169,7 +190,7 @@ function RollPage.mount(parentScroll: ScrollingFrame, cb: RollCallbacks)
 	local batchRow = Instance.new("Frame")
 	batchRow.Name = "BatchSelector"
 	batchRow.BackgroundTransparency = 1
-	batchRow.Size = UDim2.new(1, 0, 0, 40)
+	batchRow.Size = UDim2.new(1, 0, 0, 44)
 	batchRow.LayoutOrder = 3
 	batchRow.Parent = controlBody
 
@@ -180,13 +201,14 @@ function RollPage.mount(parentScroll: ScrollingFrame, cb: RollCallbacks)
 	batchLayout.Parent = batchRow
 
 	for count = 1, EconomyConfig.MAX_MULTI_ROLL_LEVEL do
+		local modeTitle = BATCH_TITLES[count] or `Режим {count}`
 		local btn = UiWidgets.createButton({
 			name = `Batch_{count}`,
-			text = `×{count}`,
+			text = `×{count} {modeTitle}`,
 			size = UDim2.new(1 / EconomyConfig.MAX_MULTI_ROLL_LEVEL, -7, 1, 0),
 			bgColor = Theme.Colors.SurfaceMuted,
 			textColor = Theme.Colors.TextSecondary,
-			textSize = 13,
+			textSize = 12,
 			layoutOrder = count,
 		})
 		btn.button.Parent = batchRow
@@ -199,26 +221,42 @@ function RollPage.mount(parentScroll: ScrollingFrame, cb: RollCallbacks)
 		batchButtons[count] = btn
 	end
 
+	-- Collection capacity indicator with progress bar
+	local spaceBox = Instance.new("Frame")
+	spaceBox.BackgroundColor3 = Theme.Colors.SurfaceMuted
+	spaceBox.BorderSizePixel = 0
+	spaceBox.Size = UDim2.new(1, 0, 0, 38)
+	spaceBox.LayoutOrder = 4
+	Theme.addCorner(spaceBox, Theme.Radii.Small)
+	Theme.addPadding(spaceBox, 6, 10)
+	spaceBox.Parent = controlBody
+
 	local spaceLbl = Instance.new("TextLabel")
 	spaceLbl.BackgroundTransparency = 1
-	spaceLbl.Size = UDim2.new(1, 0, 0, 16)
+	spaceLbl.Size = UDim2.new(1, 0, 0, 14)
 	spaceLbl.Text = "Место в коллекции: ..."
 	spaceLbl.TextColor3 = Theme.Colors.TextMuted
-	spaceLbl.Font = Theme.Fonts.Regular
+	spaceLbl.Font = Theme.Fonts.SemiBold
 	spaceLbl.TextSize = 11
 	spaceLbl.TextXAlignment = Enum.TextXAlignment.Left
-	spaceLbl.LayoutOrder = 4
-	spaceLbl.Parent = controlBody
+	spaceLbl.Parent = spaceBox
 	collectionSpaceLabel = spaceLbl
+
+	local spaceTrack, setSpaceProg = UiWidgets.createProgressBar("SpaceBar", 6, Theme.Colors.Info)
+	spaceTrack.Position = UDim2.fromOffset(0, 18)
+	spaceTrack.Parent = spaceBox
+	setSpaceProgress = setSpaceProg
 
 	local actionBtn = UiWidgets.createButton({
 		name = "RunRollButton",
 		text = "ЗАПУСТИТЬ КРУТКУ",
-		size = UDim2.new(1, 0, 0, 46),
+		size = UDim2.new(1, 0, 0, 48),
 		bgColor = Theme.Colors.Primary,
 		textColor = Theme.Colors.TextPrimary,
 		borderColor = Theme.Colors.Info,
 		textSize = 15,
+		iconKind = "Gauge",
+		iconColor = Theme.Colors.TextDark,
 		layoutOrder = 5,
 	})
 	actionBtn.button.Parent = controlBody
@@ -230,8 +268,29 @@ function RollPage.mount(parentScroll: ScrollingFrame, cb: RollCallbacks)
 	rollButton = actionBtn
 
 	-- 2. Server-Confirmed Roll Results Card
-	local resultCard, resultBody = UiWidgets.createSectionCard("RollResultCard", "Результаты последней крутки", 2)
+	local resultCard, resultBody = UiWidgets.createSectionCard(
+		"RollResultCard",
+		"Результаты выпуска (1:1 ГОСТ РФ)",
+		2,
+		nil,
+		"Plate",
+		Theme.Colors.AccentAmber
+	)
 	resultCard.Parent = parentScroll
+
+	local sessionLbl = Instance.new("TextLabel")
+	sessionLbl.Name = "SessionStats"
+	sessionLbl.BackgroundColor3 = Theme.Colors.SurfaceMuted
+	sessionLbl.BorderSizePixel = 0
+	sessionLbl.Size = UDim2.new(1, 0, 0, 26)
+	sessionLbl.Text = "Сессия: 0 круток · Редких и выше: 0"
+	sessionLbl.TextColor3 = Theme.Colors.TextSecondary
+	sessionLbl.Font = Theme.Fonts.SemiBold
+	sessionLbl.TextSize = 11
+	sessionLbl.LayoutOrder = 0
+	Theme.addCorner(sessionLbl, Theme.Radii.Small)
+	sessionLbl.Parent = resultBody
+	sessionStatsLabel = sessionLbl
 
 	local sumLbl = Instance.new("TextLabel")
 	sumLbl.Name = "SummaryText"
@@ -303,6 +362,16 @@ function RollPage.showServerRollResult(result: { [string]: any })
 		return
 	end
 
+	sessionRolls += #allPlates
+	for _, plate in allPlates do
+		if plate.rarity == "Rare" or plate.rarity == "Epic" or plate.rarity == "Legendary" then
+			sessionRareHits += 1
+		end
+	end
+	if sessionStatsLabel then
+		sessionStatsLabel.Text = `Сессия: {sessionRolls} выбито · Редких и выше: {sessionRareHits}`
+	end
+
 	emptyStateLabel.Visible = false
 	resultsGrid.Visible = true
 
@@ -358,21 +427,23 @@ function RollPage.render(snapshot: ProfileSnapshot, _autoRollActive: boolean, is
 	if balanceLabel then
 		balanceLabel.Text = Theme.formatCurrency(snapshot.balance)
 	end
-	if collectionSpaceLabel then
+	if collectionSpaceLabel and setSpaceProgress then
 		local freeSlots = math.max(0, ProfileConfig.MAX_COLLECTION_SIZE - #snapshot.plates)
 		collectionSpaceLabel.Text = `Коллекция: {#snapshot.plates} / {ProfileConfig.MAX_COLLECTION_SIZE} (свободно: {freeSlots})`
 		collectionSpaceLabel.TextColor3 = if hasSpace then Theme.Colors.TextSecondary else Theme.Colors.Danger
+		setSpaceProgress(#snapshot.plates / math.max(1, ProfileConfig.MAX_COLLECTION_SIZE))
 	end
 
 	for count, btn in batchButtons do
 		local unlocked = count <= maxUnlocked
 		local selected = count == selectedBatchCount
+		local modeTitle = BATCH_TITLES[count] or ""
 		if not unlocked then
 			btn.setStyle(`×{count} [Закр.]`, Theme.Colors.LockedBg, Theme.Colors.Locked, Theme.Colors.Border, false)
 		elseif selected then
-			btn.setStyle(`×{count}`, Theme.Colors.Primary, Theme.Colors.TextPrimary, Theme.Colors.Info, true)
+			btn.setStyle(`×{count} {modeTitle}`, Theme.Colors.Primary, Theme.Colors.TextPrimary, Theme.Colors.Info, true)
 		else
-			btn.setStyle(`×{count}`, Theme.Colors.SurfaceElevated, Theme.Colors.TextSecondary, Theme.Colors.BorderLight, true)
+			btn.setStyle(`×{count} {modeTitle}`, Theme.Colors.SurfaceElevated, Theme.Colors.TextSecondary, Theme.Colors.BorderLight, true)
 		end
 	end
 

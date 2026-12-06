@@ -16,6 +16,7 @@ local Workspace = game:GetService("Workspace")
 local BuildUtils = require(script.Parent.BuildUtils)
 local CityAndNatureBuilder = require(script.Parent.CityAndNatureBuilder)
 local RussianGarageBuilder = require(script.Parent.RussianGarageBuilder)
+local GostPlateRenderer = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Plates"):WaitForChild("GostPlateRenderer") :: ModuleScript)
 
 local CooperativeBuilder = {}
 
@@ -532,7 +533,9 @@ local function buildParkedCar(
 	origin: Vector3,
 	rotationY: number,
 	bodyColor: Color3,
-	plateText: string
+	letters: string,
+	digits: string,
+	region: string
 )
 	local carModel = Instance.new("Model")
 	carModel.Name = name
@@ -607,25 +610,32 @@ local function buildParkedCar(
 			Parent = carModel,
 		})
 	end
-	-- License plates front & back
+	-- License plates front & back (1:1 GOST R 50577)
 	for _, zSign in { -1, 1 } do
 		local plate = BuildUtils.createPart({
 			Name = "CarLicensePlate",
-			Size = Vector3.new(1.75, 0.44, 0.08),
+			Size = Vector3.new(2.05, 0.48, 0.08),
 			CFrame = cf * CFrame.new(0, 1.55, zSign * 7.05),
-			Color = Color3.fromRGB(242, 244, 248),
+			Color = Color3.fromRGB(244, 246, 250),
 			Material = Enum.Material.SmoothPlastic,
 			Parent = carModel,
 		})
-		BuildUtils.attachSignGui(
-			plate,
-			if zSign > 0 then Enum.NormalId.Back else Enum.NormalId.Front,
-			plateText,
-			Color3.fromRGB(242, 244, 248),
-			Color3.fromRGB(18, 20, 24),
-			Color3.fromRGB(24, 26, 30),
-			Vector2.new(260, 64)
-		)
+		local pGui = Instance.new("SurfaceGui")
+		pGui.Adornee = plate
+		pGui.Face = if zSign > 0 then Enum.NormalId.Back else Enum.NormalId.Front
+		pGui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+		pGui.CanvasSize = Vector2.new(460, 110)
+		pGui.LightInfluence = 0.2
+		pGui.Parent = plate
+
+		local pBg = Instance.new("Frame")
+		pBg.Size = UDim2.fromScale(1, 1)
+		pBg.BackgroundColor3 = Color3.fromRGB(244, 246, 250)
+		pBg.BorderSizePixel = 0
+		pBg.Parent = pGui
+		GostPlateRenderer.populateInto(pBg, letters, digits, region, {
+			useScaleLayout = true,
+		})
 	end
 	-- 4 Cylindrical Wheels + alloy rims
 	for _, xSign in { -1, 1 } do
@@ -907,8 +917,8 @@ local function buildStreetProps(parent: Instance)
 	end
 
 	-- Two Parked Classic Russian Cars in the cooperative courtyard (clear of driveways)
-	buildParkedCar(propsFolder, "ParkedCar_Zhiguli", Vector3.new(-59.5, 0.15, 11.4), math.rad(90), Color3.fromRGB(168, 52, 46), "А777АА | 77")
-	buildParkedCar(propsFolder, "ParkedCar_Niva", Vector3.new(-32.0, 0.15, -11.4), math.rad(-90), Color3.fromRGB(224, 222, 212), "О001ОО | 97")
+	buildParkedCar(propsFolder, "ParkedCar_Zhiguli", Vector3.new(-59.5, 0.15, 11.4), math.rad(90), Color3.fromRGB(168, 52, 46), "ААА", "777", "77")
+	buildParkedCar(propsFolder, "ParkedCar_Niva", Vector3.new(-32.0, 0.15, -11.4), math.rad(-90), Color3.fromRGB(224, 222, 212), "ООО", "001", "97")
 
 	-- Shop Kiosk (Ларёк / Магазин) at the East end of the ГСК street (facing -X)
 	local kioskPos = Vector3.new(70.5, 0, 0)

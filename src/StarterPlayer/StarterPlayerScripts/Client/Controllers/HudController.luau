@@ -70,18 +70,18 @@ local function refreshHud()
 	local autoRollStatusText: string
 	local autoRollStatusTone: "Active" | "Stopped" | "Warning" | "Locked"
 	if not snapshot.unlocks.autoRoll or snapshot.upgrades.autoRoll < 1 then
-		autoRollStatusText = "Автокрутка: требуется улучшение"
+		autoRollStatusText = "АВТО: ЗАКРЫТО"
 		autoRollStatusTone = "Locked"
 	elseif autoRollActive then
 		local spec = EconomyConfig.AUTO_ROLL_LEVELS[snapshot.upgrades.autoRoll]
 		local interval = if spec and spec.intervalSeconds then spec.intervalSeconds else 4.0
-		autoRollStatusText = string.format("Автокрутка: ВКЛ (×%d · %.1fс)", selectedCount, interval)
+		autoRollStatusText = string.format("АВТО: ×%d · %.1fс", selectedCount, interval)
 		autoRollStatusTone = "Active"
 	elseif not hasEnoughMoney then
-		autoRollStatusText = "Автокрутка остановлена: нет денег"
+		autoRollStatusText = "АВТО: НЕТ ДЕНЕГ"
 		autoRollStatusTone = "Warning"
 	else
-		autoRollStatusText = "Автокрутка: остановлена"
+		autoRollStatusText = "АВТО: СТОП"
 		autoRollStatusTone = "Stopped"
 	end
 
@@ -89,14 +89,14 @@ local function refreshHud()
 	local autoSellStatusText: string
 	local autoSellStatusTone: "Active" | "Stopped" | "Locked"
 	if not snapshot.unlocks.autoSell or snapshot.upgrades.autoSell < 1 then
-		autoSellStatusText = "Автопродажа: требуется улучшение"
+		autoSellStatusText = "ПРОДАЖА: ЗАКР."
 		autoSellStatusTone = "Locked"
 	elseif snapshot.automation.autoSellEnabled then
 		local filterText = buildAutoSellFilterSummary(snapshot.automation.autoSellRarities)
-		autoSellStatusText = `Автопродажа: АКТИВНА ({filterText})`
+		autoSellStatusText = `ПРОДАЖА: {filterText}`
 		autoSellStatusTone = "Active"
 	else
-		autoSellStatusText = "Автопродажа: выключена"
+		autoSellStatusText = "ПРОДАЖА: ВЫКЛ"
 		autoSellStatusTone = "Stopped"
 	end
 
@@ -111,8 +111,8 @@ local function refreshHud()
 		balanceText = Theme.formatCurrency(snapshot.balance),
 		collectionText = `{#snapshot.plates} / {ProfileConfig.MAX_COLLECTION_SIZE}`,
 		placedHintText = `В гараже: {placedCount}`,
-		rollPowerText = `Мощность: ×{selectedCount} (макс. ×{multiLevel})`,
-		rollCostText = `{Theme.formatCurrency(rollCost)}`,
+		rollPowerText = `×{selectedCount} (макс. ×{multiLevel})`,
+		rollCostText = `{Theme.formatCurrency(rollCost)} / крутка`,
 		multiRollLevelText = `Ур. {multiLevel}/{EconomyConfig.MAX_MULTI_ROLL_LEVEL}`,
 		autoRollLevelText = autoRollLevelStr,
 		autoSellLevelText = autoSellLevelStr,

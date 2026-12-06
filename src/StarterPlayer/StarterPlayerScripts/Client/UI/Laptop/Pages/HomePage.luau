@@ -1,8 +1,8 @@
 --!strict
 --[[
 	HomePage: Overview screen ("Обзор") for the Garage PC OS.
-	Summarizes player balance, collection fill, roll power, upgrade tiers,
-	live automation status, recent obtained plates, and quick actions.
+	Features automotive KPI tiles with icons, live garage & collection capacity bars,
+	quick-launch action buttons with icons, and recent 1:1 GOST Russian plates.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +17,7 @@ local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: Modu
 
 local Theme = require(script.Parent.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
 local ComponentsFolder = script.Parent.Parent.Parent:WaitForChild("Components")
+local AutoIcons = require(ComponentsFolder:WaitForChild("AutoIcons") :: ModuleScript)
 local UiWidgets = require(ComponentsFolder:WaitForChild("UiWidgets") :: ModuleScript)
 local PlateCard = require(ComponentsFolder:WaitForChild("PlateCard") :: ModuleScript)
 
@@ -39,6 +40,10 @@ local tilePower: UiWidgets.StatTileHandle? = nil
 local tileUpgrades: UiWidgets.StatTileHandle? = nil
 local tileAutoRoll: UiWidgets.StatTileHandle? = nil
 local tileAutoSell: UiWidgets.StatTileHandle? = nil
+
+local capacitySummaryLabel: TextLabel? = nil
+local setCapacityProgress: ((number) -> ())? = nil
+
 local quickRollBtn: UiWidgets.ButtonHandle? = nil
 local recentGrid: Frame? = nil
 local recentEmptyLabel: TextLabel? = nil
@@ -74,12 +79,14 @@ function HomePage.mount(parentScroll: ScrollingFrame, cb: HomeCallbacks)
 	mounted = true
 	callbacks = cb
 
-	-- 1. KPI Summary Grid
+	-- 1. KPI Summary Grid + Capacity Bar
 	local summaryCard, summaryBody = UiWidgets.createSectionCard(
 		"HomeSummary",
-		"Сводка гаража",
+		"Сводка гаража и телеметрия",
 		1,
-		"Ключевые показатели профиля, мощность оборудования и статус автоматизации."
+		"Ключевые показатели бокса, мощность оборудования и заполненность стеллажей.",
+		"Garage",
+		Theme.Colors.Info
 	)
 	summaryCard.Parent = parentScroll
 
@@ -97,36 +104,67 @@ function HomePage.mount(parentScroll: ScrollingFrame, cb: HomeCallbacks)
 	gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	gridLayout.Parent = grid
 
-	local tBal = UiWidgets.createStatTile("BalanceTile", "Баланс", Theme.Colors.AccentAmber, 1)
+	local tBal = UiWidgets.createStatTile("BalanceTile", "Баланс", Theme.Colors.AccentAmber, 1, "Coin")
 	tBal.frame.Parent = grid
 	tileBalance = tBal
 
-	local tCol = UiWidgets.createStatTile("CollectionTile", "Коллекция", Theme.Colors.Info, 2)
+	local tCol = UiWidgets.createStatTile("CollectionTile", "Коллекция", Theme.Colors.Info, 2, "Plate")
 	tCol.frame.Parent = grid
 	tileCollection = tCol
 
-	local tPow = UiWidgets.createStatTile("PowerTile", "Мощность крутки", Theme.Colors.TextPrimary, 3)
+	local tPow = UiWidgets.createStatTile("PowerTile", "Мощность крутки", Theme.Colors.Primary, 3, "Gauge")
 	tPow.frame.Parent = grid
 	tilePower = tPow
 
-	local tUpg = UiWidgets.createStatTile("UpgradesTile", "Улучшения", Theme.Colors.Primary, 4)
+	local tUpg = UiWidgets.createStatTile("UpgradesTile", "Улучшения", Theme.Colors.AccentAmber, 4, "Wrench")
 	tUpg.frame.Parent = grid
 	tileUpgrades = tUpg
 
-	local tAr = UiWidgets.createStatTile("AutoRollTile", "Автокрутка", Theme.Colors.Success, 5)
+	local tAr = UiWidgets.createStatTile("AutoRollTile", "Автокрутка", Theme.Colors.Success, 5, "Turbo")
 	tAr.frame.Parent = grid
 	tileAutoRoll = tAr
 
-	local tAs = UiWidgets.createStatTile("AutoSellTile", "Автопродажа", Theme.Colors.Warning, 6)
+	local tAs = UiWidgets.createStatTile("AutoSellTile", "Автопродажа", Theme.Colors.Warning, 6, "Sell")
 	tAs.frame.Parent = grid
 	tileAutoSell = tAs
 
-	-- 2. Quick Actions Bar
+	-- Capacity progress box
+	local capBox = Instance.new("Frame")
+	capBox.Name = "GarageCapacityBox"
+	capBox.BackgroundColor3 = Theme.Colors.SurfaceMuted
+	capBox.BorderSizePixel = 0
+	capBox.Size = UDim2.new(1, 0, 0, 42)
+	capBox.LayoutOrder = 2
+	Theme.addCorner(capBox, Theme.Radii.Small)
+	Theme.addStroke(capBox, Theme.Colors.Border, 1, 0.25)
+	Theme.addPadding(capBox, 8, 10)
+	capBox.Parent = summaryBody
+
+	local capLbl = Instance.new("TextLabel")
+	capLbl.Name = "CapacityLabel"
+	capLbl.BackgroundTransparency = 1
+	capLbl.Size = UDim2.new(1, 0, 0, 14)
+	capLbl.Text = "Заполненность склада и гаража..."
+	capLbl.TextColor3 = Theme.Colors.TextSecondary
+	capLbl.Font = Theme.Fonts.SemiBold
+	capLbl.TextSize = 11
+	capLbl.TextXAlignment = Enum.TextXAlignment.Left
+	capLbl.Parent = capBox
+	capacitySummaryLabel = capLbl
+
+	local capTrack, setCapProg = UiWidgets.createProgressBar("CapBar", 7, Theme.Colors.Info)
+	capTrack.Position = UDim2.fromOffset(0, 18)
+	capTrack.Parent = capBox
+	setCapacityProgress = setCapProg
+
+	-- 2. Quick Actions Bar with icons
 	local actionsCard, actionsBody = UiWidgets.createSectionCard(
 		"HomeActions",
 		"Быстрое управление",
 		2,
-		"Запускайте крутку сразу или перейдите в нужный модуль программы."
+		"Мгновенный запуск крутки или переход в нужный модуль программы.",
+		"Turbo",
+		Theme.Colors.Success
 	)
 	actionsCard.Parent = parentScroll
 
@@ -138,7 +176,7 @@ function HomePage.mount(parentScroll: ScrollingFrame, cb: HomeCallbacks)
 	btnWrap.Parent = actionsBody
 
 	local btnGrid = Instance.new("UIGridLayout")
-	btnGrid.CellSize = UDim2.new(0.5, -5, 0, 42)
+	btnGrid.CellSize = UDim2.new(0.5, -5, 0, 44)
 	btnGrid.CellPadding = UDim2.fromOffset(8, 8)
 	btnGrid.SortOrder = Enum.SortOrder.LayoutOrder
 	btnGrid.Parent = btnWrap
@@ -149,6 +187,8 @@ function HomePage.mount(parentScroll: ScrollingFrame, cb: HomeCallbacks)
 		bgColor = Theme.Colors.Success,
 		textColor = Theme.Colors.TextDark,
 		borderColor = Theme.Colors.Success,
+		iconKind = "Gauge",
+		iconColor = Theme.Colors.TextDark,
 		layoutOrder = 1,
 	})
 	quickBtn.button.Parent = btnWrap
@@ -159,12 +199,14 @@ function HomePage.mount(parentScroll: ScrollingFrame, cb: HomeCallbacks)
 	end)
 	quickRollBtn = quickBtn
 
-	local navSpecs: { { page: "Roll" | "Upgrades" | "Automation" | "Collection" | "Stats", text: string, order: number } } = {
-		{ page = "Roll", text = "Открыть терминал крутки", order = 2 },
-		{ page = "Upgrades", text = "Улучшения оборудования", order = 3 },
-		{ page = "Automation", text = "Настроить автоматизацию", order = 4 },
-		{ page = "Collection", text = "Каталог коллекции", order = 5 },
-		{ page = "Stats", text = "Статистика и отчёты", order = 6 },
+	local navSpecs: {
+		{ page: "Roll" | "Upgrades" | "Automation" | "Collection" | "Stats", text: string, icon: AutoIcons.IconKind, order: number }
+	} = {
+		{ page = "Roll", text = "Терминал крутки", icon = "Gauge", order = 2 },
+		{ page = "Upgrades", text = "Тюнинг и прокачка", icon = "Wrench", order = 3 },
+		{ page = "Automation", text = "Автопилот и скуп", icon = "Turbo", order = 4 },
+		{ page = "Collection", text = "Каталог и гараж", icon = "Plate", order = 5 },
+		{ page = "Stats", text = "Отчёты и профиль", icon = "Stats", order = 6 },
 	}
 	for _, spec in navSpecs do
 		local navBtn = UiWidgets.createButton({
@@ -174,6 +216,8 @@ function HomePage.mount(parentScroll: ScrollingFrame, cb: HomeCallbacks)
 			textColor = Theme.Colors.TextPrimary,
 			borderColor = Theme.Colors.BorderLight,
 			textSize = 12,
+			iconKind = spec.icon,
+			iconColor = Theme.Colors.Info,
 			layoutOrder = spec.order,
 		})
 		navBtn.button.Parent = btnWrap
@@ -185,7 +229,14 @@ function HomePage.mount(parentScroll: ScrollingFrame, cb: HomeCallbacks)
 	end
 
 	-- 3. Recent Plates
-	local recentCard, recentBody = UiWidgets.createSectionCard("RecentPlates", "Последние полученные номера", 3)
+	local recentCard, recentBody = UiWidgets.createSectionCard(
+		"RecentPlates",
+		"Последние выбитые номера",
+		3,
+		"Нажмите на любую карточку, чтобы открыть её в каталоге гаража.",
+		"Plate",
+		Theme.Colors.AccentAmber
+	)
 	recentCard.Parent = parentScroll
 
 	local emptyLbl = Instance.new("TextLabel")
@@ -211,7 +262,7 @@ function HomePage.mount(parentScroll: ScrollingFrame, cb: HomeCallbacks)
 	recGrid.Parent = recentBody
 
 	local recLayout = Instance.new("UIGridLayout")
-	recLayout.CellSize = UDim2.fromOffset(178, 112)
+	recLayout.CellSize = UDim2.fromOffset(182, 112)
 	recLayout.CellPadding = UDim2.fromOffset(8, 8)
 	recLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	recLayout.Parent = recGrid
@@ -224,7 +275,9 @@ function HomePage.render(snapshot: ProfileSnapshot, autoRollActive: boolean, isB
 		return
 	end
 
-	local placedCount = countMapEntries(snapshot.garageRackPlacements) + countMapEntries(snapshot.wallPlacements)
+	local rackCount = countMapEntries(snapshot.garageRackPlacements)
+	local wallCount = countMapEntries(snapshot.wallPlacements)
+	local placedCount = rackCount + wallCount
 	local multiLvl = math.clamp(snapshot.upgrades.multiRoll, 1, EconomyConfig.MAX_MULTI_ROLL_LEVEL)
 	local selectedCount = math.clamp(snapshot.automation.selectedRollCount, 1, multiLvl)
 	local rollCost = EconomyConfig.getRollCost(selectedCount) or (EconomyConfig.ROLL_COST * selectedCount)
@@ -238,7 +291,7 @@ function HomePage.render(snapshot: ProfileSnapshot, autoRollActive: boolean, isB
 	if tileCollection then
 		tileCollection.setValues(
 			`{#snapshot.plates} / {ProfileConfig.MAX_COLLECTION_SIZE}`,
-			`Размещено в гараже: {placedCount}`
+			`Стеллаж: {rackCount} · Стена: {wallCount}`
 		)
 	end
 	if tilePower then
@@ -276,6 +329,12 @@ function HomePage.render(snapshot: ProfileSnapshot, autoRollActive: boolean, isB
 		end
 	end
 
+	if capacitySummaryLabel and setCapacityProgress then
+		local ratio = #snapshot.plates / math.max(1, ProfileConfig.MAX_COLLECTION_SIZE)
+		setCapacityProgress(ratio)
+		capacitySummaryLabel.Text = `Коллекция: {#snapshot.plates}/{ProfileConfig.MAX_COLLECTION_SIZE}  ·  Стеллаж: {rackCount}/{ProfileConfig.MAX_GARAGE_RACK_SLOTS}  ·  Стена славы: {wallCount}/{ProfileConfig.MAX_WALL_SLOTS} (всего в гараже: {placedCount})`
+	end
+
 	if quickRollBtn then
 		local hasSpace = (#snapshot.plates + selectedCount) <= ProfileConfig.MAX_COLLECTION_SIZE
 		local hasFunds = snapshot.balance >= rollCost
@@ -290,7 +349,6 @@ function HomePage.render(snapshot: ProfileSnapshot, autoRollActive: boolean, isB
 		end
 	end
 
-	-- Rebuild recent cards only when plate tail changed
 	local newKey = buildRecentPlatesKey(snapshot.plates)
 	if newKey ~= lastRecentKey and recentGrid and recentEmptyLabel then
 		lastRecentKey = newKey

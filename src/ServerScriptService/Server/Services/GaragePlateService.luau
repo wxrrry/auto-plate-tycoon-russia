@@ -16,7 +16,7 @@ local PlatesFolder = Shared:WaitForChild("Plates")
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local PlateConfig = require(ConfigFolder:WaitForChild("PlateConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
-local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
+local GostPlateRenderer = require(PlatesFolder:WaitForChild("GostPlateRenderer") :: ModuleScript)
 
 local ServerFolder = script.Parent.Parent
 local ServicesFolder = ServerFolder:WaitForChild("Services")
@@ -49,33 +49,29 @@ end
 local function createPlateSurfaceGui(
 	part: BasePart,
 	face: Enum.NormalId,
-	plateText: string,
+	plate: PlateRecord,
 	rarityColor: Color3,
 	isWallMount: boolean
 )
 	local gui = Instance.new("SurfaceGui")
 	gui.Adornee = part
 	gui.Face = face
-	if isWallMount then
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-		gui.CanvasSize = Vector2.new(440, 110)
-		gui.LightInfluence = 0.1
-	else
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 90
-	end
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	gui.CanvasSize = Vector2.new(460, 110)
+	gui.LightInfluence = if isWallMount then 0.1 else 0.15
 	gui.Parent = part
 
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundColor3 = Color3.fromRGB(242, 244, 248)
-	label.BorderSizePixel = if isWallMount then 4 else 2
-	label.BorderColor3 = rarityColor
-	label.Text = plateText
-	label.TextColor3 = Color3.fromRGB(18, 20, 24)
-	label.Font = Enum.Font.GothamBold
-	label.TextScaled = true
-	label.Parent = gui
+	local bg = Instance.new("Frame")
+	bg.Name = "GostPlateSurface"
+	bg.Size = UDim2.fromScale(1, 1)
+	bg.BackgroundColor3 = Color3.fromRGB(244, 246, 250)
+	bg.BorderSizePixel = 0
+	bg.Parent = gui
+
+	GostPlateRenderer.populateInto(bg, plate.letters, plate.digits, plate.region, {
+		useScaleLayout = true,
+		rarityBorderColor = if isWallMount then rarityColor else nil,
+	})
 end
 
 local function setWallPlaceholderVisible(garage: Model, slotIndex: number, visible: boolean)
@@ -118,7 +114,6 @@ local function renderSingleSlot(garage: Model, slotKind: SlotKind, slotIndex: nu
 
 	local mountedFolder = getOrCreateMountedFolder(garage)
 	local rarityColor = PlateConfig.RARITY_COLORS[plate.rarity] or Color3.fromRGB(24, 24, 28)
-	local formatted = PlateFormatter.formatFull(plate.letters, plate.digits, plate.region)
 
 	if slotKind == "Rack" then
 		local slotsFolder = garage:FindFirstChild("PlateStorageSlots")
@@ -138,8 +133,8 @@ local function renderSingleSlot(garage: Model, slotKind: SlotKind, slotIndex: nu
 		platePart.CastShadow = false
 		platePart:SetAttribute("PlateId", plate.id)
 
-		createPlateSurfaceGui(platePart, Enum.NormalId.Front, formatted, rarityColor, false)
-		createPlateSurfaceGui(platePart, Enum.NormalId.Back, formatted, rarityColor, false)
+		createPlateSurfaceGui(platePart, Enum.NormalId.Front, plate, rarityColor, false)
+		createPlateSurfaceGui(platePart, Enum.NormalId.Back, plate, rarityColor, false)
 		platePart.Parent = mountedFolder
 	else
 		local wallMounts = garage:FindFirstChild("WallPlateMounts")
@@ -161,7 +156,7 @@ local function renderSingleSlot(garage: Model, slotKind: SlotKind, slotIndex: nu
 		platePart.CastShadow = false
 		platePart:SetAttribute("PlateId", plate.id)
 
-		createPlateSurfaceGui(platePart, Enum.NormalId.Right, formatted, rarityColor, true)
+		createPlateSurfaceGui(platePart, Enum.NormalId.Right, plate, rarityColor, true)
 		platePart.Parent = mountedFolder
 	end
 end

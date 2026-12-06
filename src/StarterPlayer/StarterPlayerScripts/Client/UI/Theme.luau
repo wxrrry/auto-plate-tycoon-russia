@@ -131,6 +131,19 @@ function Theme.addShadow(parent: GuiObject, transparency: number?): UIShadow
 	return shadow
 end
 
+--- Adds a subtle brushed-metal / dashboard UIGradient sheen to `parent`.
+function Theme.addMetallicGradient(parent: GuiObject, rotation: number?): UIGradient
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = rotation or 90
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(238, 242, 248)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(210, 218, 230)),
+	})
+	grad.Parent = parent
+	return grad
+end
+
 --- Adds uniform UIPadding to `parent`.
 function Theme.addPadding(parent: GuiObject, topBottom: number, leftRight: number?): UIPadding
 	local lr = leftRight or topBottom

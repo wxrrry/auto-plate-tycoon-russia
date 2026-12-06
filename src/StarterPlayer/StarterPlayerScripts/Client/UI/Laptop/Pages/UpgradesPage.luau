@@ -1,9 +1,8 @@
 --!strict
 --[[
-	UpgradesPage: Equipment & progression upgrades catalog ("Улучшения").
-	Data-driven rendering of all upgrade tracks from UpgradeConfig (Multi-Roll,
-	Auto-Roll unlock & speed, Auto-Sell unlock & bonuses) with locked states,
-	current vs. next effects, and strict balance/server validation feedback.
+	UpgradesPage: Automotive tuning & equipment upgrade center ("Улучшения").
+	Features distinct icons per upgrade track, segmented level pip bars (1..N),
+	side-by-side Current vs Next tier comparison tiles, and server-verified purchasing.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +16,7 @@ local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: Modu
 
 local Theme = require(script.Parent.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
 local ComponentsFolder = script.Parent.Parent.Parent:WaitForChild("Components")
+local AutoIcons = require(ComponentsFolder:WaitForChild("AutoIcons") :: ModuleScript)
 local UiWidgets = require(ComponentsFolder:WaitForChild("UiWidgets") :: ModuleScript)
 
 type ProfileSnapshot = GameTypes.ProfileSnapshot
@@ -24,12 +24,19 @@ type UpgradeKind = GameTypes.UpgradeKind
 
 type UpgradeCardRefs = {
 	upgradeId: UpgradeKind,
+	accentColor: Color3,
 	levelBadge: Frame,
 	levelBadgeText: TextLabel,
-	setProgress: (number) -> (),
+	pipFrames: { Frame },
 	currentEffectLabel: TextLabel,
 	nextEffectLabel: TextLabel,
 	buyButton: UiWidgets.ButtonHandle,
+}
+
+local TRACK_VISUALS: { [UpgradeKind]: { icon: AutoIcons.IconKind, accent: Color3 } } = {
+	multiRoll = { icon = "Gauge", accent = Theme.Colors.Info },
+	autoRoll = { icon = "Turbo", accent = Theme.Colors.Success },
+	autoSell = { icon = "Sell", accent = Theme.Colors.AccentAmber },
 }
 
 local UpgradesPage = {}
@@ -46,7 +53,14 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, onPurchase: (upgradeId
 	mounted = true
 	onPurchaseCb = onPurchase
 
-	local introCard, introBody = UiWidgets.createSectionCard("UpgradesHeader", "Модернизация оборудования гаража", 1)
+	local introCard, introBody = UiWidgets.createSectionCard(
+		"UpgradesHeader",
+		"Тюнинг и модернизация бокса",
+		1,
+		nil,
+		"Wrench",
+		Theme.Colors.AccentAmber
+	)
 	introCard.Parent = parentScroll
 
 	local introDesc = Instance.new("TextLabel")
@@ -54,7 +68,7 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, onPurchase: (upgradeId
 	introDesc.Size = UDim2.new(1, 0, 0, 0)
 	introDesc.AutomaticSize = Enum.AutomaticSize.Y
 	introDesc.TextWrapped = true
-	introDesc.Text = "Прокачивайте терминал и автоматизацию, чтобы крутить несколько номеров сразу и быстрее наращивать капитал."
+	introDesc.Text = "Прокачивайте терминал выпуска и автоматику гаража, чтобы крутить до ×5 номеров за раз, ускорять автопилот и получать бонус к скупу."
 	introDesc.TextColor3 = Theme.Colors.TextSecondary
 	introDesc.Font = Theme.Fonts.Regular
 	introDesc.TextSize = 12
@@ -63,7 +77,16 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, onPurchase: (upgradeId
 
 	for idx, upgradeId in UpgradeConfig.UPGRADE_ORDER do
 		local def = UpgradeConfig.DEFINITIONS[upgradeId]
-		local card, body = UiWidgets.createSectionCard(`Upgrade_{upgradeId}`, def.title, idx + 1)
+		local visual = TRACK_VISUALS[upgradeId] or { icon = "Wrench" :: AutoIcons.IconKind, accent = Theme.Colors.Primary }
+
+		local card, body = UiWidgets.createSectionCard(
+			`Upgrade_{upgradeId}`,
+			def.title,
+			idx + 1,
+			def.description,
+			visual.icon,
+			visual.accent
+		)
 		card.Parent = parentScroll
 
 		local topRow = Instance.new("Frame")
@@ -75,56 +98,96 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, onPurchase: (upgradeId
 		local lvlBadge, lvlTxt = UiWidgets.createBadge("LevelBadge", "Ур. 0/5", Theme.Colors.SurfaceElevated, Theme.Colors.TextPrimary)
 		lvlBadge.Parent = topRow
 
-		local descLbl = Instance.new("TextLabel")
-		descLbl.BackgroundTransparency = 1
-		descLbl.Size = UDim2.new(1, 0, 0, 0)
-		descLbl.AutomaticSize = Enum.AutomaticSize.Y
-		descLbl.TextWrapped = true
-		descLbl.Text = def.description
-		descLbl.TextColor3 = Theme.Colors.TextSecondary
-		descLbl.Font = Theme.Fonts.Regular
-		descLbl.TextSize = 12
-		descLbl.TextXAlignment = Enum.TextXAlignment.Left
-		descLbl.LayoutOrder = 2
-		descLbl.Parent = body
+		-- Stepped level pips (visual gauge segments 1..maxLevel)
+		local pipRow = Instance.new("Frame")
+		pipRow.Name = "LevelPips"
+		pipRow.BackgroundTransparency = 1
+		pipRow.Size = UDim2.new(1, 0, 0, 10)
+		pipRow.LayoutOrder = 2
+		pipRow.Parent = body
 
-		local barTrack, setProgress = UiWidgets.createProgressBar("UpgradeBar", 8, Theme.Colors.Primary)
-		barTrack.LayoutOrder = 3
-		barTrack.Parent = body
+		local pipLayout = Instance.new("UIListLayout")
+		pipLayout.FillDirection = Enum.FillDirection.Horizontal
+		pipLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		pipLayout.Padding = UDim.new(0, 5)
+		pipLayout.Parent = pipRow
 
-		local currentLbl = Instance.new("TextLabel")
-		currentLbl.BackgroundTransparency = 1
-		currentLbl.Size = UDim2.new(1, 0, 0, 0)
-		currentLbl.AutomaticSize = Enum.AutomaticSize.Y
-		currentLbl.TextWrapped = true
-		currentLbl.Text = "Сейчас: —"
-		currentLbl.TextColor3 = Theme.Colors.TextPrimary
-		currentLbl.Font = Theme.Fonts.SemiBold
-		currentLbl.TextSize = 12
-		currentLbl.TextXAlignment = Enum.TextXAlignment.Left
-		currentLbl.LayoutOrder = 4
-		currentLbl.Parent = body
+		local maxLvl = math.max(1, def.maxLevel or 1)
+		local pipFrames: { Frame } = {}
+		for lvl = 1, maxLvl do
+			local pip = Instance.new("Frame")
+			pip.Name = `Pip_{lvl}`
+			pip.Size = UDim2.new(1 / maxLvl, -4, 1, 0)
+			pip.BackgroundColor3 = Theme.Colors.SurfaceMuted
+			pip.BorderSizePixel = 0
+			pip.LayoutOrder = lvl
+			Theme.addCorner(pip, Theme.Radii.Pill)
+			Theme.addStroke(pip, Theme.Colors.Border, 1, 0.35)
+			pip.Parent = pipRow
+			table.insert(pipFrames, pip)
+		end
 
-		local nextLbl = Instance.new("TextLabel")
-		nextLbl.BackgroundTransparency = 1
-		nextLbl.Size = UDim2.new(1, 0, 0, 0)
-		nextLbl.AutomaticSize = Enum.AutomaticSize.Y
-		nextLbl.TextWrapped = true
-		nextLbl.Text = "Следующий уровень: —"
-		nextLbl.TextColor3 = Theme.Colors.AccentAmber
-		nextLbl.Font = Theme.Fonts.SemiBold
-		nextLbl.TextSize = 12
-		nextLbl.TextXAlignment = Enum.TextXAlignment.Left
-		nextLbl.LayoutOrder = 5
-		nextLbl.Parent = body
+		-- Side-by-side Current vs Next comparison cards
+		local compareRow = Instance.new("Frame")
+		compareRow.Name = "CompareRow"
+		compareRow.BackgroundTransparency = 1
+		compareRow.Size = UDim2.new(1, 0, 0, 0)
+		compareRow.AutomaticSize = Enum.AutomaticSize.Y
+		compareRow.LayoutOrder = 3
+		compareRow.Parent = body
+
+		local cmpGrid = Instance.new("UIGridLayout")
+		cmpGrid.CellSize = UDim2.new(0.5, -5, 0, 62)
+		cmpGrid.CellPadding = UDim2.fromOffset(8, 8)
+		cmpGrid.SortOrder = Enum.SortOrder.LayoutOrder
+		cmpGrid.Parent = compareRow
+
+		local function makeCompareBox(headerText: string, headerColor: Color3, order: number): TextLabel
+			local box = Instance.new("Frame")
+			box.BackgroundColor3 = Theme.Colors.SurfaceElevated
+			box.BorderSizePixel = 0
+			box.LayoutOrder = order
+			Theme.addCorner(box, Theme.Radii.Small)
+			Theme.addStroke(box, Theme.Colors.Border, 1, 0.25)
+			Theme.addPadding(box, 7, 10)
+			box.Parent = compareRow
+
+			local h = Instance.new("TextLabel")
+			h.BackgroundTransparency = 1
+			h.Size = UDim2.new(1, 0, 0, 12)
+			h.Text = headerText
+			h.TextColor3 = headerColor
+			h.Font = Theme.Fonts.Bold
+			h.TextSize = 9
+			h.TextXAlignment = Enum.TextXAlignment.Left
+			h.Parent = box
+
+			local v = Instance.new("TextLabel")
+			v.BackgroundTransparency = 1
+			v.Position = UDim2.fromOffset(0, 15)
+			v.Size = UDim2.new(1, 0, 0, 34)
+			v.Text = "—"
+			v.TextColor3 = Theme.Colors.TextPrimary
+			v.Font = Theme.Fonts.SemiBold
+			v.TextSize = 11
+			v.TextWrapped = true
+			v.TextXAlignment = Enum.TextXAlignment.Left
+			v.TextYAlignment = Enum.TextYAlignment.Top
+			v.Parent = box
+			return v
+		end
+
+		local currentLbl = makeCompareBox("ТЕКУЩИЕ ПАРАМЕТРЫ", Theme.Colors.TextMuted, 1)
+		local nextLbl = makeCompareBox("СЛЕДУЮЩИЙ УРОВЕНЬ", Theme.Colors.AccentAmber, 2)
 
 		local buyBtn = UiWidgets.createButton({
 			name = `Buy_{upgradeId}`,
 			text = "Улучшить",
-			size = UDim2.new(1, 0, 0, 38),
+			size = UDim2.new(1, 0, 0, 44),
 			bgColor = Theme.Colors.Primary,
 			textColor = Theme.Colors.TextPrimary,
-			layoutOrder = 6,
+			iconKind = visual.icon,
+			layoutOrder = 4,
 		})
 		buyBtn.button.Parent = body
 		buyBtn.button.Activated:Connect(function()
@@ -135,9 +198,10 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, onPurchase: (upgradeId
 
 		table.insert(cards, {
 			upgradeId = upgradeId,
+			accentColor = visual.accent,
 			levelBadge = lvlBadge,
 			levelBadgeText = lvlTxt,
-			setProgress = setProgress,
+			pipFrames = pipFrames,
 			currentEffectLabel = currentLbl,
 			nextEffectLabel = nextLbl,
 			buyButton = buyBtn,
@@ -154,7 +218,15 @@ function UpgradesPage.render(snapshot: ProfileSnapshot, _autoRollActive: boolean
 	for _, ref in cards do
 		local status = UpgradeConfig.getStatusForProfile(snapshot :: any, ref.upgradeId)
 		if status then
-			ref.setProgress(status.currentLevel / math.max(1, status.maxLevel))
+			for lvl, pip in ref.pipFrames do
+				if lvl <= status.currentLevel then
+					pip.BackgroundColor3 = ref.accentColor
+				elseif lvl == status.nextLevel then
+					pip.BackgroundColor3 = Theme.Colors.SurfaceElevated
+				else
+					pip.BackgroundColor3 = Theme.Colors.SurfaceMuted
+				end
+			end
 
 			local isLockedTrack = (status.currentLevel == 0)
 			if isLockedTrack then
@@ -171,7 +243,7 @@ function UpgradesPage.render(snapshot: ProfileSnapshot, _autoRollActive: boolean
 				ref.levelBadgeText.TextColor3 = Theme.Colors.Info
 			end
 
-			ref.currentEffectLabel.Text = `Текущие параметры: {status.currentEffectText}`
+			ref.currentEffectLabel.Text = status.currentEffectText
 
 			if status.isMaxLevel then
 				ref.nextEffectLabel.Text = "Достигнут максимальный уровень оборудования."
@@ -195,7 +267,7 @@ function UpgradesPage.render(snapshot: ProfileSnapshot, _autoRollActive: boolean
 				)
 			elseif status.nextCost then
 				local verb = if isLockedTrack then "Разблокировать" else `Улучшить до Ур. {status.nextLevel}`
-				ref.nextEffectLabel.Text = `Следующий эффект: {status.nextEffectText or "—"}`
+				ref.nextEffectLabel.Text = status.nextEffectText or "—"
 				ref.nextEffectLabel.TextColor3 = Theme.Colors.AccentAmber
 
 				local canAfford = snapshot.balance >= status.nextCost and not isBusy

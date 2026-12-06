@@ -1,13 +1,16 @@
 --!strict
 --[[
-	HudView: Adaptive workshop-styled HUD showing balance, collection count,
-	roll power, upgrade levels, live automation indicators, and low-balance alerts.
+	HudView: Automotive cockpit-styled bottom-center HUD dashboard featuring
+	character portrait, telemetry cards (balance, collection, roll power),
+	live automation LED indicators, and 5 quick-action icon buttons.
 ]]
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local Theme = require(script.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
+local ComponentsFolder = script.Parent.Parent:WaitForChild("Components")
+local AutoIcons = require(ComponentsFolder:WaitForChild("AutoIcons") :: ModuleScript)
 
 export type HudRenderModel = {
 	balanceText: string,
@@ -26,13 +29,18 @@ export type HudRenderModel = {
 	autoSellStatusTone: "Active" | "Stopped" | "Locked",
 }
 
+local DASHBOARD_WIDTH = 684
 local PULSE_INFO = TweenInfo.new(0.75, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+local HOVER_TWEEN = TweenInfo.new(Theme.Motion.Fast, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 local HudView = {}
 
 local screenGui: ScreenGui? = nil
-local rootPanel: Frame? = nil
+local rootDock: Frame? = nil
 local uiScale: UIScale? = nil
+
+local portraitImage: ImageLabel? = nil
+local playerNameLabel: TextLabel? = nil
 
 local balanceValueLabel: TextLabel? = nil
 local collectionValueLabel: TextLabel? = nil
@@ -40,9 +48,7 @@ local collectionSubLabel: TextLabel? = nil
 local rollPowerLabel: TextLabel? = nil
 local rollCostLabel: TextLabel? = nil
 
-local multiChipValue: TextLabel? = nil
-local autoRollChipValue: TextLabel? = nil
-local autoSellChipValue: TextLabel? = nil
+local upgradeSubLabel: TextLabel? = nil
 
 local lowBalanceBanner: Frame? = nil
 local lowBalanceLabel: TextLabel? = nil
@@ -59,55 +65,68 @@ local autoSellLabel: TextLabel? = nil
 
 local pulseTween: Tween? = nil
 local unbindViewport: (() -> ())? = nil
+local onQuickAction: ((actionId: string) -> ())? = nil
 
 local function updateResponsiveLayout(vp: Vector2)
-	if not uiScale or not rootPanel then
+	if not uiScale or not rootDock then
 		return
 	end
 	if vp.X < 640 then
-		uiScale.Scale = 0.78
-		rootPanel.Position = UDim2.fromOffset(10, 10)
+		uiScale.Scale = math.clamp((vp.X - 16) / DASHBOARD_WIDTH, 0.52, 0.78)
+		rootDock.Position = UDim2.new(0.5, 0, 1, -8)
 	elseif vp.X < 1000 then
-		uiScale.Scale = 0.90
-		rootPanel.Position = UDim2.fromOffset(12, 12)
+		uiScale.Scale = 0.86
+		rootDock.Position = UDim2.new(0.5, 0, 1, -12)
 	else
 		uiScale.Scale = 1.0
-		rootPanel.Position = UDim2.fromOffset(16, 14)
+		rootDock.Position = UDim2.new(0.5, 0, 1, -14)
 	end
 end
 
-local function createStatCard(name: string, titleText: string, layoutOrder: number): (Frame, TextLabel, TextLabel)
+local function createTelemetryCard(
+	name: string,
+	titleText: string,
+	iconKind: AutoIcons.IconKind,
+	iconColor: Color3,
+	layoutOrder: number
+): (Frame, TextLabel, TextLabel)
 	local card = Instance.new("Frame")
 	card.Name = name
 	card.BackgroundColor3 = Theme.Colors.SurfaceElevated
 	card.BorderSizePixel = 0
-	card.Size = UDim2.new(0.5, -4, 0, 62)
+	card.Size = UDim2.new(1 / 3, -6, 1, 0)
 	card.LayoutOrder = layoutOrder
 
 	Theme.addCorner(card, Theme.Radii.Small)
-	Theme.addStroke(card, Theme.Colors.Border, 1, 0.2)
-	Theme.addPadding(card, 7, 10)
+	Theme.addStroke(card, Theme.Colors.Border, 1, 0.18)
+	Theme.addMetallicGradient(card, 90)
+	Theme.addPadding(card, 6, 8)
+
+	local icon = AutoIcons.create(iconKind, 22, iconColor)
+	icon.Position = UDim2.fromOffset(0, 8)
+	icon.Parent = card
 
 	local title = Instance.new("TextLabel")
 	title.Name = "Title"
 	title.BackgroundTransparency = 1
-	title.Size = UDim2.new(1, 0, 0, 14)
+	title.Position = UDim2.fromOffset(28, 0)
+	title.Size = UDim2.new(1, -28, 0, 12)
 	title.Text = titleText
 	title.TextColor3 = Theme.Colors.TextMuted
 	title.Font = Theme.Fonts.Bold
-	title.TextSize = 10
+	title.TextSize = 9
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Parent = card
 
 	local value = Instance.new("TextLabel")
 	value.Name = "Value"
 	value.BackgroundTransparency = 1
-	value.Position = UDim2.fromOffset(0, 15)
-	value.Size = UDim2.new(1, 0, 0, 20)
+	value.Position = UDim2.fromOffset(28, 12)
+	value.Size = UDim2.new(1, -28, 0, 18)
 	value.Text = "..."
 	value.TextColor3 = Theme.Colors.TextPrimary
 	value.Font = Theme.Fonts.Bold
-	value.TextSize = 17
+	value.TextSize = 15
 	value.TextXAlignment = Enum.TextXAlignment.Left
 	value.TextTruncate = Enum.TextTruncate.AtEnd
 	value.Parent = card
@@ -115,12 +134,12 @@ local function createStatCard(name: string, titleText: string, layoutOrder: numb
 	local sub = Instance.new("TextLabel")
 	sub.Name = "SubLabel"
 	sub.BackgroundTransparency = 1
-	sub.Position = UDim2.fromOffset(0, 35)
-	sub.Size = UDim2.new(1, 0, 0, 12)
+	sub.Position = UDim2.fromOffset(28, 30)
+	sub.Size = UDim2.new(1, -28, 0, 12)
 	sub.Text = ""
 	sub.TextColor3 = Theme.Colors.TextSecondary
 	sub.Font = Theme.Fonts.SemiBold
-	sub.TextSize = 10
+	sub.TextSize = 9
 	sub.TextXAlignment = Enum.TextXAlignment.Left
 	sub.TextTruncate = Enum.TextTruncate.AtEnd
 	sub.Parent = card
@@ -128,61 +147,21 @@ local function createStatCard(name: string, titleText: string, layoutOrder: numb
 	return card, value, sub
 end
 
-local function createUpgradeChip(name: string, titleText: string, layoutOrder: number): (Frame, TextLabel)
-	local chip = Instance.new("Frame")
-	chip.Name = name
-	chip.BackgroundColor3 = Theme.Colors.SurfaceMuted
-	chip.BorderSizePixel = 0
-	chip.Size = UDim2.new(1 / 3, -4, 0, 40)
-	chip.LayoutOrder = layoutOrder
-
-	Theme.addCorner(chip, Theme.Radii.Small)
-	Theme.addStroke(chip, Theme.Colors.Border, 1, 0.35)
-	Theme.addPadding(chip, 5, 6)
-
-	local title = Instance.new("TextLabel")
-	title.Name = "Title"
-	title.BackgroundTransparency = 1
-	title.Size = UDim2.new(1, 0, 0, 12)
-	title.Text = titleText
-	title.TextColor3 = Theme.Colors.TextMuted
-	title.Font = Theme.Fonts.SemiBold
-	title.TextSize = 9
-	title.TextXAlignment = Enum.TextXAlignment.Center
-	title.TextTruncate = Enum.TextTruncate.AtEnd
-	title.Parent = chip
-
-	local value = Instance.new("TextLabel")
-	value.Name = "Value"
-	value.BackgroundTransparency = 1
-	value.Position = UDim2.fromOffset(0, 14)
-	value.Size = UDim2.new(1, 0, 0, 16)
-	value.Text = "—"
-	value.TextColor3 = Theme.Colors.TextPrimary
-	value.Font = Theme.Fonts.Bold
-	value.TextSize = 12
-	value.TextXAlignment = Enum.TextXAlignment.Center
-	value.TextTruncate = Enum.TextTruncate.AtEnd
-	value.Parent = chip
-
-	return chip, value
-end
-
-local function createStatusRow(name: string, layoutOrder: number): (Frame, UIStroke, Frame, TextLabel)
+local function createLedPill(name: string, layoutOrder: number): (Frame, UIStroke, Frame, TextLabel)
 	local row = Instance.new("Frame")
 	row.Name = name
 	row.BackgroundColor3 = Theme.Colors.LockedBg
 	row.BorderSizePixel = 0
-	row.Size = UDim2.new(1, 0, 0, 26)
+	row.Size = UDim2.new(1, 0, 0, 21)
 	row.LayoutOrder = layoutOrder
 
 	Theme.addCorner(row, Theme.Radii.Small)
-	local stroke = Theme.addStroke(row, Theme.Colors.Border, 1, 0.15)
-	Theme.addPadding(row, 4, 9)
+	local stroke = Theme.addStroke(row, Theme.Colors.Border, 1, 0.2)
+	Theme.addPadding(row, 2, 7)
 
 	local dot = Instance.new("Frame")
 	dot.Name = "StatusDot"
-	dot.Size = UDim2.fromOffset(8, 8)
+	dot.Size = UDim2.fromOffset(7, 7)
 	dot.AnchorPoint = Vector2.new(0, 0.5)
 	dot.Position = UDim2.fromScale(0, 0.5)
 	dot.BackgroundColor3 = Theme.Colors.Locked
@@ -193,17 +172,107 @@ local function createStatusRow(name: string, layoutOrder: number): (Frame, UIStr
 	local label = Instance.new("TextLabel")
 	label.Name = "StatusText"
 	label.BackgroundTransparency = 1
-	label.Position = UDim2.fromOffset(15, 0)
-	label.Size = UDim2.new(1, -15, 1, 0)
+	label.Position = UDim2.fromOffset(12, 0)
+	label.Size = UDim2.new(1, -12, 1, 0)
 	label.Text = "..."
 	label.TextColor3 = Theme.Colors.TextSecondary
 	label.Font = Theme.Fonts.Bold
-	label.TextSize = 11
+	label.TextSize = 10
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.TextTruncate = Enum.TextTruncate.AtEnd
 	label.Parent = row
 
 	return row, stroke, dot, label
+end
+
+local function createDockButton(
+	actionId: string,
+	titleText: string,
+	subText: string,
+	iconKind: AutoIcons.IconKind,
+	accentColor: Color3,
+	isPrimary: boolean,
+	layoutOrder: number
+): (TextButton, TextLabel)
+	local restBg = if isPrimary then Theme.Colors.Primary else Theme.Colors.SurfaceElevated
+	local restBorder = if isPrimary then Theme.Colors.Info else Theme.Colors.BorderLight
+	local activeTween: Tween? = nil
+
+	local btn = Instance.new("TextButton")
+	btn.Name = `Action_{actionId}`
+	btn.Size = UDim2.new(1 / 5, -5, 1, 0)
+	btn.BackgroundColor3 = restBg
+	btn.BorderSizePixel = 0
+	btn.Text = ""
+	btn.AutoButtonColor = false
+	btn.LayoutOrder = layoutOrder
+
+	Theme.addCorner(btn, Theme.Radii.Small)
+	local stroke = Theme.addStroke(btn, restBorder, 1, 0.2)
+	Theme.addMetallicGradient(btn, 90)
+	Theme.addPadding(btn, 6, 8)
+
+	local icon = AutoIcons.create(iconKind, 22, if isPrimary then Theme.Colors.TextPrimary else accentColor)
+	icon.AnchorPoint = Vector2.new(0, 0.5)
+	icon.Position = UDim2.new(0, 0, 0.5, 0)
+	icon.Parent = btn
+
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.BackgroundTransparency = 1
+	title.Position = UDim2.fromOffset(26, 2)
+	title.Size = UDim2.new(1, -26, 0, 15)
+	title.Text = titleText
+	title.TextColor3 = Theme.Colors.TextPrimary
+	title.Font = Theme.Fonts.Bold
+	title.TextSize = 11
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	title.Parent = btn
+
+	local sub = Instance.new("TextLabel")
+	sub.Name = "Sub"
+	sub.BackgroundTransparency = 1
+	sub.Position = UDim2.fromOffset(26, 17)
+	sub.Size = UDim2.new(1, -26, 0, 12)
+	sub.Text = subText
+	sub.TextColor3 = if isPrimary then Theme.Colors.TextPrimary else Theme.Colors.TextMuted
+	sub.Font = Theme.Fonts.SemiBold
+	sub.TextSize = 9
+	sub.TextXAlignment = Enum.TextXAlignment.Left
+	sub.TextTruncate = Enum.TextTruncate.AtEnd
+	sub.Parent = btn
+
+	local function tweenBg(target: Color3)
+		if activeTween then
+			activeTween:Cancel()
+		end
+		local t = TweenService:Create(btn, HOVER_TWEEN, { BackgroundColor3 = target })
+		activeTween = t
+		t:Play()
+	end
+
+	btn.MouseEnter:Connect(function()
+		tweenBg(restBg:Lerp(Color3.fromRGB(255, 255, 255), 0.14))
+		stroke.Transparency = 0
+	end)
+	btn.MouseLeave:Connect(function()
+		tweenBg(restBg)
+		stroke.Transparency = 0.2
+	end)
+	btn.MouseButton1Down:Connect(function()
+		tweenBg(restBg:Lerp(Color3.fromRGB(0, 0, 0), 0.15))
+	end)
+	btn.MouseButton1Up:Connect(function()
+		tweenBg(restBg:Lerp(Color3.fromRGB(255, 255, 255), 0.12))
+	end)
+	btn.Activated:Connect(function()
+		if onQuickAction then
+			onQuickAction(actionId)
+		end
+	end)
+
+	return btn, sub
 end
 
 local function applyTone(
@@ -256,7 +325,12 @@ local function setAutoRollPulse(isRunning: boolean)
 	end
 end
 
---- Builds the HUD ScreenGui under LocalPlayer.PlayerGui.
+--- Registers a callback invoked when the player clicks one of the bottom-dock icon buttons.
+function HudView.setOnQuickAction(cb: (actionId: string) -> ())
+	onQuickAction = cb
+end
+
+--- Builds the bottom-center automotive HUD ScreenGui under LocalPlayer.PlayerGui.
 function HudView.mount()
 	if screenGui then
 		return
@@ -272,161 +346,72 @@ function HudView.mount()
 	gui.DisplayOrder = 10
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-	local panel = Instance.new("Frame")
-	panel.Name = "WorkshopHudPanel"
-	panel.BackgroundColor3 = Theme.Colors.Background
-	panel.BorderSizePixel = 0
-	panel.Position = UDim2.fromOffset(16, 14)
-	panel.Size = UDim2.new(0, 316, 0, 0)
-	panel.AutomaticSize = Enum.AutomaticSize.Y
+	-- Bottom-center dashboard container
+	local dock = Instance.new("Frame")
+	dock.Name = "AutomotiveHudDock"
+	dock.AnchorPoint = Vector2.new(0.5, 1)
+	dock.Position = UDim2.new(0.5, 0, 1, -14)
+	dock.Size = UDim2.new(0, DASHBOARD_WIDTH, 0, 0)
+	dock.AutomaticSize = Enum.AutomaticSize.Y
+	dock.BackgroundColor3 = Theme.Colors.Background
+	dock.BorderSizePixel = 0
 
 	local scale = Instance.new("UIScale")
-	scale.Parent = panel
+	scale.Parent = dock
 
-	Theme.addCorner(panel, Theme.Radii.Medium)
-	Theme.addStroke(panel, Theme.Colors.Border, 1, 0.1)
-	Theme.addShadow(panel, 0.45)
-	Theme.addPadding(panel, 10, 12)
+	Theme.addCorner(dock, Theme.Radii.Large)
+	Theme.addStroke(dock, Theme.Colors.BorderLight, 1.5, 0.15)
+	Theme.addShadow(dock, 0.35)
+	Theme.addMetallicGradient(dock, 90)
 
-	local panelLayout = Instance.new("UIListLayout")
-	panelLayout.FillDirection = Enum.FillDirection.Vertical
-	panelLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	panelLayout.Padding = UDim.new(0, 8)
-	panelLayout.Parent = panel
+	-- Top Russian tricolor automotive accent bar (outside UIListLayout)
+	local stripeBar = Instance.new("Frame")
+	stripeBar.Name = "RacingAccentBar"
+	stripeBar.BackgroundTransparency = 1
+	stripeBar.Size = UDim2.new(1, -24, 0, 3)
+	stripeBar.Position = UDim2.fromOffset(12, 0)
+	stripeBar.Parent = dock
 
-	-- Header: GAI plate-style badge + ГСК title
-	local header = Instance.new("Frame")
-	header.Name = "Header"
-	header.BackgroundTransparency = 1
-	header.Size = UDim2.new(1, 0, 0, 22)
-	header.LayoutOrder = 1
+	local stripeColors = {
+		Color3.fromRGB(240, 244, 250),
+		Theme.Colors.Primary,
+		Color3.fromRGB(214, 52, 48),
+	}
+	for i, col in stripeColors do
+		local seg = Instance.new("Frame")
+		seg.Name = `Stripe_{i}`
+		seg.BorderSizePixel = 0
+		seg.BackgroundColor3 = col
+		seg.Size = UDim2.new(1 / 3, 0, 1, 0)
+		seg.Position = UDim2.fromScale((i - 1) / 3, 0)
+		seg.Parent = stripeBar
+	end
 
-	local headerLayout = Instance.new("UIListLayout")
-	headerLayout.FillDirection = Enum.FillDirection.Horizontal
-	headerLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	headerLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	headerLayout.Padding = UDim.new(0, 8)
-	headerLayout.Parent = header
+	local body = Instance.new("Frame")
+	body.Name = "DockBody"
+	body.BackgroundTransparency = 1
+	body.Size = UDim2.new(1, 0, 0, 0)
+	body.AutomaticSize = Enum.AutomaticSize.Y
+	Theme.addPadding(body, 10, 12)
+	body.Parent = dock
 
-	local platePill = Instance.new("TextLabel")
-	platePill.Name = "PlateBadge"
-	platePill.Size = UDim2.fromOffset(42, 20)
-	platePill.BackgroundColor3 = Theme.Colors.TextPrimary
-	platePill.BorderSizePixel = 0
-	platePill.Text = "RUS"
-	platePill.TextColor3 = Theme.Colors.TextDark
-	platePill.Font = Theme.Fonts.Bold
-	platePill.TextSize = 11
-	platePill.LayoutOrder = 1
-	Theme.addCorner(platePill, Theme.Radii.Small)
-	Theme.addStroke(platePill, Theme.Colors.Primary, 1.5, 0)
-	platePill.Parent = header
+	local bodyLayout = Instance.new("UIListLayout")
+	bodyLayout.FillDirection = Enum.FillDirection.Vertical
+	bodyLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	bodyLayout.Padding = UDim.new(0, 8)
+	bodyLayout.Parent = body
 
-	local headerTitle = Instance.new("TextLabel")
-	headerTitle.Name = "HeaderTitle"
-	headerTitle.BackgroundTransparency = 1
-	headerTitle.Size = UDim2.new(1, -52, 1, 0)
-	headerTitle.Text = "ГСК «АВТОЛЮБИТЕЛЬ»"
-	headerTitle.TextColor3 = Theme.Colors.TextPrimary
-	headerTitle.Font = Theme.Fonts.Bold
-	headerTitle.TextSize = 13
-	headerTitle.TextXAlignment = Enum.TextXAlignment.Left
-	headerTitle.LayoutOrder = 2
-	headerTitle.Parent = header
-
-	header.Parent = panel
-
-	-- Primary KPI row: Balance & Collection
-	local kpiRow = Instance.new("Frame")
-	kpiRow.Name = "KpiRow"
-	kpiRow.BackgroundTransparency = 1
-	kpiRow.Size = UDim2.new(1, 0, 0, 56)
-	kpiRow.LayoutOrder = 2
-
-	local kpiLayout = Instance.new("UIListLayout")
-	kpiLayout.FillDirection = Enum.FillDirection.Horizontal
-	kpiLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	kpiLayout.Padding = UDim.new(0, 8)
-	kpiLayout.Parent = kpiRow
-
-	local balCard, balVal, balSub = createStatCard("BalanceCard", "БАЛАНС", 1)
-	balVal.TextColor3 = Theme.Colors.AccentAmber
-	balCard.Parent = kpiRow
-
-	local colCard, colVal, colSub = createStatCard("CollectionCard", "КОЛЛЕКЦИЯ", 2)
-	colCard.Parent = kpiRow
-
-	kpiRow.Parent = panel
-
-	-- Roll power summary bar
-	local powerBar = Instance.new("Frame")
-	powerBar.Name = "RollPowerBar"
-	powerBar.BackgroundColor3 = Theme.Colors.Surface
-	powerBar.BorderSizePixel = 0
-	powerBar.Size = UDim2.new(1, 0, 0, 30)
-	powerBar.LayoutOrder = 3
-	Theme.addCorner(powerBar, Theme.Radii.Small)
-	Theme.addStroke(powerBar, Theme.Colors.Border, 1, 0.25)
-	Theme.addPadding(powerBar, 4, 10)
-
-	local pLabel = Instance.new("TextLabel")
-	pLabel.Name = "RollPowerLabel"
-	pLabel.BackgroundTransparency = 1
-	pLabel.Size = UDim2.new(0.55, 0, 1, 0)
-	pLabel.Text = "Мощность: ×1"
-	pLabel.TextColor3 = Theme.Colors.TextPrimary
-	pLabel.Font = Theme.Fonts.Bold
-	pLabel.TextSize = 12
-	pLabel.TextXAlignment = Enum.TextXAlignment.Left
-	pLabel.Parent = powerBar
-
-	local cLabel = Instance.new("TextLabel")
-	cLabel.Name = "RollCostLabel"
-	cLabel.BackgroundTransparency = 1
-	cLabel.Position = UDim2.fromScale(0.55, 0)
-	cLabel.Size = UDim2.new(0.45, 0, 1, 0)
-	cLabel.Text = "100 ₽ / крутка"
-	cLabel.TextColor3 = Theme.Colors.TextSecondary
-	cLabel.Font = Theme.Fonts.SemiBold
-	cLabel.TextSize = 11
-	cLabel.TextXAlignment = Enum.TextXAlignment.Right
-	cLabel.Parent = powerBar
-
-	powerBar.Parent = panel
-
-	-- Upgrade levels row
-	local upgradesRow = Instance.new("Frame")
-	upgradesRow.Name = "UpgradesRow"
-	upgradesRow.BackgroundTransparency = 1
-	upgradesRow.Size = UDim2.new(1, 0, 0, 40)
-	upgradesRow.LayoutOrder = 4
-
-	local upgLayout = Instance.new("UIListLayout")
-	upgLayout.FillDirection = Enum.FillDirection.Horizontal
-	upgLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	upgLayout.Padding = UDim.new(0, 6)
-	upgLayout.Parent = upgradesRow
-
-	local mChip, mVal = createUpgradeChip("MultiChip", "МУЛЬТИ", 1)
-	mChip.Parent = upgradesRow
-	local arChip, arVal = createUpgradeChip("AutoRollChip", "АВТОКРУТКА", 2)
-	arChip.Parent = upgradesRow
-	local asChip, asVal = createUpgradeChip("AutoSellChip", "АВТОПРОДАЖА", 3)
-	asChip.Parent = upgradesRow
-
-	upgradesRow.Parent = panel
-
-	-- Low-balance warning banner (visible only when balance < roll cost)
+	-- Optional Low-Balance Alert Strip above main cockpit row
 	local lowBanner = Instance.new("Frame")
 	lowBanner.Name = "LowBalanceBanner"
 	lowBanner.BackgroundColor3 = Theme.Colors.DangerBg
 	lowBanner.BorderSizePixel = 0
-	lowBanner.Size = UDim2.new(1, 0, 0, 24)
+	lowBanner.Size = UDim2.new(1, 0, 0, 22)
 	lowBanner.Visible = false
-	lowBanner.LayoutOrder = 5
+	lowBanner.LayoutOrder = 0
 	Theme.addCorner(lowBanner, Theme.Radii.Small)
 	Theme.addStroke(lowBanner, Theme.Colors.Danger, 1, 0.1)
-	Theme.addPadding(lowBanner, 3, 9)
+	Theme.addPadding(lowBanner, 2, 10)
 
 	local lowLbl = Instance.new("TextLabel")
 	lowLbl.Name = "LowBalanceText"
@@ -436,34 +421,197 @@ function HudView.mount()
 	lowLbl.TextColor3 = Theme.Colors.TextPrimary
 	lowLbl.Font = Theme.Fonts.Bold
 	lowLbl.TextSize = 11
-	lowLbl.TextXAlignment = Enum.TextXAlignment.Left
+	lowLbl.TextXAlignment = Enum.TextXAlignment.Center
 	lowLbl.Parent = lowBanner
+	lowBanner.Parent = body
 
-	lowBanner.Parent = panel
+	-- Main horizontal cockpit row: Driver Profile (left) + Telemetry & Action Buttons (right)
+	local mainRow = Instance.new("Frame")
+	mainRow.Name = "CockpitRow"
+	mainRow.BackgroundTransparency = 1
+	mainRow.Size = UDim2.new(1, 0, 0, 104)
+	mainRow.LayoutOrder = 1
+	mainRow.Parent = body
 
-	-- Automation status badges
-	local arBadge, arStroke, arDot, arText = createStatusRow("AutoRollStatus", 6)
-	arBadge.Parent = panel
+	-- Driver Card (Character portrait + name + LED indicators)
+	local driverCard = Instance.new("Frame")
+	driverCard.Name = "DriverCard"
+	driverCard.BackgroundColor3 = Theme.Colors.Surface
+	driverCard.BorderSizePixel = 0
+	driverCard.Size = UDim2.new(0, 186, 1, 0)
+	Theme.addCorner(driverCard, Theme.Radii.Medium)
+	Theme.addStroke(driverCard, Theme.Colors.Border, 1, 0.15)
+	Theme.addPadding(driverCard, 8, 8)
+	driverCard.Parent = mainRow
 
-	local asBadge, asStroke, asDot, asText = createStatusRow("AutoSellStatus", 7)
-	asBadge.Parent = panel
+	local avatarFrame = Instance.new("Frame")
+	avatarFrame.Name = "PortraitFrame"
+	avatarFrame.BackgroundColor3 = Theme.Colors.SurfaceElevated
+	avatarFrame.BorderSizePixel = 0
+	avatarFrame.Size = UDim2.fromOffset(44, 44)
+	Theme.addCorner(avatarFrame, Theme.Radii.Pill)
+	Theme.addStroke(avatarFrame, Theme.Colors.Primary, 2, 0)
+	avatarFrame.Parent = driverCard
 
-	panel.Parent = gui
+	local avatarImg = Instance.new("ImageLabel")
+	avatarImg.Name = "AvatarPortrait"
+	avatarImg.BackgroundTransparency = 1
+	avatarImg.Size = UDim2.fromScale(1, 1)
+	avatarImg.Image = ""
+	Theme.addCorner(avatarImg, Theme.Radii.Pill)
+	avatarImg.Parent = avatarFrame
+
+	-- Tiny RUS tag on portrait
+	local rusBadge = Instance.new("TextLabel")
+	rusBadge.Name = "RusPlateTag"
+	rusBadge.AnchorPoint = Vector2.new(0.5, 1)
+	rusBadge.Position = UDim2.new(0.5, 0, 1, 3)
+	rusBadge.Size = UDim2.fromOffset(28, 12)
+	rusBadge.BackgroundColor3 = Color3.fromRGB(242, 245, 250)
+	rusBadge.BorderSizePixel = 0
+	rusBadge.Text = "RUS"
+	rusBadge.TextColor3 = Theme.Colors.TextDark
+	rusBadge.Font = Theme.Fonts.Bold
+	rusBadge.TextSize = 8
+	Theme.addCorner(rusBadge, UDim.new(0, 3))
+	Theme.addStroke(rusBadge, Theme.Colors.Primary, 1, 0)
+	rusBadge.Parent = avatarFrame
+
+	local nameLbl = Instance.new("TextLabel")
+	nameLbl.Name = "DriverName"
+	nameLbl.BackgroundTransparency = 1
+	nameLbl.Position = UDim2.fromOffset(52, 2)
+	nameLbl.Size = UDim2.new(1, -52, 0, 16)
+	nameLbl.Text = player.DisplayName
+	nameLbl.TextColor3 = Theme.Colors.TextPrimary
+	nameLbl.Font = Theme.Fonts.Bold
+	nameLbl.TextSize = 12
+	nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+	nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	nameLbl.Parent = driverCard
+
+	local clubLbl = Instance.new("TextLabel")
+	clubLbl.Name = "ClubTitle"
+	clubLbl.BackgroundTransparency = 1
+	clubLbl.Position = UDim2.fromOffset(52, 18)
+	clubLbl.Size = UDim2.new(1, -52, 0, 12)
+	clubLbl.Text = "ГСК «АВТОЛЮБИТЕЛЬ»"
+	clubLbl.TextColor3 = Theme.Colors.AccentAmber
+	clubLbl.Font = Theme.Fonts.SemiBold
+	clubLbl.TextSize = 9
+	clubLbl.TextXAlignment = Enum.TextXAlignment.Left
+	clubLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	clubLbl.Parent = driverCard
+
+	local ledStack = Instance.new("Frame")
+	ledStack.Name = "LedStack"
+	ledStack.BackgroundTransparency = 1
+	ledStack.Position = UDim2.fromOffset(0, 48)
+	ledStack.Size = UDim2.new(1, 0, 0, 44)
+	ledStack.Parent = driverCard
+
+	local ledLayout = Instance.new("UIListLayout")
+	ledLayout.FillDirection = Enum.FillDirection.Vertical
+	ledLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	ledLayout.Padding = UDim.new(0, 3)
+	ledLayout.Parent = ledStack
+
+	local arBadge, arStroke, arDot, arText = createLedPill("AutoRollLed", 1)
+	arBadge.Parent = ledStack
+	local asBadge, asStroke, asDot, asText = createLedPill("AutoSellLed", 2)
+	asBadge.Parent = ledStack
+
+	-- Right Cockpit Panel: Telemetry Row + 5 Action Icon Buttons
+	local cockpitRight = Instance.new("Frame")
+	cockpitRight.Name = "CockpitRight"
+	cockpitRight.BackgroundTransparency = 1
+	cockpitRight.Position = UDim2.fromOffset(196, 0)
+	cockpitRight.Size = UDim2.new(1, -196, 1, 0)
+	cockpitRight.Parent = mainRow
+
+	-- Top Telemetry Row (Balance, Collection, Power/RPM)
+	local telemetryRow = Instance.new("Frame")
+	telemetryRow.Name = "TelemetryRow"
+	telemetryRow.BackgroundTransparency = 1
+	telemetryRow.Size = UDim2.new(1, 0, 0, 50)
+	telemetryRow.Parent = cockpitRight
+
+	local telLayout = Instance.new("UIListLayout")
+	telLayout.FillDirection = Enum.FillDirection.Horizontal
+	telLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	telLayout.Padding = UDim.new(0, 8)
+	telLayout.Parent = telemetryRow
+
+	local balCard, balVal, balSub = createTelemetryCard("BalanceCard", "БАЛАНС", "Coin", Theme.Colors.AccentAmber, 1)
+	balVal.TextColor3 = Theme.Colors.AccentAmber
+	balSub.Text = "Ноутбук в гараже"
+	balCard.Parent = telemetryRow
+
+	local colCard, colVal, colSub = createTelemetryCard("CollectionCard", "НОМЕРА", "Plate", Theme.Colors.Info, 2)
+	colCard.Parent = telemetryRow
+
+	local pwrCard, pwrVal, pwrSub = createTelemetryCard("PowerCard", "МОЩНОСТЬ", "Gauge", Theme.Colors.Success, 3)
+	pwrCard.Parent = telemetryRow
+
+	-- Bottom Action Dock (5 Automotive Icon Buttons)
+	local actionRow = Instance.new("Frame")
+	actionRow.Name = "ActionRow"
+	actionRow.BackgroundTransparency = 1
+	actionRow.Position = UDim2.fromOffset(0, 58)
+	actionRow.Size = UDim2.new(1, 0, 0, 46)
+	actionRow.Parent = cockpitRight
+
+	local actLayout = Instance.new("UIListLayout")
+	actLayout.FillDirection = Enum.FillDirection.Horizontal
+	actLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	actLayout.Padding = UDim.new(0, 6)
+	actLayout.Parent = actionRow
+
+	local rollBtn, _ = createDockButton("Roll", "КРУТКА", "Старт", "Gauge", Theme.Colors.Info, true, 1)
+	rollBtn.Parent = actionRow
+
+	local autoBtn, _ = createDockButton("Automation", "АВТО", "Режим", "Turbo", Theme.Colors.Success, false, 2)
+	autoBtn.Parent = actionRow
+
+	local upgBtn, upgSub = createDockButton("Upgrades", "ТЮНИНГ", "Ур. 1", "Wrench", Theme.Colors.AccentAmber, false, 3)
+	upgBtn.Parent = actionRow
+
+	local colBtn, _ = createDockButton("Collection", "ГАРАЖ", "Каталог", "Garage", Theme.Colors.Info, false, 4)
+	colBtn.Parent = actionRow
+
+	local statBtn, _ = createDockButton("Stats", "ОТЧЁТЫ", "Профиль", "Stats", Theme.Colors.TextSecondary, false, 5)
+	statBtn.Parent = actionRow
+
+	dock.Parent = gui
 	gui.Parent = playerGui
 
+	-- Load character headshot portrait asynchronously
+	task.spawn(function()
+		local ok, content = pcall(function()
+			return Players:GetUserThumbnailAsync(
+				player.UserId,
+				Enum.ThumbnailType.HeadShot,
+				Enum.ThumbnailSize.Size150x150
+			)
+		end)
+		if ok and content and avatarImg.Parent then
+			avatarImg.Image = content
+		end
+	end)
+
 	screenGui = gui
-	rootPanel = panel
+	rootDock = dock
 	uiScale = scale
+
+	portraitImage = avatarImg
+	playerNameLabel = nameLbl
 
 	balanceValueLabel = balVal
 	collectionValueLabel = colVal
 	collectionSubLabel = colSub
-	rollPowerLabel = pLabel
-	rollCostLabel = cLabel
-
-	multiChipValue = mVal
-	autoRollChipValue = arVal
-	autoSellChipValue = asVal
+	rollPowerLabel = pwrVal
+	rollCostLabel = pwrSub
+	upgradeSubLabel = upgSub
 
 	lowBalanceBanner = lowBanner
 	lowBalanceLabel = lowLbl
@@ -477,9 +625,6 @@ function HudView.mount()
 	autoSellStroke = asStroke
 	autoSellDot = asDot
 	autoSellLabel = asText
-
-	-- Keep balSub clean until needed
-	balSub.Text = "Ноутбук в гараже"
 
 	if unbindViewport then
 		unbindViewport()
@@ -508,15 +653,8 @@ function HudView.render(model: HudRenderModel)
 	if rollCostLabel then
 		rollCostLabel.Text = model.rollCostText
 	end
-
-	if multiChipValue then
-		multiChipValue.Text = model.multiRollLevelText
-	end
-	if autoRollChipValue then
-		autoRollChipValue.Text = model.autoRollLevelText
-	end
-	if autoSellChipValue then
-		autoSellChipValue.Text = model.autoSellLevelText
+	if upgradeSubLabel then
+		upgradeSubLabel.Text = model.multiRollLevelText
 	end
 
 	if lowBalanceBanner and lowBalanceLabel then

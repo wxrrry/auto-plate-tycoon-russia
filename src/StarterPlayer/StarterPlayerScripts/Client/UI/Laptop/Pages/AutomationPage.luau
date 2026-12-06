@@ -163,7 +163,14 @@ function AutomationPage.mount(parentScroll: ScrollingFrame, cb: AutomationCallba
 	callbacks = cb
 
 	-- 1. AUTO-ROLL SECTION
-	local arCard, arBody = UiWidgets.createSectionCard("AutoRollCard", "Автоматическая крутка", 1)
+	local arCard, arBody = UiWidgets.createSectionCard(
+		"AutoRollCard",
+		"Автопилот крутки номеров",
+		1,
+		"Автоматическая генерация номеров по расписанию с выбранной мощностью серии.",
+		"Turbo",
+		Theme.Colors.Success
+	)
 	arCard.Parent = parentScroll
 
 	local arBadge, arBadgeTxt = UiWidgets.createBadge("StatusBadge", "ЗАБЛОКИРОВАНО", Theme.Colors.LockedBg, Theme.Colors.Locked)
@@ -232,6 +239,8 @@ function AutomationPage.mount(parentScroll: ScrollingFrame, cb: AutomationCallba
 		size = UDim2.new(0.5, -4, 1, 0),
 		bgColor = Theme.Colors.Success,
 		textColor = Theme.Colors.TextDark,
+		iconKind = "Turbo",
+		iconColor = Theme.Colors.TextDark,
 		layoutOrder = 1,
 	})
 	arToggle.button.Parent = arBtnRow
@@ -248,6 +257,7 @@ function AutomationPage.mount(parentScroll: ScrollingFrame, cb: AutomationCallba
 		size = UDim2.new(0.5, -4, 1, 0),
 		bgColor = Theme.Colors.Primary,
 		textColor = Theme.Colors.TextPrimary,
+		iconKind = "Wrench",
 		layoutOrder = 2,
 	})
 	arUpgrade.button.Parent = arBtnRow
@@ -259,7 +269,14 @@ function AutomationPage.mount(parentScroll: ScrollingFrame, cb: AutomationCallba
 	arUpgradeBtn = arUpgrade
 
 	-- 2. AUTO-SELL SECTION
-	local asCard, asBody = UiWidgets.createSectionCard("AutoSellCard", "Автоматическая продажа новых номеров", 2)
+	local asCard, asBody = UiWidgets.createSectionCard(
+		"AutoSellCard",
+		"Автоматический скуп номеров",
+		2,
+		"Мгновенная продажа выбранных редкостей при выпуске; Эпические и Легендарные защищены.",
+		"Sell",
+		Theme.Colors.AccentAmber
+	)
 	asCard.Parent = parentScroll
 
 	local asBadge, asBadgeTxt = UiWidgets.createBadge("StatusBadge", "ЗАБЛОКИРОВАНО", Theme.Colors.LockedBg, Theme.Colors.Locked)
@@ -328,6 +345,7 @@ function AutomationPage.mount(parentScroll: ScrollingFrame, cb: AutomationCallba
 		size = UDim2.new(0.5, -4, 1, 0),
 		bgColor = Theme.Colors.SurfaceElevated,
 		textColor = Theme.Colors.TextPrimary,
+		iconKind = "Sell",
 		layoutOrder = 1,
 	})
 	asToggle.button.Parent = asBtnRow
@@ -344,6 +362,7 @@ function AutomationPage.mount(parentScroll: ScrollingFrame, cb: AutomationCallba
 		size = UDim2.new(0.5, -4, 1, 0),
 		bgColor = Theme.Colors.Primary,
 		textColor = Theme.Colors.TextPrimary,
+		iconKind = "Wrench",
 		layoutOrder = 2,
 	})
 	asUpgrade.button.Parent = asBtnRow

@@ -28,6 +28,8 @@ local LaptopApi = require(ControllersFolder:WaitForChild("LaptopApi") :: ModuleS
 
 local UIFolder = ControllersFolder.Parent:WaitForChild("UI")
 local Theme = require(UIFolder:WaitForChild("Theme") :: ModuleScript)
+local ViewsFolder = UIFolder:WaitForChild("Views")
+local HudView = require(ViewsFolder:WaitForChild("HudView") :: ModuleScript)
 local ComponentsFolder = UIFolder:WaitForChild("Components")
 local ConfirmModal = require(ComponentsFolder:WaitForChild("ConfirmModal") :: ModuleScript)
 
@@ -167,6 +169,26 @@ function LaptopController.openForGarage(garage: Model)
 	ownedGarageNumber = extractGarageNumber(garage)
 	setCharacterControlsEnabled(false)
 	LaptopWindow.open(ownedGarageNumber)
+	renderFromState()
+end
+
+--- Opens the Garage PC window directly to `pageId` from the bottom HUD dock.
+function LaptopController.openToPage(pageId: LaptopWindow.PageId)
+	local garage = ownedGarage
+	if not garage or not isOwnedByLocalPlayer(garage) then
+		NotificationController.push("OperationError", "Гараж не назначен", "Дождитесь назначения своего гаража в ГСК.")
+		return
+	end
+	if not StateController.getSnapshot() then
+		NotificationController.push("OperationError", "Загрузка профиля", "Подождите пару секунд, профиль ещё загружается.")
+		return
+	end
+
+	LaptopWindow.setActivePage(pageId)
+	if not LaptopWindow.isOpen() then
+		setCharacterControlsEnabled(false)
+		LaptopWindow.open(ownedGarageNumber)
+	end
 	renderFromState()
 end
 
@@ -497,6 +519,12 @@ function LaptopController.init()
 	initialized = true
 
 	mountPages()
+
+	HudView.setOnQuickAction(function(actionId: string)
+		if actionId == "Roll" or actionId == "Automation" or actionId == "Upgrades" or actionId == "Collection" or actionId == "Stats" then
+			LaptopController.openToPage(actionId :: LaptopWindow.PageId)
+		end
+	end)
 
 	StateController.onStateChanged(function()
 		renderFromState()
