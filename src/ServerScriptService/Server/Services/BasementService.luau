@@ -57,7 +57,9 @@ local MAX_BASEMENT_DISTANCE_STUDS = 28
 local DISPLAY_FOLDER_NAME = "BasementCrateDisplays"
 
 local BASEMENT_PROXIMITY_PARTS = {
+	"CellarShelf",
 	"CellarShelfAnchor",
+	"CrateBody",
 	"CrateInteractAnchor_1",
 	"CrateInteractAnchor_2",
 	"CrateInteractAnchor_3",

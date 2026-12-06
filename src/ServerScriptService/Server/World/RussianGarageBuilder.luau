@@ -1702,8 +1702,9 @@ local function buildBasement(model: Model, origin: Vector3)
 			Parent = basementFolder,
 		})
 	end
-	for _, levelY in { 1.1, 2.8, 4.5 } do
-		BuildUtils.createPart({
+	local midShelf: Part? = nil
+	for idx, levelY in { 1.1, 2.8, 4.5 } do
+		local shelfPart = BuildUtils.createPart({
 			Name = "CellarShelf",
 			Size = Vector3.new(6.52, 0.15, 1.6),
 			Position = origin + Vector3.new(cellarRackX, floorY + levelY, cellarRackZ),
@@ -1711,6 +1712,9 @@ local function buildBasement(model: Model, origin: Vector3)
 			Material = Enum.Material.WoodPlanks,
 			Parent = basementFolder,
 		})
+		if idx == 2 then
+			midShelf = shelfPart
+		end
 	end
 	-- Header board on top of shelf facing +Z into the basement room
 	local shelfHeader = BuildUtils.createPart({
@@ -1776,11 +1780,11 @@ local function buildBasement(model: Model, origin: Vector3)
 	preservesPrompt.ActionText = "Открыть закатки"
 	preservesPrompt.ObjectText = "Закатки удачи"
 	preservesPrompt.KeyboardKeyCode = Enum.KeyCode.E
-	preservesPrompt.MaxActivationDistance = 9
+	preservesPrompt.MaxActivationDistance = 10
 	preservesPrompt.HoldDuration = 0
 	preservesPrompt.RequiresLineOfSight = false
 	preservesPrompt.Enabled = false
-	preservesPrompt.Parent = shelfAnchor
+	preservesPrompt.Parent = midShelf or shelfAnchor
 
 	-- Workshop drill/lathe bench along left wall
 	BuildUtils.createPart({
@@ -1808,7 +1812,7 @@ local function buildBasement(model: Model, origin: Vector3)
 		crateModel.Name = string.format("CollectionCrate_%d", crateIdx)
 		crateModel.Parent = basementFolder
 
-		BuildUtils.createPart({
+		local crateBody = BuildUtils.createPart({
 			Name = "CrateBody",
 			Size = Vector3.new(2.3, 1.85, 2.0),
 			Position = origin + Vector3.new(crateX, floorY + 0.925, crateZ),
@@ -1929,7 +1933,7 @@ local function buildBasement(model: Model, origin: Vector3)
 		cratePrompt.RequiresLineOfSight = false
 		cratePrompt.Enabled = false
 		cratePrompt:SetAttribute("CrateIndex", crateIdx)
-		cratePrompt.Parent = crateAnchor
+		cratePrompt.Parent = crateBody
 	end
 end
 
@@ -2197,20 +2201,13 @@ function RussianGarageBuilder.setOwner(model: Model, player: Player?)
 
 	local basementFolder = model:FindFirstChild("Basement")
 	if basementFolder then
-		local shelfAnchor = basementFolder:FindFirstChild("CellarShelfAnchor")
-		if shelfAnchor then
-			local preservesPrompt = shelfAnchor:FindFirstChild("CellarPreservesPrompt") :: ProximityPrompt?
-			if preservesPrompt then
-				preservesPrompt.Enabled = (player ~= nil)
-			end
+		local preservesPrompt = basementFolder:FindFirstChild("CellarPreservesPrompt", true) :: ProximityPrompt?
+		if preservesPrompt then
+			preservesPrompt.Enabled = (player ~= nil)
 		end
-		for crateIdx = 1, 4 do
-			local crateAnchor = basementFolder:FindFirstChild(string.format("CrateInteractAnchor_%d", crateIdx), true)
-			if crateAnchor then
-				local cratePrompt = crateAnchor:FindFirstChild("CratePrompt") :: ProximityPrompt?
-				if cratePrompt then
-					cratePrompt.Enabled = (player ~= nil)
-				end
+		for _, desc in basementFolder:GetDescendants() do
+			if desc:IsA("ProximityPrompt") and desc.Name == "CratePrompt" then
+				desc.Enabled = (player ~= nil)
 			end
 		end
 	end

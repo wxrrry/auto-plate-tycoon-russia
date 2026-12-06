@@ -545,7 +545,8 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 	win.BackgroundColor3 = Theme.Colors.Background
 	win.BorderSizePixel = 0
 	win.GroupTransparency = 0
-	win.Parent = bgDismiss
+	win.ZIndex = 2
+	win.Parent = gui
 
 	local sizeConstraint = Instance.new("UISizeConstraint")
 	sizeConstraint.MinSize = Vector2.new(340, 380)
