@@ -147,6 +147,64 @@ local function buildSlabAndPit(model: Model, origin: Vector3)
 			Parent = model,
 		})
 	end
+
+	-- Yellow hazard border strips along pit sides
+	for _, xSign in { -1, 1 } do
+		BuildUtils.createPart({
+			Name = "PitHazardLine",
+			Size = Vector3.new(0.16, 0.02, pitLength + 0.6),
+			Position = origin + Vector3.new(xSign * (pitWidth / 2 + frameThickness + 0.25), SLAB_TOP_Y + 0.01, 0),
+			Color = Color3.fromRGB(218, 174, 38),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = model,
+		})
+	end
+
+	-- Diamond-plate metal threshold under the gates
+	BuildUtils.createPart({
+		Name = "GateThreshold",
+		Size = Vector3.new(DOOR_WIDTH + 0.4, 0.06, 0.85),
+		Position = origin + Vector3.new(0, SLAB_TOP_Y + 0.02, OUTER_DEPTH / 2 - WALL_THICKNESS / 2 + 0.15),
+		Color = DARK_STEEL_COLOR,
+		Material = Enum.Material.DiamondPlate,
+		Parent = model,
+	})
+
+	-- Non-slip rubber / diamond-plate work mat in front of workbench & computer desk
+	BuildUtils.createPart({
+		Name = "WorkbenchFloorMat",
+		Size = Vector3.new(8.2, 0.04, 2.2),
+		Position = origin + Vector3.new(2.5, SLAB_TOP_Y + 0.02, -OUTER_DEPTH / 2 + WALL_THICKNESS + 4.1),
+		Color = Color3.fromRGB(48, 52, 58),
+		Material = Enum.Material.DiamondPlate,
+		CanCollide = false,
+		CastShadow = false,
+		Parent = model,
+	})
+	BuildUtils.createPart({
+		Name = "DeskFloorMat",
+		Size = Vector3.new(2.8, 0.03, 3.6),
+		Position = origin + Vector3.new(-OUTER_WIDTH / 2 + WALL_THICKNESS + 3.0, SLAB_TOP_Y + 0.015, 12.6),
+		Color = Color3.fromRGB(36, 38, 42),
+		Material = Enum.Material.Rubber,
+		CanCollide = false,
+		CastShadow = false,
+		Parent = model,
+	})
+
+	-- Subtle oil stain near inspection pit
+	BuildUtils.createVerticalCylinder(
+		"FloorOilStain",
+		1.1,
+		0.02,
+		origin + Vector3.new(2.7, SLAB_TOP_Y + 0.01, 1.8),
+		Color3.fromRGB(38, 36, 34),
+		Enum.Material.SmoothPlastic,
+		model,
+		false
+	)
 end
 
 local function buildWalls(model: Model, origin: Vector3)
@@ -177,7 +235,7 @@ local function buildWalls(model: Model, origin: Vector3)
 			Parent = model,
 		})
 
-		-- Interior two-tone paint ("сапожок" + побелка)
+		-- Interior two-tone paint ("сапожок" + разделительный кант + побелка)
 		local innerX = sideSign * (halfW - WALL_THICKNESS - 0.03)
 		BuildUtils.createPart({
 			Name = sideName .. "InnerLowerPaint",
@@ -185,6 +243,16 @@ local function buildWalls(model: Model, origin: Vector3)
 			Position = origin + Vector3.new(innerX, SLAB_TOP_Y + 1.8, 0),
 			Color = Color3.fromRGB(74, 96, 84),
 			Material = Enum.Material.Concrete,
+			CastShadow = false,
+			Parent = model,
+		})
+		BuildUtils.createPart({
+			Name = sideName .. "InnerTrimLine",
+			Size = Vector3.new(0.08, 0.18, OUTER_DEPTH - WALL_THICKNESS * 2),
+			Position = origin + Vector3.new(innerX, SLAB_TOP_Y + 3.6, 0),
+			Color = Color3.fromRGB(42, 56, 48),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
 			CastShadow = false,
 			Parent = model,
 		})
@@ -215,6 +283,16 @@ local function buildWalls(model: Model, origin: Vector3)
 		Position = origin + Vector3.new(0, SLAB_TOP_Y + 1.8, backZ + WALL_THICKNESS / 2 + 0.03),
 		Color = Color3.fromRGB(74, 96, 84),
 		Material = Enum.Material.Concrete,
+		CastShadow = false,
+		Parent = model,
+	})
+	BuildUtils.createPart({
+		Name = "BackInnerTrimLine",
+		Size = Vector3.new(OUTER_WIDTH - WALL_THICKNESS * 2, 0.18, 0.08),
+		Position = origin + Vector3.new(0, SLAB_TOP_Y + 3.6, backZ + WALL_THICKNESS / 2 + 0.03),
+		Color = Color3.fromRGB(42, 56, 48),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
 		CastShadow = false,
 		Parent = model,
 	})
@@ -317,7 +395,7 @@ local function buildRoof(model: Model, origin: Vector3)
 		Parent = model,
 	})
 
-	-- Front metal visor trim (козырёк)
+	-- Front metal visor trim (козырёк) & rain gutter (водосточный жёлоб)
 	BuildUtils.createPart({
 		Name = "RoofFrontTrim",
 		Size = Vector3.new(OUTER_WIDTH + 1.3, 0.55, 0.25),
@@ -326,6 +404,36 @@ local function buildRoof(model: Model, origin: Vector3)
 		Material = Enum.Material.Metal,
 		Parent = model,
 	})
+	BuildUtils.createPart({
+		Name = "RoofGutter",
+		Size = Vector3.new(OUTER_WIDTH + 1.4, 0.32, 0.42),
+		CFrame = roofCFrame * CFrame.new(0, -0.32, roofDepth / 2 - 0.1),
+		Color = Color3.fromRGB(84, 88, 94),
+		Material = Enum.Material.Metal,
+		Parent = model,
+	})
+	for _, sideSign in { -1, 1 } do
+		BuildUtils.createPart({
+			Name = if sideSign < 0 then "RoofSideTrimLeft" else "RoofSideTrimRight",
+			Size = Vector3.new(0.24, 0.55, roofDepth + 0.1),
+			CFrame = roofCFrame * CFrame.new(sideSign * (OUTER_WIDTH / 2 + 0.6), 0.02, 0),
+			Color = DARK_STEEL_COLOR,
+			Material = Enum.Material.Metal,
+			Parent = model,
+		})
+	end
+
+	-- Interior wooden roof rafters running longitudinally under the roof deck
+	for _, rX in { -9.5, -3.2, 3.2, 9.5 } do
+		BuildUtils.createPart({
+			Name = "CeilingRafter",
+			Size = Vector3.new(0.28, 0.26, OUTER_DEPTH - WALL_THICKNESS * 2),
+			CFrame = roofCFrame * CFrame.new(rX, -0.35, -0.4),
+			Color = Color3.fromRGB(96, 74, 52),
+			Material = Enum.Material.WoodPlanks,
+			Parent = model,
+		})
+	end
 
 	-- Interior ceiling beams
 	for i = -1, 1 do
@@ -419,7 +527,7 @@ local function buildSwingingGates(model: Model, origin: Vector3, gateColor: Colo
 			Parent = leafModel,
 		})
 
-		-- Vertical steel stiffening ribs
+		-- Vertical & horizontal steel stiffening ribs + lower diamond-plate kickplate
 		for _, ribFrac in { 0.1, 0.5, 0.9 } do
 			local ribOffset = -sideSign * (leafWidth * ribFrac)
 			BuildUtils.createPart({
@@ -431,6 +539,22 @@ local function buildSwingingGates(model: Model, origin: Vector3, gateColor: Colo
 				Parent = leafModel,
 			})
 		end
+		BuildUtils.createPart({
+			Name = "MidRail",
+			Size = Vector3.new(leafWidth - 0.1, 0.18, 0.26),
+			CFrame = closedPivot * CFrame.new(offsetToCenter, 0.25, 0),
+			Color = DARK_STEEL_COLOR,
+			Material = Enum.Material.Metal,
+			Parent = leafModel,
+		})
+		BuildUtils.createPart({
+			Name = "GateKickplate",
+			Size = Vector3.new(leafWidth - 0.1, 1.35, 0.24),
+			CFrame = closedPivot * CFrame.new(offsetToCenter, -leafHeight / 2 + 0.7, 0),
+			Color = gateColor:Lerp(Color3.new(0, 0, 0), 0.24),
+			Material = Enum.Material.DiamondPlate,
+			Parent = leafModel,
+		})
 
 		-- Hinges
 		for _, hY in { -leafHeight * 0.35, 0, leafHeight * 0.35 } do
@@ -444,7 +568,29 @@ local function buildSwingingGates(model: Model, origin: Vector3, gateColor: Colo
 			})
 		end
 
-		-- Wicket door (калитка) outline + handle on the right leaf
+		-- Louvered ventilation grille on the left leaf
+		if sideSign < 0 then
+			BuildUtils.createPart({
+				Name = "VentFrame",
+				Size = Vector3.new(1.65, 1.1, 0.26),
+				CFrame = closedPivot * CFrame.new(-sideSign * (leafWidth * 0.5), -leafHeight * 0.26, 0.02),
+				Color = DARK_STEEL_COLOR,
+				Material = Enum.Material.Metal,
+				Parent = leafModel,
+			})
+			for slat = -1, 1 do
+				BuildUtils.createPart({
+					Name = "VentSlat",
+					Size = Vector3.new(1.35, 0.12, 0.3),
+					CFrame = closedPivot * CFrame.new(-sideSign * (leafWidth * 0.5), -leafHeight * 0.26 + slat * 0.28, 0.04) * CFrame.Angles(math.rad(-25), 0, 0),
+					Color = Color3.fromRGB(32, 34, 38),
+					Material = Enum.Material.Metal,
+					Parent = leafModel,
+				})
+			end
+		end
+
+		-- Wicket door (калитка) outline + handle + center padlock hasp on the right leaf
 		if sideSign > 0 then
 			BuildUtils.createPart({
 				Name = "WicketOutline",
@@ -462,6 +608,22 @@ local function buildSwingingGates(model: Model, origin: Vector3, gateColor: Colo
 				Material = Enum.Material.Metal,
 				Parent = leafModel,
 			})
+			BuildUtils.createPart({
+				Name = "PadlockHasp",
+				Size = Vector3.new(0.45, 0.18, 0.26),
+				CFrame = closedPivot * CFrame.new(-leafWidth + 0.15, -0.45, 0.15),
+				Color = DARK_STEEL_COLOR,
+				Material = Enum.Material.Metal,
+				Parent = leafModel,
+			})
+			BuildUtils.createPart({
+				Name = "BrassPadlock",
+				Size = Vector3.new(0.32, 0.42, 0.18),
+				CFrame = closedPivot * CFrame.new(-leafWidth + 0.15, -0.72, 0.18),
+				Color = Color3.fromRGB(194, 152, 48),
+				Material = Enum.Material.Metal,
+				Parent = leafModel,
+			})
 		end
 
 		leafModel.Parent = model
@@ -473,11 +635,11 @@ local function buildSwingingGates(model: Model, origin: Vector3, gateColor: Colo
 	local leftClosed = worldCFrame * leftClosedLocal
 	local rightClosed = worldCFrame * rightClosedLocal
 
-	-- Interactive ProximityPrompt on a small invisible trigger in front of the gates
+	-- Interactive ProximityPrompt centered on the gates so it works from both outside and inside
 	local promptAnchor = BuildUtils.createPart({
 		Name = "GateTrigger",
-		Size = Vector3.new(4, 3, 1),
-		Position = origin + Vector3.new(0, SLAB_TOP_Y + 3.0, gateZ + 0.8),
+		Size = Vector3.new(4, 3, 2.2),
+		Position = origin + Vector3.new(0, SLAB_TOP_Y + 3.2, gateZ),
 		Transparency = 1,
 		CanCollide = false,
 		CastShadow = false,
@@ -490,6 +652,7 @@ local function buildSwingingGates(model: Model, origin: Vector3, gateColor: Colo
 	prompt.ObjectText = "Гаражные ворота"
 	prompt.MaxActivationDistance = 12
 	prompt.HoldDuration = 0
+	prompt.RequiresLineOfSight = false
 	prompt.Enabled = false -- Enabled only when a player claims this garage
 	prompt.Parent = promptAnchor
 
@@ -609,7 +772,7 @@ local function buildFacadeDetails(model: Model, origin: Vector3, garageNumber: s
 	ownerText.TextScaled = true
 	ownerText.Parent = bg
 
-	-- Exterior lamp above number plate
+	-- Exterior lamp hood & bulb above number plate
 	local lampY = SLAB_TOP_Y + FRONT_HEIGHT - 0.55
 	BuildUtils.createPart({
 		Name = "ExteriorLampArm",
@@ -619,10 +782,18 @@ local function buildFacadeDetails(model: Model, origin: Vector3, garageNumber: s
 		Material = Enum.Material.Metal,
 		Parent = model,
 	})
+	BuildUtils.createPart({
+		Name = "ExteriorLampHood",
+		Size = Vector3.new(1.15, 0.14, 0.65),
+		Position = origin + Vector3.new(0, lampY + 0.02, frontFaceZ + 0.95),
+		Color = DARK_STEEL_COLOR,
+		Material = Enum.Material.Metal,
+		Parent = model,
+	})
 
 	local bulb = BuildUtils.createPart({
 		Name = "ExteriorLampBulb",
-		Size = Vector3.new(0.9, 0.25, 0.45),
+		Size = Vector3.new(0.9, 0.22, 0.45),
 		Position = origin + Vector3.new(0, lampY - 0.12, frontFaceZ + 0.95),
 		Color = Color3.fromRGB(255, 225, 170),
 		Material = Enum.Material.Neon,
@@ -638,21 +809,106 @@ local function buildFacadeDetails(model: Model, origin: Vector3, garageNumber: s
 	spot.Shadows = true
 	spot.Parent = bulb
 
-	-- Electrical meter box on left front pillar
-	BuildUtils.createPart({
+	-- Electrical meter box with conduit & danger sticker on left front pillar
+	local boxX = -OUTER_WIDTH / 2 + 1.6
+	local boxY = SLAB_TOP_Y + 4.4
+	local meterBox = BuildUtils.createPart({
 		Name = "ElectricBox",
-		Size = Vector3.new(1.1, 1.5, 0.45),
-		Position = origin + Vector3.new(-OUTER_WIDTH / 2 + 1.6, SLAB_TOP_Y + 4.4, frontFaceZ + 0.2),
+		Size = Vector3.new(1.15, 1.55, 0.45),
+		Position = origin + Vector3.new(boxX, boxY, frontFaceZ + 0.2),
 		Color = Color3.fromRGB(164, 168, 172),
 		Material = Enum.Material.Metal,
+		Parent = model,
+	})
+	BuildUtils.createPart({
+		Name = "ElectricBoxHandle",
+		Size = Vector3.new(0.08, 0.28, 0.08),
+		Position = origin + Vector3.new(boxX + 0.4, boxY, frontFaceZ + 0.46),
+		Color = DARK_STEEL_COLOR,
+		Material = Enum.Material.Metal,
+		Parent = model,
+	})
+	BuildUtils.createVerticalCylinder(
+		"ElectricConduit",
+		0.08,
+		FRONT_HEIGHT - 4.8,
+		origin + Vector3.new(boxX, SLAB_TOP_Y + 5.15 + (FRONT_HEIGHT - 4.8) / 2, frontFaceZ + 0.12),
+		Color3.fromRGB(82, 86, 92),
+		Enum.Material.Metal,
+		model,
+		false
+	)
+	BuildUtils.attachSignGui(
+		meterBox,
+		Enum.NormalId.Back,
+		"220В\nОПАСНО",
+		Color3.fromRGB(224, 184, 38),
+		Color3.fromRGB(22, 24, 28),
+		Color3.fromRGB(186, 42, 38),
+		Vector2.new(160, 200)
+	)
+
+	-- Protective yellow-black bollards flanking the outer doorway (clear of swinging gates)
+	for _, xSign in { -1, 1 } do
+		local bolX = xSign * 10.6
+		local bolZ = frontFaceZ + 0.85
+		BuildUtils.createVerticalCylinder(
+			"DoorBollardBase",
+			0.3,
+			1.5,
+			origin + Vector3.new(bolX, SLAB_TOP_Y + 0.75, bolZ),
+			Color3.fromRGB(224, 178, 36),
+			Enum.Material.Metal,
+			model
+		)
+		BuildUtils.createVerticalCylinder(
+			"DoorBollardStripe",
+			0.31,
+			0.4,
+			origin + Vector3.new(bolX, SLAB_TOP_Y + 1.15, bolZ),
+			Color3.fromRGB(28, 30, 34),
+			Enum.Material.Metal,
+			model,
+			false
+		)
+	end
+
+	-- Leaning weathered spare tire by the front-right brick pillar
+	BuildUtils.createCylinder({
+		Name = "ExteriorSpareTire",
+		Size = Vector3.new(0.75, 2.2, 2.2),
+		CFrame = CFrame.new(origin + Vector3.new(OUTER_WIDTH / 2 - 1.5, SLAB_TOP_Y + 1.05, frontFaceZ + 0.55))
+			* CFrame.Angles(0, math.rad(78), math.rad(14)),
+		Color = Color3.fromRGB(34, 34, 36),
+		Material = Enum.Material.Rubber,
 		Parent = model,
 	})
 end
 
 local function buildInteriorProps(model: Model, origin: Vector3)
-	-- Two fluorescent ceiling lights inside
+	-- Two suspended fluorescent ceiling fixtures with metal reflector shades
 	for _, zPos in { -4.5, 4.5 } do
 		local lampY = SLAB_TOP_Y + BACK_HEIGHT + (FRONT_HEIGHT - BACK_HEIGHT) * ((zPos + OUTER_DEPTH / 2) / OUTER_DEPTH) - 0.55
+		BuildUtils.createPart({
+			Name = "InteriorLampHood",
+			Size = Vector3.new(4.5, 0.12, 0.72),
+			Position = origin + Vector3.new(0, lampY + 0.1, zPos),
+			Color = DARK_STEEL_COLOR,
+			Material = Enum.Material.Metal,
+			Parent = model,
+		})
+		for _, rodX in { -1.8, 1.8 } do
+			BuildUtils.createVerticalCylinder(
+				"InteriorLampRod",
+				0.04,
+				0.55,
+				origin + Vector3.new(rodX, lampY + 0.35, zPos),
+				DARK_STEEL_COLOR,
+				Enum.Material.Metal,
+				model,
+				false
+			)
+		end
 		local tube = BuildUtils.createPart({
 			Name = "InteriorLamp",
 			Size = Vector3.new(4.2, 0.14, 0.35),
@@ -664,11 +920,33 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 
 		local light = Instance.new("PointLight")
 		light.Color = Color3.fromRGB(235, 242, 255)
-		light.Brightness = 1.4
-		light.Range = 24
+		light.Brightness = 1.45
+		light.Range = 26
 		light.Shadows = true
 		light.Parent = tube
 	end
+
+	-- Interior light switch & junction box near front-right doorway
+	local switchX = OUTER_WIDTH / 2 - WALL_THICKNESS - 0.08
+	local switchZ = OUTER_DEPTH / 2 - WALL_THICKNESS - 1.3
+	BuildUtils.createPart({
+		Name = "InteriorLightSwitch",
+		Size = Vector3.new(0.12, 0.45, 0.32),
+		Position = origin + Vector3.new(switchX, SLAB_TOP_Y + 4.3, switchZ),
+		Color = Color3.fromRGB(224, 224, 218),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = model,
+	})
+	BuildUtils.createVerticalCylinder(
+		"InteriorConduit",
+		0.05,
+		7.5,
+		origin + Vector3.new(switchX, SLAB_TOP_Y + 8.3, switchZ),
+		Color3.fromRGB(112, 116, 122),
+		Enum.Material.Metal,
+		model,
+		false
+	)
 
 	-- Workbench (верстак) along back wall (clear of back-left stairwell)
 	local benchZ = -OUTER_DEPTH / 2 + WALL_THICKNESS + 1.5
@@ -682,6 +960,15 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 		Size = Vector3.new(benchWidth, 0.25, benchDepth),
 		Position = origin + Vector3.new(benchX, SLAB_TOP_Y + benchHeight, benchZ),
 		Color = Color3.fromRGB(122, 92, 62),
+		Material = Enum.Material.WoodPlanks,
+		Parent = model,
+	})
+	-- Lower storage shelf under workbench
+	BuildUtils.createPart({
+		Name = "WorkbenchLowerShelf",
+		Size = Vector3.new(benchWidth - 0.4, 0.14, benchDepth - 0.3),
+		Position = origin + Vector3.new(benchX, SLAB_TOP_Y + 0.75, benchZ),
+		Color = Color3.fromRGB(102, 78, 54),
 		Material = Enum.Material.WoodPlanks,
 		Parent = model,
 	})
@@ -699,7 +986,7 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 		end
 	end
 
-	-- Small red vise (тиски) on workbench
+	-- Small red vise (тиски), red metal toolbox, spray cans & articulated work lamp on workbench
 	BuildUtils.createPart({
 		Name = "BenchVise",
 		Size = Vector3.new(0.65, 0.55, 0.8),
@@ -708,27 +995,124 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 		Material = Enum.Material.Metal,
 		Parent = model,
 	})
+	BuildUtils.createPart({
+		Name = "BenchToolbox",
+		Size = Vector3.new(1.55, 0.75, 0.85),
+		Position = origin + Vector3.new(benchX - 2.4, SLAB_TOP_Y + benchHeight + 0.5, benchZ - 0.2),
+		Color = Color3.fromRGB(186, 42, 38),
+		Material = Enum.Material.Metal,
+		Parent = model,
+	})
+	BuildUtils.createPart({
+		Name = "BenchToolboxHandle",
+		Size = Vector3.new(0.55, 0.14, 0.14),
+		Position = origin + Vector3.new(benchX - 2.4, SLAB_TOP_Y + benchHeight + 0.94, benchZ - 0.2),
+		Color = DARK_STEEL_COLOR,
+		Material = Enum.Material.Metal,
+		Parent = model,
+	})
+	for idx, canCol in { Color3.fromRGB(48, 108, 178), Color3.fromRGB(224, 178, 42) } do
+		BuildUtils.createVerticalCylinder(
+			string.format("BenchSprayCan_%d", idx),
+			0.14,
+			0.55,
+			origin + Vector3.new(benchX + 0.6 + idx * 0.4, SLAB_TOP_Y + benchHeight + 0.4, benchZ - 0.45),
+			canCol,
+			Enum.Material.Metal,
+			model
+		)
+	end
+	-- Articulated workbench desk lamp with warm glow
+	BuildUtils.createVerticalCylinder(
+		"BenchLampArm",
+		0.05,
+		1.4,
+		origin + Vector3.new(benchX - 3.8, SLAB_TOP_Y + benchHeight + 0.82, benchZ - 0.7),
+		DARK_STEEL_COLOR,
+		Enum.Material.Metal,
+		model
+	)
+	local benchBulb = BuildUtils.createPart({
+		Name = "BenchLampHead",
+		Size = Vector3.new(0.5, 0.24, 0.5),
+		Position = origin + Vector3.new(benchX - 3.6, SLAB_TOP_Y + benchHeight + 1.55, benchZ - 0.5),
+		Color = Color3.fromRGB(255, 224, 160),
+		Material = Enum.Material.Neon,
+		Parent = model,
+	})
+	local benchLight = Instance.new("PointLight")
+	benchLight.Color = Color3.fromRGB(255, 214, 148)
+	benchLight.Brightness = 0.85
+	benchLight.Range = 9
+	benchLight.Parent = benchBulb
 
-	-- Tool pegboard (перфопанель с инструментами) above workbench
+	-- Tool pegboard (перфопанель с рамкой и инструментами) above workbench
 	local pegboardZ = -OUTER_DEPTH / 2 + WALL_THICKNESS + 0.08
+	BuildUtils.createPart({
+		Name = "ToolPegboardFrame",
+		Size = Vector3.new(7.1, 3.1, 0.08),
+		Position = origin + Vector3.new(benchX, SLAB_TOP_Y + 5.2, pegboardZ - 0.02),
+		Color = DARK_STEEL_COLOR,
+		Material = Enum.Material.Metal,
+		Parent = model,
+	})
 	BuildUtils.createPart({
 		Name = "ToolPegboard",
 		Size = Vector3.new(6.8, 2.8, 0.1),
 		Position = origin + Vector3.new(benchX, SLAB_TOP_Y + 5.2, pegboardZ),
 		Color = Color3.fromRGB(72, 76, 82),
-		Material = Enum.Material.Metal,
+		Material = Enum.Material.DiamondPlate,
 		Parent = model,
 	})
 	for i = 1, 6 do
+		local toolX = benchX - 2.5 + (i - 1) * 1.0
 		BuildUtils.createPart({
 			Name = string.format("ToolSilhouette_%d", i),
 			Size = Vector3.new(0.18, 1.1 + (i % 3) * 0.25, 0.06),
-			Position = origin + Vector3.new(benchX - 2.5 + (i - 1) * 1.0, SLAB_TOP_Y + 5.2, pegboardZ + 0.08),
+			Position = origin + Vector3.new(toolX, SLAB_TOP_Y + 5.2, pegboardZ + 0.08),
 			Color = Color3.fromRGB(190, 194, 200),
 			Material = Enum.Material.Metal,
 			Parent = model,
 		})
+		-- Colored rubber handles on half the tools
+		if i % 2 == 0 then
+			BuildUtils.createPart({
+				Name = string.format("ToolHandle_%d", i),
+				Size = Vector3.new(0.24, 0.42, 0.09),
+				Position = origin + Vector3.new(toolX, SLAB_TOP_Y + 5.65, pegboardZ + 0.09),
+				Color = Color3.fromRGB(196, 54, 48),
+				Material = Enum.Material.Rubber,
+				Parent = model,
+			})
+		end
 	end
+
+	-- Wall clock & retro schematic poster on back wall
+	BuildUtils.createCylinder({
+		Name = "GarageWallClock",
+		Size = Vector3.new(0.16, 1.5, 1.5),
+		CFrame = CFrame.new(origin + Vector3.new(-3.8, SLAB_TOP_Y + 7.6, pegboardZ + 0.04)) * CFrame.Angles(0, math.pi / 2, 0),
+		Color = Color3.fromRGB(238, 238, 234),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = model,
+	})
+	local techPoster = BuildUtils.createPart({
+		Name = "TechSchematicPoster",
+		Size = Vector3.new(2.8, 2.0, 0.06),
+		Position = origin + Vector3.new(-3.8, SLAB_TOP_Y + 5.2, pegboardZ + 0.04),
+		Color = Color3.fromRGB(224, 218, 204),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = model,
+	})
+	BuildUtils.attachSignGui(
+		techPoster,
+		Enum.NormalId.Back,
+		"ВАЗ-2107 · СХЕМА\nТО И РЕГЛАМЕНТ",
+		Color3.fromRGB(222, 216, 200),
+		Color3.fromRGB(34, 48, 72),
+		Color3.fromRGB(72, 76, 84),
+		Vector2.new(280, 200)
+	)
 
 	-- Air compressor (компрессор) next to workbench
 	local compX = -3.8
@@ -781,7 +1165,7 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 		})
 	end
 
-	-- Oil canisters on shelf
+	-- Oil canisters, 12V battery & cardboard spare parts box on shelf
 	for i, color in { Color3.fromRGB(186, 54, 48), Color3.fromRGB(48, 108, 168), Color3.fromRGB(204, 162, 46) } do
 		BuildUtils.createPart({
 			Name = string.format("Canister_%d", i),
@@ -792,6 +1176,40 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 			Parent = model,
 		})
 	end
+	BuildUtils.createPart({
+		Name = "SparePartsBox",
+		Size = Vector3.new(1.2, 0.95, 1.5),
+		Position = origin + Vector3.new(shelfX, SLAB_TOP_Y + 1.2 + 0.55, shelfCenterZ - 0.2),
+		Color = Color3.fromRGB(174, 140, 100),
+		Material = Enum.Material.Cardboard,
+		Parent = model,
+	})
+	BuildUtils.createPart({
+		Name = "CarBattery12V",
+		Size = Vector3.new(0.9, 0.85, 1.3),
+		Position = origin + Vector3.new(shelfX, SLAB_TOP_Y + 5.6 + 0.5, shelfCenterZ + 0.35),
+		Color = Color3.fromRGB(34, 36, 40),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = model,
+	})
+
+	-- Hydraulic floor jack (подкатной домкрат) parked beside the inspection pit
+	BuildUtils.createPart({
+		Name = "HydraulicJackBody",
+		Size = Vector3.new(0.85, 0.42, 2.2),
+		Position = origin + Vector3.new(4.8, SLAB_TOP_Y + 0.25, 2.2),
+		Color = Color3.fromRGB(186, 42, 38),
+		Material = Enum.Material.Metal,
+		Parent = model,
+	})
+	BuildUtils.createPart({
+		Name = "HydraulicJackHandle",
+		Size = Vector3.new(0.1, 2.6, 0.1),
+		CFrame = CFrame.new(origin + Vector3.new(4.8, SLAB_TOP_Y + 1.4, 3.5)) * CFrame.Angles(math.rad(-22), 0, 0),
+		Color = Color3.fromRGB(190, 194, 200),
+		Material = Enum.Material.Metal,
+		Parent = model,
+	})
 
 	-- Red fire extinguisher (огнетушитель) near front-right entrance pillar
 	BuildUtils.createVerticalCylinder(
@@ -869,7 +1287,7 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 	for section = 1, sectionCount do
 		local sectionZ = sectionStartZ + (section - 1) * sectionStepZ
 
-		-- Vertical steel posts for each rack section
+		-- Vertical steel posts + header label for each rack section
 		for _, xOff in { -rackDepthX / 2 + 0.08, rackDepthX / 2 - 0.08 } do
 			for _, zOff in { -sectionWidthZ / 2 + 0.08, sectionWidthZ / 2 - 0.08 } do
 				BuildUtils.createPart({
@@ -882,6 +1300,24 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 				})
 			end
 		end
+		-- Top cornice plate & section number label facing -X (into garage)
+		local rackHeader = BuildUtils.createPart({
+			Name = string.format("RackHeader_%d", section),
+			Size = Vector3.new(0.12, 0.45, sectionWidthZ),
+			Position = origin + Vector3.new(rackX - rackDepthX / 2 + 0.06, SLAB_TOP_Y + rackHeight - 0.15, sectionZ),
+			Color = Color3.fromRGB(42, 68, 108),
+			Material = Enum.Material.Metal,
+			Parent = rackFolder,
+		})
+		BuildUtils.attachSignGui(
+			rackHeader,
+			Enum.NormalId.Left,
+			string.format("СЕКЦИЯ %d", section),
+			Color3.fromRGB(38, 64, 104),
+			Color3.fromRGB(240, 244, 250),
+			nil,
+			Vector2.new(260, 48)
+		)
 
 		for tierIdx, levelY in tierLevels do
 			BuildUtils.createPart({
@@ -1055,7 +1491,7 @@ local function buildBasement(model: Model, origin: Vector3)
 		Parent = basementFolder,
 	})
 
-	-- Old garage sofa (диванчик) on right side of basement
+	-- Old garage sofa (диванчик) with armrests & pillows on right side of basement
 	local sofaX = 7.4
 	local sofaZ = 4.0
 	BuildUtils.createPart({
@@ -1074,6 +1510,26 @@ local function buildBasement(model: Model, origin: Vector3)
 		Material = Enum.Material.Fabric,
 		Parent = basementFolder,
 	})
+	for _, zArm in { -2.85, 2.85 } do
+		BuildUtils.createPart({
+			Name = "BasementSofaArm",
+			Size = Vector3.new(3.0, 0.75, 0.5),
+			Position = origin + Vector3.new(sofaX, floorY + 1.45, sofaZ + zArm),
+			Color = Color3.fromRGB(84, 58, 44),
+			Material = Enum.Material.Fabric,
+			Parent = basementFolder,
+		})
+	end
+	for _, zPillow in { -1.6, 1.6 } do
+		BuildUtils.createPart({
+			Name = "BasementSofaPillow",
+			Size = Vector3.new(0.45, 0.85, 1.15),
+			CFrame = CFrame.new(origin + Vector3.new(sofaX + 0.75, floorY + 1.5, sofaZ + zPillow)) * CFrame.Angles(0, 0, math.rad(-14)),
+			Color = Color3.fromRGB(162, 118, 68),
+			Material = Enum.Material.Fabric,
+			Parent = basementFolder,
+		})
+	end
 
 	-- Stacked spare tires in basement corner
 	for i = 1, 4 do
@@ -1101,7 +1557,7 @@ local function buildBasement(model: Model, origin: Vector3)
 		)
 	end
 
-	-- Cozy rug (ковёр) in front of the sofa
+	-- Cozy patterned rug (ковёр) in front of the sofa
 	BuildUtils.createPart({
 		Name = "BasementRug",
 		Size = Vector3.new(5.6, 0.04, 7.6),
@@ -1110,8 +1566,26 @@ local function buildBasement(model: Model, origin: Vector3)
 		Material = Enum.Material.Fabric,
 		Parent = basementFolder,
 	})
+	BuildUtils.createPart({
+		Name = "BasementRugPattern",
+		Size = Vector3.new(4.4, 0.05, 6.4),
+		Position = origin + Vector3.new(3.2, floorY + 0.025, sofaZ),
+		Color = Color3.fromRGB(168, 128, 72),
+		Material = Enum.Material.Fabric,
+		CanCollide = false,
+		Parent = basementFolder,
+	})
+	BuildUtils.createPart({
+		Name = "BasementRugCenter",
+		Size = Vector3.new(3.6, 0.06, 5.4),
+		Position = origin + Vector3.new(3.2, floorY + 0.03, sofaZ),
+		Color = Color3.fromRGB(112, 36, 36),
+		Material = Enum.Material.Fabric,
+		CanCollide = false,
+		Parent = basementFolder,
+	})
 
-	-- Coffee table & retro TV stand facing the sofa
+	-- Coffee table with mug & retro TV stand facing the sofa
 	BuildUtils.createPart({
 		Name = "BasementCoffeeTable",
 		Size = Vector3.new(1.8, 1.1, 3.2),
@@ -1120,6 +1594,15 @@ local function buildBasement(model: Model, origin: Vector3)
 		Material = Enum.Material.Wood,
 		Parent = basementFolder,
 	})
+	BuildUtils.createVerticalCylinder(
+		"BasementTableMug",
+		0.14,
+		0.26,
+		origin + Vector3.new(3.7, floorY + 1.23, sofaZ - 0.6),
+		Color3.fromRGB(232, 232, 226),
+		Enum.Material.SmoothPlastic,
+		basementFolder
+	)
 	BuildUtils.createPart({
 		Name = "BasementTVStand",
 		Size = Vector3.new(1.6, 1.6, 2.6),
@@ -1239,6 +1722,48 @@ local function buildWallPlateMounts(model: Model, origin: Vector3)
 	local wallPlateWidth = 4.35
 	local wallPlateHeight = wallPlateWidth / PlateStyles.ASPECT_RATIO
 
+	-- Overhead gallery light bar & title header above the 6 showcase mounts
+	BuildUtils.createPart({
+		Name = "GalleryLightHood",
+		Size = Vector3.new(0.75, 0.22, 14.4),
+		Position = origin + Vector3.new(wallX + 0.42, 8.75, 3.0),
+		Color = DARK_STEEL_COLOR,
+		Material = Enum.Material.Metal,
+		Parent = wallFolder,
+	})
+	local galleryStrip = BuildUtils.createPart({
+		Name = "GalleryLightStrip",
+		Size = Vector3.new(0.35, 0.1, 13.8),
+		Position = origin + Vector3.new(wallX + 0.45, 8.62, 3.0),
+		Color = Color3.fromRGB(255, 232, 186),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Parent = wallFolder,
+	})
+	local galleryLight = Instance.new("PointLight")
+	galleryLight.Color = Color3.fromRGB(255, 228, 178)
+	galleryLight.Brightness = 0.9
+	galleryLight.Range = 14
+	galleryLight.Parent = galleryStrip
+
+	local galleryHeader = BuildUtils.createPart({
+		Name = "GalleryHeaderSign",
+		Size = Vector3.new(0.08, 0.65, 7.6),
+		Position = origin + Vector3.new(wallX + 0.04, 9.35, 3.0),
+		Color = Color3.fromRGB(28, 52, 92),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = wallFolder,
+	})
+	BuildUtils.attachSignGui(
+		galleryHeader,
+		Enum.NormalId.Right,
+		"ДОСКА ПОЧЁТА // ЛУЧШИЕ НОМЕРА",
+		Color3.fromRGB(28, 52, 92),
+		Color3.fromRGB(244, 210, 76),
+		Color3.fromRGB(220, 224, 232),
+		Vector2.new(480, 56)
+	)
+
 	local colZPositions = { -1.8, 3.0, 7.8 }
 	local rowYPositions = { 7.4, 5.4 }
 
@@ -1294,13 +1819,29 @@ local function buildOwnerPortrait(model: Model, origin: Vector3)
 	local frontZ = OUTER_DEPTH / 2 + 0.08
 	local portraitY = SLAB_TOP_Y + 5.6
 
-	-- Wooden frame
+	-- Wooden frame & small overhead picture light
 	BuildUtils.createPart({
 		Name = "OwnerPortraitFrame",
 		Size = Vector3.new(2.6, 3.4, 0.14),
 		Position = origin + Vector3.new(portraitX, portraitY, frontZ),
 		Color = Color3.fromRGB(84, 58, 38),
 		Material = Enum.Material.Wood,
+		Parent = model,
+	})
+	BuildUtils.createPart({
+		Name = "OwnerPortraitLampArm",
+		Size = Vector3.new(0.16, 0.12, 0.55),
+		Position = origin + Vector3.new(portraitX, portraitY + 1.85, frontZ + 0.25),
+		Color = DARK_STEEL_COLOR,
+		Material = Enum.Material.Metal,
+		Parent = model,
+	})
+	BuildUtils.createPart({
+		Name = "OwnerPortraitLampBar",
+		Size = Vector3.new(1.3, 0.14, 0.24),
+		Position = origin + Vector3.new(portraitX, portraitY + 1.82, frontZ + 0.52),
+		Color = Color3.fromRGB(255, 228, 174),
+		Material = Enum.Material.Neon,
 		Parent = model,
 	})
 
@@ -1632,6 +2173,33 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 	statusLabel.Font = Enum.Font.Code
 	statusLabel.TextScaled = true
 	statusLabel.Parent = appWindow
+
+	-- Monitor ambient glow, coffee mug & desktop speakers
+	local screenGlow = Instance.new("PointLight")
+	screenGlow.Color = Color3.fromRGB(130, 185, 255)
+	screenGlow.Brightness = 0.55
+	screenGlow.Range = 6
+	screenGlow.Parent = screenPart
+
+	BuildUtils.createVerticalCylinder(
+		"DeskCoffeeMug",
+		0.13,
+		0.26,
+		origin + Vector3.new(deskX + 0.35, deskTopY + 0.21, deskZ + 1.75),
+		Color3.fromRGB(214, 62, 54),
+		Enum.Material.SmoothPlastic,
+		model
+	)
+	for _, spkZ in { monitorZ - 1.05, monitorZ + 1.05 } do
+		BuildUtils.createPart({
+			Name = "DeskSpeaker",
+			Size = Vector3.new(0.32, 0.52, 0.26),
+			Position = origin + Vector3.new(monitorX - 0.1, deskTopY + 0.34, spkZ),
+			Color = Color3.fromRGB(36, 38, 44),
+			Material = Enum.Material.SmoothPlastic,
+			Parent = model,
+		})
+	end
 
 	-- Mousepad, keyboard, and mouse
 	BuildUtils.createPart({

@@ -15,6 +15,7 @@ local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 
 local Theme = require(script.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
 local ComponentsFolder = script.Parent.Parent:WaitForChild("Components")
+local AutoIcons = require(ComponentsFolder:WaitForChild("AutoIcons") :: ModuleScript)
 local UiWidgets = require(ComponentsFolder:WaitForChild("UiWidgets") :: ModuleScript)
 local ConfirmModal = require(ComponentsFolder:WaitForChild("ConfirmModal") :: ModuleScript)
 
@@ -33,13 +34,13 @@ export type PageEntry = {
 local SIDEBAR_WIDTH = 216
 local TITLEBAR_HEIGHT = 54
 
-local NAV_ITEMS: { { id: PageId, code: string, title: string, shortTitle: string } } = {
-	{ id = "Home", code = "ГЛ", title = "Обзор гаража", shortTitle = "Обзор" },
-	{ id = "Roll", code = "КР", title = "Крутка номеров", shortTitle = "Крутка" },
-	{ id = "Automation", code = "АВ", title = "Автоматизация", shortTitle = "Авто" },
-	{ id = "Upgrades", code = "УЛ", title = "Улучшения", shortTitle = "Улучш." },
-	{ id = "Collection", code = "КЛ", title = "Коллекция", shortTitle = "Каталог" },
-	{ id = "Stats", code = "СТ", title = "Статистика", shortTitle = "Отчёты" },
+local NAV_ITEMS: { { id: PageId, code: string, iconKind: AutoIcons.IconKind, title: string, shortTitle: string } } = {
+	{ id = "Home", code = "ГЛ", iconKind = "Garage", title = "Обзор гаража", shortTitle = "Обзор" },
+	{ id = "Roll", code = "КР", iconKind = "Gauge", title = "Крутка номеров", shortTitle = "Крутка" },
+	{ id = "Automation", code = "АВ", iconKind = "Turbo", title = "Автоматизация", shortTitle = "Авто" },
+	{ id = "Upgrades", code = "УЛ", iconKind = "Wrench", title = "Улучшения", shortTitle = "Улучш." },
+	{ id = "Collection", code = "КЛ", iconKind = "Plate", title = "Коллекция", shortTitle = "Каталог" },
+	{ id = "Stats", code = "СТ", iconKind = "Stats", title = "Статистика", shortTitle = "Отчёты" },
 }
 
 local OPEN_TWEEN = TweenInfo.new(Theme.Motion.Standard, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
@@ -258,13 +259,29 @@ function LaptopWindow.mount()
 	Theme.addStroke(win, Theme.Colors.BorderLight, 1.5, 0.15)
 	Theme.addShadow(win, 0.28)
 
-	-- Top OS Titlebar
+	-- Top OS Titlebar with metallic sheen and tricolor automotive accent strip
 	local titleBar = Instance.new("Frame")
 	titleBar.Name = "TitleBar"
 	titleBar.BackgroundColor3 = Theme.Colors.Surface
 	titleBar.BorderSizePixel = 0
 	titleBar.Size = UDim2.new(1, 0, 0, TITLEBAR_HEIGHT)
+	Theme.addMetallicGradient(titleBar, 90)
 	titleBar.Parent = win
+
+	local racingStripe = Instance.new("Frame")
+	racingStripe.Name = "RacingAccentStrip"
+	racingStripe.BackgroundTransparency = 1
+	racingStripe.Size = UDim2.new(1, 0, 0, 2)
+	racingStripe.Position = UDim2.new(0, 0, 0, 0)
+	racingStripe.Parent = titleBar
+	for i, col in { Color3.fromRGB(240, 244, 250), Theme.Colors.Primary, Color3.fromRGB(214, 52, 48) } do
+		local seg = Instance.new("Frame")
+		seg.BorderSizePixel = 0
+		seg.BackgroundColor3 = col
+		seg.Size = UDim2.new(1 / 3, 0, 1, 0)
+		seg.Position = UDim2.fromScale((i - 1) / 3, 0)
+		seg.Parent = racingStripe
+	end
 
 	local titleDivider = Instance.new("Frame")
 	titleDivider.Name = "Divider"
@@ -482,6 +499,7 @@ function LaptopWindow.mount()
 		local sideBtn = UiWidgets.createNavButton({
 			name = `Nav_{item.id}`,
 			code = item.code,
+			iconKind = item.iconKind,
 			title = item.title,
 			layoutOrder = idx,
 			onClick = function()

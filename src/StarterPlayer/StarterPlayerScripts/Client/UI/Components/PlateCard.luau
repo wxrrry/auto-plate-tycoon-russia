@@ -48,15 +48,18 @@ function PlateCard.createGostPlateStrip(
 	digits: string,
 	region: string,
 	compact: boolean?,
-	plateType: string?
+	largeOrPlateType: (boolean | string)?,
+	plateTypeArg: string?
 ): Frame
 	local isCompact = compact == true
+	local isLarge = largeOrPlateType == true
+	local plateType: string? = if typeof(largeOrPlateType) == "string" then largeOrPlateType else plateTypeArg
 
 	local plateFrame = Instance.new("Frame")
 	plateFrame.Name = "GostPlate"
 	plateFrame.BackgroundTransparency = 1
 	plateFrame.BorderSizePixel = 0
-	plateFrame.Size = UDim2.new(1, 0, 0, if isCompact then 34 else 40)
+	plateFrame.Size = UDim2.new(1, 0, 0, if isLarge then 54 elseif isCompact then 34 else 40)
 
 	local face = PlateGuiBuilder.buildFace(plateFrame, {
 		letters = letters,
@@ -67,7 +70,7 @@ function PlateCard.createGostPlateStrip(
 		glyphStrokeThickness = 0,
 		showBoltHoles = true,
 		showHolograms = not isCompact,
-		borderThicknessScale = if isCompact then 2.0 else 2.4,
+		borderThicknessScale = if isLarge then 2.8 elseif isCompact then 2.0 else 2.4,
 	})
 	face.AnchorPoint = Vector2.new(0.5, 0.5)
 	face.Position = UDim2.fromScale(0.5, 0.5)

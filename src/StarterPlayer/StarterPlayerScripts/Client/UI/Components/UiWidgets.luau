@@ -8,6 +8,7 @@
 local TweenService = game:GetService("TweenService")
 
 local Theme = require(script.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
+local AutoIcons = require(script.Parent:WaitForChild("AutoIcons") :: ModuleScript)
 
 export type ButtonHandle = {
 	button: TextButton,
@@ -51,6 +52,8 @@ function UiWidgets.createButton(options: {
 	borderColor: Color3?,
 	textSize: number?,
 	layoutOrder: number?,
+	iconKind: AutoIcons.IconKind?,
+	iconColor: Color3?,
 }): ButtonHandle
 	local restBg = options.bgColor or Theme.Colors.Primary
 	local restBorder = options.borderColor or Theme.Colors.BorderLight
@@ -71,6 +74,14 @@ function UiWidgets.createButton(options: {
 
 	Theme.addCorner(btn, Theme.Radii.Small)
 	local stroke = Theme.addStroke(btn, restBorder, 1, 0.18)
+
+	if options.iconKind then
+		local icon = AutoIcons.create(options.iconKind, 18, options.iconColor or options.textColor or Theme.Colors.TextPrimary)
+		icon.AnchorPoint = Vector2.new(0, 0.5)
+		icon.Position = UDim2.new(0, 10, 0.5, 0)
+		icon.Parent = btn
+		Theme.addPadding(btn, 0, 14)
+	end
 
 	local function animateBg(target: Color3)
 		if activeTween then
@@ -138,6 +149,7 @@ end
 function UiWidgets.createNavButton(options: {
 	name: string,
 	code: string,
+	iconKind: AutoIcons.IconKind?,
 	title: string,
 	layoutOrder: number,
 	onClick: () -> (),
@@ -169,21 +181,30 @@ function UiWidgets.createNavButton(options: {
 
 	local codeBox = Instance.new("Frame")
 	codeBox.Name = "CodeTag"
-	codeBox.Size = UDim2.fromOffset(26, 22)
-	codeBox.Position = UDim2.new(0, 12, 0.5, -11)
+	codeBox.Size = UDim2.fromOffset(26, 24)
+	codeBox.Position = UDim2.new(0, 12, 0.5, -12)
 	codeBox.BackgroundColor3 = Theme.Colors.SurfaceElevated
 	codeBox.BorderSizePixel = 0
 	Theme.addCorner(codeBox, Theme.Radii.Small)
 	codeBox.Parent = btn
 
-	local codeLabel = Instance.new("TextLabel")
-	codeLabel.BackgroundTransparency = 1
-	codeLabel.Size = UDim2.fromScale(1, 1)
-	codeLabel.Text = options.code
-	codeLabel.TextColor3 = Theme.Colors.TextSecondary
-	codeLabel.Font = Theme.Fonts.Mono
-	codeLabel.TextSize = 10
-	codeLabel.Parent = codeBox
+	local codeLabel: TextLabel? = nil
+	if options.iconKind then
+		local icon = AutoIcons.create(options.iconKind, 18, Theme.Colors.TextSecondary)
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(0.5, 0.5)
+		icon.Parent = codeBox
+	else
+		local lbl = Instance.new("TextLabel")
+		lbl.BackgroundTransparency = 1
+		lbl.Size = UDim2.fromScale(1, 1)
+		lbl.Text = options.code
+		lbl.TextColor3 = Theme.Colors.TextSecondary
+		lbl.Font = Theme.Fonts.Mono
+		lbl.TextSize = 10
+		lbl.Parent = codeBox
+		codeLabel = lbl
+	end
 
 	local titleLabel = Instance.new("TextLabel")
 	titleLabel.Name = "TitleLabel"
@@ -254,7 +275,9 @@ function UiWidgets.createNavButton(options: {
 		stroke.Color = if selected then Theme.Colors.Primary else Theme.Colors.Border
 		stroke.Transparency = if selected then 0.1 else 0.65
 		codeBox.BackgroundColor3 = if selected then Theme.Colors.Primary else Theme.Colors.SurfaceElevated
-		codeLabel.TextColor3 = if selected then Theme.Colors.TextPrimary else Theme.Colors.TextMuted
+		if codeLabel then
+			codeLabel.TextColor3 = if selected then Theme.Colors.TextPrimary else Theme.Colors.TextMuted
+		end
 		titleLabel.TextColor3 = if selected then Theme.Colors.TextPrimary else Theme.Colors.TextSecondary
 		titleLabel.Font = if selected then Theme.Fonts.Bold else Theme.Fonts.SemiBold
 	end
@@ -303,12 +326,14 @@ function UiWidgets.createBadge(name: string, text: string, bgColor: Color3, text
 	return frame, lbl
 end
 
---- Creates a section surface card with optional title/subtitle and consistent spacing.
+--- Creates a section surface card with optional title/subtitle, automotive icon, and consistent spacing.
 function UiWidgets.createSectionCard(
 	name: string,
 	titleText: string?,
 	layoutOrder: number?,
-	subtitleText: string?
+	subtitleText: string?,
+	iconKind: AutoIcons.IconKind?,
+	accentColor: Color3?
 ): (Frame, Frame)
 	local card = Instance.new("Frame")
 	card.Name = name
@@ -320,6 +345,7 @@ function UiWidgets.createSectionCard(
 
 	Theme.addCorner(card, Theme.Radii.Medium)
 	Theme.addStroke(card, Theme.Colors.Border, 1, 0.1)
+	Theme.addMetallicGradient(card, 90)
 	Theme.addPadding(card, 14, 16)
 
 	local layout = Instance.new("UIListLayout")
@@ -340,20 +366,35 @@ function UiWidgets.createSectionCard(
 		local headLayout = Instance.new("UIListLayout")
 		headLayout.FillDirection = Enum.FillDirection.Vertical
 		headLayout.SortOrder = Enum.SortOrder.LayoutOrder
-		headLayout.Padding = UDim.new(0, 2)
+		headLayout.Padding = UDim.new(0, 3)
 		headLayout.Parent = headBox
+
+		local titleRow = Instance.new("Frame")
+		titleRow.Name = "TitleRow"
+		titleRow.BackgroundTransparency = 1
+		titleRow.Size = UDim2.new(1, 0, 0, 22)
+		titleRow.LayoutOrder = 1
+		titleRow.Parent = headBox
+
+		local titleOffset = 0
+		if iconKind then
+			local icon = AutoIcons.create(iconKind, 20, accentColor or Theme.Colors.Info)
+			icon.Position = UDim2.fromOffset(0, 1)
+			icon.Parent = titleRow
+			titleOffset = 28
+		end
 
 		local title = Instance.new("TextLabel")
 		title.Name = "CardTitle"
 		title.BackgroundTransparency = 1
-		title.Size = UDim2.new(1, 0, 0, 20)
+		title.Position = UDim2.fromOffset(titleOffset, 0)
+		title.Size = UDim2.new(1, -titleOffset, 1, 0)
 		title.Text = titleText
 		title.TextColor3 = Theme.Colors.TextPrimary
 		title.Font = Theme.Fonts.Bold
 		title.TextSize = 15
 		title.TextXAlignment = Enum.TextXAlignment.Left
-		title.LayoutOrder = 1
-		title.Parent = headBox
+		title.Parent = titleRow
 
 		if subtitleText and #subtitleText > 0 then
 			local sub = Instance.new("TextLabel")
@@ -389,12 +430,13 @@ function UiWidgets.createSectionCard(
 	return card, body
 end
 
---- Creates a concise KPI metric tile with left accent indicator for Home and Stats screens.
+--- Creates a concise KPI metric tile with left accent indicator and optional automotive icon.
 function UiWidgets.createStatTile(
 	name: string,
 	titleText: string,
 	accentColor: Color3?,
-	layoutOrder: number?
+	layoutOrder: number?,
+	iconKind: AutoIcons.IconKind?
 ): StatTileHandle
 	local resolvedAccent = accentColor or Theme.Colors.BorderLight
 
@@ -407,6 +449,7 @@ function UiWidgets.createStatTile(
 
 	Theme.addCorner(tile, Theme.Radii.Small)
 	Theme.addStroke(tile, Theme.Colors.Border, 1, 0.1)
+	Theme.addMetallicGradient(tile, 90)
 
 	local accentBar = Instance.new("Frame")
 	accentBar.Name = "AccentStripe"
@@ -416,6 +459,13 @@ function UiWidgets.createStatTile(
 	accentBar.BorderSizePixel = 0
 	Theme.addCorner(accentBar, Theme.Radii.Pill)
 	accentBar.Parent = tile
+
+	if iconKind then
+		local icon = AutoIcons.create(iconKind, 22, resolvedAccent)
+		icon.AnchorPoint = Vector2.new(1, 0)
+		icon.Position = UDim2.new(1, -10, 0, 8)
+		icon.Parent = tile
+	end
 
 	local inner = Instance.new("Frame")
 	inner.Name = "Content"

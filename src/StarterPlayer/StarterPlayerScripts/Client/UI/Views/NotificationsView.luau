@@ -165,6 +165,7 @@ function NotificationsView.showToast(spec: ToastSpec)
 	Theme.addCorner(card, Theme.Radii.Medium)
 	Theme.addStroke(card, Theme.Colors.Border, 1, 0.15)
 	Theme.addShadow(card, 0.5)
+	Theme.addMetallicGradient(card, 90)
 
 	local accentBar = Instance.new("Frame")
 	accentBar.Name = "AccentBar"
