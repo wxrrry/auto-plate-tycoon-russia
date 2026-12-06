@@ -14,6 +14,7 @@ local NetFolder = Shared:WaitForChild("Net")
 
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local RemotesSchema = require(NetFolder:WaitForChild("RemotesSchema") :: ModuleScript)
+local StateController = require(script.Parent:WaitForChild("StateController") :: ModuleScript)
 
 export type UpgradeKind = GameTypes.UpgradeKind
 export type SlotKind = GameTypes.SlotKind
@@ -79,7 +80,11 @@ end
 
 --- Requests a server-authoritative manual plate roll batch.
 function LaptopApi.rollPlates(count: number): ApiResponse
-	return invokeMutating(RemotesSchema.Functions.RollPlates, count, nextRequestId())
+	local res = invokeMutating(RemotesSchema.Functions.RollPlates, count, nextRequestId())
+	if res.ok then
+		StateController.recordManualRoll(res)
+	end
+	return res
 end
 
 --- Queries authoritative sell price and sellability for `plateId`.

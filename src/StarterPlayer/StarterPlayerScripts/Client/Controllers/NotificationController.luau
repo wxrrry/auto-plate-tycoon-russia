@@ -38,26 +38,29 @@ export type NotificationCategory =
 	| "MultiRollChanged"
 	| "AutoRollStarted"
 	| "AutoRollStopped"
+	| "Teleport"
 	| "OperationError"
 
 type CategoryStyle = {
 	tag: string,
 	color: Color3,
 	duration: number,
+	iconKey: string,
 }
 
 local CATEGORY_STYLES: { [NotificationCategory]: CategoryStyle } = {
-	RollSuccess = { tag = "НОМЕР", color = Theme.Colors.Info, duration = 3.2 },
-	MultiRollSuccess = { tag = "МУЛЬТИКРУТКА", color = Theme.Colors.Primary, duration = 3.6 },
-	InsufficientFunds = { tag = "НЕТ СРЕДСТВ", color = Theme.Colors.Danger, duration = 4.0 },
-	PlateSold = { tag = "ПРОДАЖА", color = Theme.Colors.Success, duration = 3.0 },
-	AutoSold = { tag = "АВТОПРОДАЖА", color = Theme.Colors.AccentAmber, duration = 3.0 },
-	UpgradePurchased = { tag = "УЛУЧШЕНИЕ", color = Theme.Colors.Success, duration = 3.6 },
-	AutomationUnlocked = { tag = "РАЗБЛОКИРОВАНО", color = Theme.Colors.AccentAmber, duration = 4.2 },
-	MultiRollChanged = { tag = "МОЩНОСТЬ", color = Theme.Colors.Info, duration = 2.8 },
-	AutoRollStarted = { tag = "АВТОКРУТКА", color = Theme.Colors.Success, duration = 3.0 },
-	AutoRollStopped = { tag = "АВТОКРУТКА", color = Theme.Colors.Warning, duration = 3.6 },
-	OperationError = { tag = "ОШИБКА", color = Theme.Colors.Danger, duration = 3.8 },
+	RollSuccess = { tag = "НОМЕР", color = Theme.Colors.Info, duration = 3.2, iconKey = "icon_roll_press" },
+	MultiRollSuccess = { tag = "МУЛЬТИКРУТКА", color = Theme.Colors.PrimaryAccent, duration = 3.6, iconKey = "icon_roll_press" },
+	InsufficientFunds = { tag = "НЕТ СРЕДСТВ", color = Theme.Colors.Danger, duration = 4.0, iconKey = "icon_coin_rub" },
+	PlateSold = { tag = "ПРОДАЖА", color = Theme.Colors.Success, duration = 3.0, iconKey = "icon_coin_rub" },
+	AutoSold = { tag = "АВТОПРОДАЖА", color = Theme.Colors.AccentAmber, duration = 3.0, iconKey = "icon_autosell_tag" },
+	UpgradePurchased = { tag = "УЛУЧШЕНИЕ", color = Theme.Colors.Success, duration = 3.6, iconKey = "icon_upgrade_wrench" },
+	AutomationUnlocked = { tag = "РАЗБЛОКИРОВАНО", color = Theme.Colors.AccentAmber, duration = 4.2, iconKey = "icon_auto_turbo" },
+	MultiRollChanged = { tag = "МОЩНОСТЬ", color = Theme.Colors.Info, duration = 2.8, iconKey = "icon_roll_press" },
+	AutoRollStarted = { tag = "АВТОКРУТКА", color = Theme.Colors.Success, duration = 3.0, iconKey = "icon_auto_turbo" },
+	AutoRollStopped = { tag = "АВТОКРУТКА", color = Theme.Colors.Warning, duration = 3.6, iconKey = "icon_auto_turbo" },
+	Teleport = { tag = "БОКС", color = Theme.Colors.PrimaryAccent, duration = 2.6, iconKey = "icon_teleport" },
+	OperationError = { tag = "ОШИБКА", color = Theme.Colors.Danger, duration = 3.8, iconKey = "icon_lock" },
 }
 
 local ERROR_MESSAGES: { [string]: string } = {
@@ -99,15 +102,21 @@ function NotificationController.push(
 	category: NotificationCategory,
 	title: string,
 	message: string,
-	accentOverride: Color3?
+	accentOverride: Color3?,
+	iconKeyOverride: string?,
+	tagOverride: string?,
+	durationOverride: number?,
+	highlight: boolean?
 )
 	local style = CATEGORY_STYLES[category] or CATEGORY_STYLES.OperationError
 	NotificationsView.showToast({
-		tag = style.tag,
+		tag = tagOverride or style.tag,
 		title = title,
 		message = message,
 		accentColor = accentOverride or style.color,
-		duration = style.duration,
+		duration = durationOverride or style.duration,
+		iconKey = iconKeyOverride or style.iconKey,
+		highlight = highlight,
 	})
 end
 
@@ -118,7 +127,27 @@ function NotificationController.notifyErrorCode(errorCode: string, fallbackMessa
 		else "OperationError"
 	local title = if category == "InsufficientFunds" then "Недостаточно средств" else "Операция отклонена"
 	local message = ERROR_MESSAGES[errorCode] or fallbackMessage or `Код ошибки: {errorCode}`
-	NotificationController.push(category, title, message)
+	local iconOverride: string? = nil
+	if errorCode == "NotAtGarageComputer" or errorCode == "NoOwnedGarage" or errorCode == "CharacterNotAlive" then
+		iconOverride = "icon_teleport"
+	elseif errorCode == "InsufficientFunds" then
+		iconOverride = "icon_coin_rub"
+	end
+	NotificationController.push(category, title, message, nil, iconOverride)
+end
+
+--- Pushes a notification confirming teleportation to the player's garage computer.
+function NotificationController.notifyTeleported(garageNumber: string?)
+	local title = if garageNumber and #garageNumber > 0
+		then `Переход в бокс №{garageNumber}`
+		else "Переход к компьютеру"
+	NotificationController.push(
+		"Teleport",
+		title,
+		"Вы у рабочего места в своём гараже.",
+		nil,
+		"icon_teleport"
+	)
 end
 
 --- Formats and pushes notifications for a manual or automated roll result.
@@ -139,6 +168,8 @@ function NotificationController.notifyRollResult(result: { [string]: any })
 				bestPlate = p
 			end
 		end
+		local bestRank = RARITY_RANK[bestPlate.rarity] or 1
+		local isRarePlus = bestRank >= 3
 		local raritySpec = EconomyConfig.RARITIES[bestPlate.rarity]
 		local rarityName = if raritySpec then raritySpec.displayName else bestPlate.rarity
 		local accent = Theme.getRarityColor(bestPlate.rarity)
@@ -148,19 +179,47 @@ function NotificationController.notifyRollResult(result: { [string]: any })
 			local autoNote = if #autoSold > 0
 				then ` · автопродано {#autoSold} (+{Theme.formatCurrency(result.totalAutoSoldValue or 0)})`
 				else ""
-			NotificationController.push(
-				"MultiRollSuccess",
-				`Получено номеров: {totalCount}`,
-				`В коллекцию: {#kept} (лучший: {bestText}, {rarityName}){autoNote}`,
-				accent
-			)
+			if isRarePlus then
+				NotificationController.push(
+					"MultiRollSuccess",
+					`{bestText} ({rarityName})`,
+					`Крутка ×{totalCount}: в коллекцию {#kept}{autoNote}`,
+					accent,
+					"icon_roll_press",
+					string.upper(rarityName),
+					if bestRank >= 5 then 5.5 else 4.5,
+					true
+				)
+			else
+				NotificationController.push(
+					"MultiRollSuccess",
+					`Получено номеров: {totalCount}`,
+					`В коллекцию: {#kept} (лучший: {bestText}, {rarityName}){autoNote}`,
+					accent,
+					"icon_roll_press"
+				)
+			end
 		else
-			NotificationController.push(
-				"RollSuccess",
-				`Выбит номер ({rarityName})`,
-				bestText,
-				accent
-			)
+			if isRarePlus then
+				NotificationController.push(
+					"RollSuccess",
+					bestText,
+					`Редкий дроп ({rarityName}) добавлен в коллекцию`,
+					accent,
+					"icon_roll_press",
+					string.upper(rarityName),
+					if bestRank >= 5 then 5.5 else 4.5,
+					true
+				)
+			else
+				NotificationController.push(
+					"RollSuccess",
+					`Выбит номер ({rarityName})`,
+					bestText,
+					accent,
+					"icon_roll_press"
+				)
+			end
 		end
 	elseif #autoSold > 0 then
 		local earned = result.totalAutoSoldValue or 0
@@ -168,7 +227,8 @@ function NotificationController.notifyRollResult(result: { [string]: any })
 			"AutoSold",
 			`Автопродажа сработала ({#autoSold} шт.)`,
 			`Начислено +{Theme.formatCurrency(earned)}`,
-			Theme.Colors.AccentAmber
+			Theme.Colors.AccentAmber,
+			"icon_autosell_tag"
 		)
 	end
 end

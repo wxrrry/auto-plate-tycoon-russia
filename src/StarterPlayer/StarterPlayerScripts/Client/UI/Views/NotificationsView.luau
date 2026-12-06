@@ -9,6 +9,8 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local Theme = require(script.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
+local ComponentsFolder = script.Parent.Parent:WaitForChild("Components")
+local UiIcons = require(ComponentsFolder:WaitForChild("UiIcons") :: ModuleScript)
 
 export type ToastSpec = {
 	tag: string,
@@ -16,6 +18,8 @@ export type ToastSpec = {
 	message: string,
 	accentColor: Color3,
 	duration: number?,
+	iconKey: string?,
+	highlight: boolean?,
 }
 
 type ActiveToast = {
@@ -33,7 +37,9 @@ local NotificationsView = {}
 
 local screenGui: ScreenGui? = nil
 local stackContainer: Frame? = nil
+local stackLayout: UIListLayout? = nil
 local uiScale: UIScale? = nil
+local maxVisibleToasts = MAX_VISIBLE_TOASTS
 local activeToasts: { ActiveToast } = {}
 local nextLayoutOrder = 0
 local unbindViewport: (() -> ())? = nil
@@ -42,21 +48,42 @@ local function updateResponsiveScale(vp: Vector2)
 	if not uiScale or not stackContainer then
 		return
 	end
-	if vp.X < 640 then
+	if vp.Y < 480 then
+		maxVisibleToasts = 2
+		uiScale.Scale = 0.78
+		stackContainer.Size = UDim2.new(0, math.min(296, math.floor(vp.X * 0.46)), 0.44, 0)
+		stackContainer.Position = UDim2.new(1, -10, 0, 4)
+		stackContainer.AnchorPoint = Vector2.new(1, 0)
+		if stackLayout then
+			stackLayout.Padding = UDim.new(0, 4)
+		end
+	elseif vp.X < 640 then
+		maxVisibleToasts = 3
 		uiScale.Scale = 0.86
-		stackContainer.Size = UDim2.new(0.92, 0, 0.55, 0)
-		stackContainer.Position = UDim2.new(0.5, 0, 0, 10)
-		stackContainer.AnchorPoint = Vector2.new(0.5, 0)
+		stackContainer.Size = UDim2.new(0, math.max(220, math.floor(vp.X * 0.62)), 0.45, 0)
+		stackContainer.Position = UDim2.new(1, -10, 0, 8)
+		stackContainer.AnchorPoint = Vector2.new(1, 0)
+		if stackLayout then
+			stackLayout.Padding = UDim.new(0, 8)
+		end
 	elseif vp.X < 1000 then
+		maxVisibleToasts = 4
 		uiScale.Scale = 0.94
 		stackContainer.Size = UDim2.new(0, 320, 0.55, 0)
 		stackContainer.Position = UDim2.new(1, -14, 0, 12)
 		stackContainer.AnchorPoint = Vector2.new(1, 0)
+		if stackLayout then
+			stackLayout.Padding = UDim.new(0, 8)
+		end
 	else
+		maxVisibleToasts = 4
 		uiScale.Scale = 1
 		stackContainer.Size = UDim2.new(0, 340, 0.6, 0)
 		stackContainer.Position = UDim2.new(1, -18, 0, 14)
 		stackContainer.AnchorPoint = Vector2.new(1, 0)
+		if stackLayout then
+			stackLayout.Padding = UDim.new(0, 8)
+		end
 	end
 end
 
@@ -122,6 +149,7 @@ function NotificationsView.mount()
 
 	screenGui = gui
 	stackContainer = container
+	stackLayout = layout
 	uiScale = scale
 
 	if unbindViewport then
@@ -140,7 +168,7 @@ function NotificationsView.showToast(spec: ToastSpec)
 		return
 	end
 
-	while #activeToasts >= MAX_VISIBLE_TOASTS do
+	while #activeToasts >= maxVisibleToasts do
 		dismissToast(activeToasts[1])
 	end
 
@@ -162,8 +190,18 @@ function NotificationsView.showToast(spec: ToastSpec)
 	card.BackgroundColor3 = Theme.Colors.Surface
 	card.BorderSizePixel = 0
 
+	local minSizeConstraint = Instance.new("UISizeConstraint")
+	minSizeConstraint.MinSize = Vector2.new(0, 52)
+	minSizeConstraint.Parent = card
+
+	local isHighlighted = spec.highlight == true
 	Theme.addCorner(card, Theme.Radii.Medium)
-	Theme.addStroke(card, Theme.Colors.Border, 1, 0.15)
+	Theme.addStroke(
+		card,
+		if isHighlighted then spec.accentColor else Theme.Colors.Border,
+		if isHighlighted then 1.5 else 1,
+		if isHighlighted then 0.12 else 0.15
+	)
 	Theme.addShadow(card, 0.5)
 	Theme.addMetallicGradient(card, 90)
 
@@ -174,11 +212,35 @@ function NotificationsView.showToast(spec: ToastSpec)
 	accentBar.BorderSizePixel = 0
 	accentBar.Parent = card
 
+	local hasIcon = spec.iconKey ~= nil and spec.iconKey ~= ""
+	if hasIcon then
+		local iconSlot = Instance.new("Frame")
+		iconSlot.Name = "IconSlot"
+		iconSlot.Size = UDim2.fromOffset(30, 30)
+		iconSlot.AnchorPoint = Vector2.new(0, 0.5)
+		iconSlot.Position = UDim2.new(0, 12, 0.5, 0)
+		iconSlot.BackgroundColor3 = Theme.Colors.SurfaceElevated
+		iconSlot.BorderSizePixel = 0
+		Theme.addCorner(iconSlot, Theme.Radii.Small)
+		Theme.addStroke(iconSlot, spec.accentColor, 1, if isHighlighted then 0.15 else 0.4)
+
+		local iconTint = if Theme.Colors.SurfaceElevated:GetContrastRatio(spec.accentColor) < 3.0
+			then spec.accentColor:Lerp(Theme.Colors.TextPrimary, 0.35)
+			else spec.accentColor
+		local icon = UiIcons.create(spec.iconKey :: string, 20, iconTint)
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(0.5, 0.5)
+		icon.Parent = iconSlot
+
+		iconSlot.Parent = card
+	end
+
+	local contentLeft = if hasIcon then 48 else 10
 	local content = Instance.new("Frame")
 	content.Name = "Content"
 	content.BackgroundTransparency = 1
-	content.Position = UDim2.fromOffset(10, 0)
-	content.Size = UDim2.new(1, -14, 0, 0)
+	content.Position = UDim2.fromOffset(contentLeft, 0)
+	content.Size = UDim2.new(1, -(contentLeft + 4), 0, 0)
 	content.AutomaticSize = Enum.AutomaticSize.Y
 
 	Theme.addPadding(content, 10, 10)
@@ -209,7 +271,7 @@ function NotificationsView.showToast(spec: ToastSpec)
 	tagBadge.BackgroundColor3 = spec.accentColor
 	tagBadge.BorderSizePixel = 0
 	tagBadge.Text = spec.tag
-	tagBadge.TextColor3 = spec.accentColor:GetContrastingColor()
+	tagBadge.TextColor3 = Theme.readableTextColor(spec.accentColor, Theme.Colors.TextDark)
 	tagBadge.Font = Theme.Fonts.Bold
 	tagBadge.TextSize = 10
 	tagBadge.LayoutOrder = 1
@@ -220,7 +282,7 @@ function NotificationsView.showToast(spec: ToastSpec)
 	local titleLabel = Instance.new("TextLabel")
 	titleLabel.Name = "TitleLabel"
 	titleLabel.BackgroundTransparency = 1
-	titleLabel.Size = UDim2.new(1, -90, 0, 20)
+	titleLabel.Size = UDim2.new(0, 0, 0, 20)
 	titleLabel.Text = spec.title
 	titleLabel.TextColor3 = Theme.Colors.TextPrimary
 	titleLabel.Font = Theme.Fonts.Bold
@@ -228,6 +290,11 @@ function NotificationsView.showToast(spec: ToastSpec)
 	titleLabel.TextXAlignment = Enum.TextXAlignment.Left
 	titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
 	titleLabel.LayoutOrder = 2
+
+	local titleFlex = Instance.new("UIFlexItem")
+	titleFlex.FlexMode = Enum.UIFlexMode.Fill
+	titleFlex.Parent = titleLabel
+
 	titleLabel.Parent = headerRow
 
 	headerRow.Parent = content
