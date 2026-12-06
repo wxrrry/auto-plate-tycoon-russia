@@ -5,6 +5,22 @@
 	and plate rolling.
 ]]
 
+local Players = game:GetService("Players")
+local StarterPlayer = game:GetService("StarterPlayer")
+
+StarterPlayer.CameraMinZoomDistance = 0.5
+StarterPlayer.CameraMaxZoomDistance = 32
+
+local function applyCameraZoomLimits(player: Player)
+	player.CameraMinZoomDistance = 0.5
+	player.CameraMaxZoomDistance = 32
+end
+
+Players.PlayerAdded:Connect(applyCameraZoomLimits)
+for _, player in Players:GetPlayers() do
+	applyCameraZoomLimits(player)
+end
+
 local RemoteRegistry = require(script.Parent.Net.RemoteRegistry)
 local EnvironmentSetup = require(script.Parent.World.EnvironmentSetup)
 local PlateauBuilder = require(script.Parent.World.PlateauBuilder)

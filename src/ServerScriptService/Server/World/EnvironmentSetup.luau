@@ -1,7 +1,7 @@
 --!strict
 --[[
-	EnvironmentSetup: Configures realistic sky, atmosphere, volumetric clouds,
-	depth of field, and post-processing lighting for a grounded Russian late-afternoon setting.
+	EnvironmentSetup: Configures crisp snowy Russian winter night lighting,
+	starry sky, cold moonlit atmosphere, soft holiday bloom, and snowy clouds.
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -18,7 +18,7 @@ local MANAGED_CLASSES = {
 	DepthOfFieldEffect = true,
 }
 
---- Applies sky, atmosphere, clouds, and post-processing effects.
+--- Applies winter night sky, atmosphere, clouds, and post-processing effects.
 function EnvironmentSetup.apply()
 	for _, child in Lighting:GetChildren() do
 		if MANAGED_CLASSES[child.ClassName] then
@@ -26,67 +26,60 @@ function EnvironmentSetup.apply()
 		end
 	end
 
-	Lighting.ClockTime = 16.8 -- Golden late-afternoon Moscow sun
+	Lighting.ClockTime = 21.8 -- Cozy Moscow winter night
 	Lighting.GeographicLatitude = 55.75
-	Lighting.Brightness = 2.4
+	Lighting.Brightness = 1.15
 	Lighting.GlobalShadows = true
-	Lighting.ShadowSoftness = 0.32
-	Lighting.Ambient = Color3.fromRGB(56, 62, 72)
-	Lighting.OutdoorAmbient = Color3.fromRGB(116, 124, 138)
-	Lighting.ColorShift_Top = Color3.fromRGB(255, 238, 212)
-	Lighting.ColorShift_Bottom = Color3.fromRGB(102, 114, 130)
-	Lighting.EnvironmentDiffuseScale = 0.85
-	Lighting.EnvironmentSpecularScale = 0.95
-	Lighting.ExposureCompensation = 0.1
+	Lighting.ShadowSoftness = 0.45
+	Lighting.Ambient = Color3.fromRGB(48, 58, 78)
+	Lighting.OutdoorAmbient = Color3.fromRGB(72, 86, 114)
+	Lighting.ColorShift_Top = Color3.fromRGB(150, 182, 235)
+	Lighting.ColorShift_Bottom = Color3.fromRGB(54, 66, 92)
+	Lighting.EnvironmentDiffuseScale = 0.55
+	Lighting.EnvironmentSpecularScale = 0.45
+	Lighting.ExposureCompensation = 0.02
 
 	local sky = Instance.new("Sky")
 	sky.Name = "MainSky"
 	sky.CelestialBodiesShown = true
-	sky.SunAngularSize = 15
-	sky.MoonAngularSize = 9
-	sky.StarCount = 2500
+	sky.SunAngularSize = 11
+	sky.MoonAngularSize = 14
+	sky.StarCount = 3500
 	sky.Parent = Lighting
 
 	local atmosphere = Instance.new("Atmosphere")
 	atmosphere.Name = "MainAtmosphere"
-	atmosphere.Density = 0.31
-	atmosphere.Offset = 0.18
-	atmosphere.Color = Color3.fromRGB(208, 216, 228)
-	atmosphere.Decay = Color3.fromRGB(142, 156, 178)
-	atmosphere.Glare = 0.3
-	atmosphere.Haze = 1.65
+	atmosphere.Density = 0.34
+	atmosphere.Offset = 0.14
+	atmosphere.Color = Color3.fromRGB(128, 148, 184)
+	atmosphere.Decay = Color3.fromRGB(56, 72, 104)
+	atmosphere.Glare = 0.15
+	atmosphere.Haze = 2.1
 	atmosphere.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
 	bloom.Name = "SubtleBloom"
-	bloom.Intensity = 0.36
-	bloom.Size = 22
-	bloom.Threshold = 1.35
+	bloom.Intensity = 0.38
+	bloom.Size = 18
+	bloom.Threshold = 2.35 -- High threshold: only Neon lamps/windows/ornaments bloom, never snow
 	bloom.Parent = Lighting
 
 	local colorCorrection = Instance.new("ColorCorrectionEffect")
 	colorCorrection.Name = "FilmicTone"
-	colorCorrection.Brightness = 0.02
-	colorCorrection.Contrast = 0.1
-	colorCorrection.Saturation = 0.08
-	colorCorrection.TintColor = Color3.fromRGB(255, 252, 246)
+	colorCorrection.Brightness = 0.03
+	colorCorrection.Contrast = 0.12
+	colorCorrection.Saturation = 0.1
+	colorCorrection.TintColor = Color3.fromRGB(238, 244, 255)
 	colorCorrection.Parent = Lighting
-
-	local sunRays = Instance.new("SunRaysEffect")
-	sunRays.Name = "SoftSunRays"
-	sunRays.Intensity = 0.11
-	sunRays.Spread = 0.7
-	sunRays.Parent = Lighting
 
 	local dof = Instance.new("DepthOfFieldEffect")
 	dof.Name = "CityDepth"
-	dof.FarIntensity = 0.12
-	dof.FocusDistance = 65
-	dof.InFocusRadius = 110
+	dof.FarIntensity = 0.14
+	dof.FocusDistance = 70
+	dof.InFocusRadius = 115
 	dof.NearIntensity = 0
 	dof.Parent = Lighting
 
-	-- Volumetric clouds under Workspace.Terrain
 	local terrain = Workspace.Terrain
 	for _, child in terrain:GetChildren() do
 		if child:IsA("Clouds") then
@@ -96,9 +89,9 @@ function EnvironmentSetup.apply()
 
 	local clouds = Instance.new("Clouds")
 	clouds.Name = "MainClouds"
-	clouds.Cover = 0.48
-	clouds.Density = 0.68
-	clouds.Color = Color3.fromRGB(252, 244, 232)
+	clouds.Cover = 0.58
+	clouds.Density = 0.74
+	clouds.Color = Color3.fromRGB(145, 162, 192)
 	clouds.Enabled = true
 	clouds.Parent = terrain
 end

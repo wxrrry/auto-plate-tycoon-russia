@@ -7,8 +7,8 @@
       "$properties": {
         "Technology": "Future",
         "GlobalShadows": true,
-        "Brightness": 2.2,
-        "ClockTime": 16.5,
+        "Brightness": 1.15,
+        "ClockTime": 21.8,
         "GeographicLatitude": 55.75
       }
     },
@@ -32,6 +32,10 @@
     },
     "StarterPlayer": {
       "$className": "StarterPlayer",
+      "$properties": {
+        "CameraMinZoomDistance": 0.5,
+        "CameraMaxZoomDistance": 32
+      },
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
         "Client": {

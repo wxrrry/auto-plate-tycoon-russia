@@ -1,9 +1,9 @@
 --!strict
 --[[
-	PlateauBuilder: Builds the Russian ГСК plateau with 8 basement cutouts,
-	multi-layered weathered asphalt street, curbs & sidewalks, road markings,
-	puddles, speed bumps, drainage gravel strips, natural terrain variation,
-	surrounding rolling hills, and MainSpawn.
+	PlateauBuilder: Builds the snowy winter Russian ГСК plateau with 8 basement cutouts,
+	snow-dusted central street with frozen ice puddles, snowy curbs & sidewalks,
+	snowdrifts across the yard, snowy surrounding hills, continuous falling snow particles,
+	and MainSpawn.
 ]]
 
 local Workspace = game:GetService("Workspace")
@@ -20,7 +20,7 @@ local GARAGE_X_CENTERS = { -48, -16, 16, 48 }
 
 local STREET_TOP_Y = 0.15
 
---- Builds a horizontal terrain layer (EarthBase or GrassSurface) with 8 garage basement cutouts.
+--- Builds a horizontal terrain layer (EarthBase or SnowSurface) with 8 garage basement cutouts.
 local function buildLayerWithCooperativeCutouts(
 	parent: Instance,
 	prefix: string,
@@ -68,7 +68,7 @@ local function buildLayerWithCooperativeCutouts(
 	end
 end
 
---- Adds textured street asphalt, worn tire tracks, repair patches, puddles, manholes, markings, and curbs.
+--- Adds winter street asphalt, snow-dusted curbs & shoulders, frozen puddles, manholes, and markings.
 local function buildDetailedStreet(parent: Instance)
 	local streetFolder = BuildUtils.getOrCreateFolder(parent, "StreetDetails")
 
@@ -78,23 +78,37 @@ local function buildDetailedStreet(parent: Instance)
 	local streetLengthX = streetMaxX - streetMinX
 	local streetCenterX = (streetMinX + streetMaxX) / 2
 
-	-- Main asphalt roadbed (top Y = 0.15)
+	-- Main winter asphalt roadbed (top Y = 0.15)
 	BuildUtils.createPart({
 		Name = "CoopStreetAsphalt",
 		Size = Vector3.new(streetLengthX, 0.2, streetWidthZ),
 		Position = Vector3.new(streetCenterX, 0.05, 0),
-		Color = Color3.fromRGB(54, 56, 60),
+		Color = Color3.fromRGB(62, 66, 72),
 		Material = Enum.Material.Asphalt,
 		Parent = parent,
 	})
 
-	-- Lighter worn central lane & tire tracks
+	-- Packed snow tracks along the road shoulders
+	for _, zOff in { -13.2, 13.2 } do
+		BuildUtils.createPart({
+			Name = "RoadSnowShoulder",
+			Size = Vector3.new(148, 0.04, 2.2),
+			Position = Vector3.new(-6, STREET_TOP_Y + 0.015, zOff),
+			Color = Color3.fromRGB(198, 210, 226),
+			Material = Enum.Material.Snow,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = streetFolder,
+		})
+	end
+
+	-- Lighter worn central tire tracks
 	for _, zOff in { -4.2, -1.6, 1.6, 4.2 } do
 		BuildUtils.createPart({
 			Name = "TireTrack",
 			Size = Vector3.new(146, 0.02, 1.35),
 			Position = Vector3.new(-8, STREET_TOP_Y + 0.005, zOff),
-			Color = Color3.fromRGB(64, 66, 70),
+			Color = Color3.fromRGB(50, 54, 60),
 			Material = Enum.Material.Asphalt,
 			CanCollide = false,
 			CastShadow = false,
@@ -102,52 +116,30 @@ local function buildDetailedStreet(parent: Instance)
 		})
 	end
 
-	-- Asphalt repair patches (латки на асфальте)
-	local patches = {
-		{ Pos = Vector3.new(-42, 3.5), Size = Vector3.new(6.5, 4.2) },
-		{ Pos = Vector3.new(-14, -5.0), Size = Vector3.new(5.2, 3.6) },
-		{ Pos = Vector3.new(12, 6.8), Size = Vector3.new(7.4, 4.0) },
-		{ Pos = Vector3.new(34, -3.2), Size = Vector3.new(5.8, 4.5) },
-		{ Pos = Vector3.new(-60, -8.5), Size = Vector3.new(4.8, 3.2) },
-		{ Pos = Vector3.new(52, 8.2), Size = Vector3.new(6.0, 3.4) },
+	-- Frozen icy patches (наледь / замёрзшие лужи)
+	local icePatches = {
+		{ Pos = Vector3.new(-26, 7.4), Size = Vector3.new(5.4, 3.6), Rot = 0.25 },
+		{ Pos = Vector3.new(8, -9.2), Size = Vector3.new(6.6, 4.0), Rot = -0.18 },
+		{ Pos = Vector3.new(30, 5.2), Size = Vector3.new(4.8, 3.1), Rot = 0.4 },
+		{ Pos = Vector3.new(-54, -2.5), Size = Vector3.new(4.2, 2.6), Rot = -0.3 },
 	}
-	for idx, p in patches do
+	for idx, patch in icePatches do
 		BuildUtils.createPart({
-			Name = string.format("AsphaltPatch_%d", idx),
-			Size = Vector3.new(p.Size.X, 0.03, p.Size.Y),
-			Position = Vector3.new(p.Pos.X, STREET_TOP_Y + 0.01, p.Pos.Y),
-			Color = Color3.fromRGB(42, 44, 48),
-			Material = Enum.Material.Pavement,
+			Name = string.format("IcePatch_%d", idx),
+			Size = Vector3.new(patch.Size.X, 0.02, patch.Size.Y),
+			CFrame = CFrame.new(patch.Pos.X, STREET_TOP_Y + 0.012, patch.Pos.Y)
+				* CFrame.Angles(0, patch.Rot, 0),
+			Color = Color3.fromRGB(184, 214, 236),
+			Material = Enum.Material.Ice,
+			Reflectance = 0.35,
+			Transparency = 0.22,
 			CanCollide = false,
 			CastShadow = false,
 			Parent = streetFolder,
 		})
 	end
 
-	-- Reflective rainwater puddles (лужи)
-	local puddles = {
-		{ Pos = Vector3.new(-26, 7.4), Size = Vector3.new(5.2, 3.4), Rot = 0.25 },
-		{ Pos = Vector3.new(8, -9.2), Size = Vector3.new(6.4, 3.8), Rot = -0.18 },
-		{ Pos = Vector3.new(41, 4.8), Size = Vector3.new(4.4, 2.9), Rot = 0.4 },
-		{ Pos = Vector3.new(-54, -2.5), Size = Vector3.new(3.8, 2.4), Rot = -0.3 },
-	}
-	for idx, puddle in puddles do
-		BuildUtils.createPart({
-			Name = string.format("RainPuddle_%d", idx),
-			Size = Vector3.new(puddle.Size.X, 0.015, puddle.Size.Y),
-			CFrame = CFrame.new(puddle.Pos.X, STREET_TOP_Y + 0.012, puddle.Pos.Y)
-				* CFrame.Angles(0, puddle.Rot, 0),
-			Color = Color3.fromRGB(48, 58, 68),
-			Material = Enum.Material.Glass,
-			Reflectance = 0.72,
-			Transparency = 0.32,
-			CanCollide = false,
-			CastShadow = false,
-			Parent = streetFolder,
-		})
-	end
-
-	-- Cast-iron sewer manholes (канализационные люки)
+	-- Cast-iron sewer manholes
 	local manholes = {
 		Vector3.new(-50, 0.155, -8.5),
 		Vector3.new(-10, 0.155, 8.5),
@@ -177,13 +169,13 @@ local function buildDetailedStreet(parent: Instance)
 		)
 	end
 
-	-- Dashed white road center line (разметка)
-	for xPos = -72, 46, 10 do
+	-- Dashed white road center line
+	for xPos = -72, 34, 10 do
 		BuildUtils.createPart({
 			Name = "CenterLineDash",
 			Size = Vector3.new(5.0, 0.02, 0.35),
 			Position = Vector3.new(xPos, STREET_TOP_Y + 0.01, 0),
-			Color = Color3.fromRGB(224, 224, 220),
+			Color = Color3.fromRGB(224, 226, 230),
 			Material = Enum.Material.Concrete,
 			CanCollide = false,
 			CastShadow = false,
@@ -191,14 +183,14 @@ local function buildDetailedStreet(parent: Instance)
 		})
 	end
 
-	-- Pedestrian crosswalks (пешеходные переходы) near KPP & Shop Kiosk
-	for _, crossX in { -63.5, 57.5 } do
+	-- Pedestrian crosswalks near KPP & Shop Kiosk
+	for _, crossX in { -63.5, 59.5 } do
 		for zPos = -7.5, 7.5, 2.5 do
 			BuildUtils.createPart({
 				Name = "CrosswalkStripe",
 				Size = Vector3.new(3.6, 0.025, 1.15),
 				Position = Vector3.new(crossX, STREET_TOP_Y + 0.012, zPos),
-				Color = Color3.fromRGB(232, 232, 226),
+				Color = Color3.fromRGB(232, 234, 238),
 				Material = Enum.Material.Concrete,
 				CanCollide = false,
 				CastShadow = false,
@@ -207,7 +199,7 @@ local function buildDetailedStreet(parent: Instance)
 		end
 	end
 
-	-- Speed bumps (лежачие полицейские) with yellow/black segments
+	-- Speed bumps
 	for _, bumpX in { -68.5, 2.0 } do
 		local segmentCount = 12
 		local totalW = 15.6
@@ -226,8 +218,7 @@ local function buildDetailedStreet(parent: Instance)
 		end
 	end
 
-	-- Concrete curbs & raised sidewalks along both sides of the street, leaving clean gaps for all 8 garage ramps
-	-- Garages are at -48, -16, +16, +48; ramps span +-9.5 around each center.
+	-- Snow-covered concrete curbs & sidewalks along both sides of the street
 	local curbSegments = {
 		{ -77.5, -58.2 },
 		{ -37.8, -26.2 },
@@ -243,45 +234,92 @@ local function buildDetailedStreet(parent: Instance)
 				Name = string.format("Sidewalk_%d_%d", zSide, idx),
 				Size = Vector3.new(len, 0.28, 3.2),
 				Position = Vector3.new(cx, 0.14, zSide * 16.4),
-				Color = Color3.fromRGB(142, 140, 134),
-				Material = Enum.Material.Concrete,
+				Color = Color3.fromRGB(224, 232, 242),
+				Material = Enum.Material.Snow,
 				Parent = streetFolder,
 			})
 			BuildUtils.createPart({
 				Name = string.format("Curb_%d_%d", zSide, idx),
 				Size = Vector3.new(len, 0.36, 0.45),
 				Position = Vector3.new(cx, 0.18, zSide * 14.8),
-				Color = Color3.fromRGB(168, 166, 158),
+				Color = Color3.fromRGB(168, 172, 178),
 				Material = Enum.Material.Concrete,
 				Parent = streetFolder,
 			})
 		end
 	end
 
-	-- East curb behind the shop kiosk
 	BuildUtils.createPart({
 		Name = "StreetEndCurbEast",
 		Size = Vector3.new(0.6, 0.35, streetWidthZ + 1.2),
 		Position = Vector3.new(streetMaxX + 0.3, 0.175, 0),
-		Color = Color3.fromRGB(148, 146, 140),
+		Color = Color3.fromRGB(154, 158, 164),
 		Material = Enum.Material.Concrete,
 		Parent = parent,
 	})
 end
 
---- Adds gravel drainage strips between garages and natural grass/soil patches around the cooperative.
-local function buildNaturalTerrainDetails(parent: Instance)
+--- Creates a smooth stretched ellipsoid snow mound using SpecialMesh(Sphere).
+local function createSnowMound(name: string, pos: Vector3, size: Vector3, rotY: number, color: Color3, parent: Instance)
+	local p = BuildUtils.createPart({
+		Name = name,
+		Size = size,
+		CFrame = CFrame.new(pos) * CFrame.Angles(0, rotY, 0),
+		Color = color,
+		Material = Enum.Material.Snow,
+		CanCollide = false,
+		Parent = parent,
+	})
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+end
+
+--- Builds a multi-layered wind-sculpted snowdrift cluster (main pillow + 2 overlapping lobes + tail).
+local function addSculptedSnowdrift(parent: Instance, idx: number, basePos: Vector3, size: Vector3, rotY: number)
+	local cf = CFrame.new(basePos) * CFrame.Angles(0, rotY, 0)
+	-- Main broad pillow sunken slightly into ground so bottom edge blends cleanly
+	createSnowMound(
+		string.format("Snowdrift_%d_Main", idx),
+		(cf * CFrame.new(0, size.Y * 0.22, 0)).Position,
+		size,
+		rotY,
+		Color3.fromRGB(210, 220, 234),
+		parent
+	)
+	-- Secondary offset lobe (slightly cooler blue-white shadow tone)
+	createSnowMound(
+		string.format("Snowdrift_%d_LobeA", idx),
+		(cf * CFrame.new(size.X * 0.28, size.Y * 0.16, size.Z * 0.14)).Position,
+		Vector3.new(size.X * 0.68, size.Y * 0.78, size.Z * 0.76),
+		rotY + 0.35,
+		Color3.fromRGB(198, 210, 228),
+		parent
+	)
+	-- Third tapered wind-tail lobe
+	createSnowMound(
+		string.format("Snowdrift_%d_LobeB", idx),
+		(cf * CFrame.new(-size.X * 0.30, size.Y * 0.12, -size.Z * 0.10)).Position,
+		Vector3.new(size.X * 0.62, size.Y * 0.64, size.Z * 0.72),
+		rotY - 0.3,
+		Color3.fromRGB(216, 225, 238),
+		parent
+	)
+end
+
+--- Adds sculpted multi-layered snowdrifts (сугробы) across the courtyard and outer snowy hills.
+local function buildWinterTerrainAndSnowdrifts(parent: Instance)
 	local detailFolder = BuildUtils.getOrCreateFolder(parent, "TerrainDetails")
 
-	-- Crushed pebble/gravel strips in the 2-stud alleys between garages (X = -32, 0, +32)
+	-- Snow-filled alleys between garages (X = -32, 0, +32)
 	for _, zPos in { -35, 35 } do
 		for _, alleyX in { -32, 0, 32 } do
 			BuildUtils.createPart({
-				Name = "GarageAlleyGravel",
-				Size = Vector3.new(2.2, 0.08, 34),
-				Position = Vector3.new(alleyX, 0.04, zPos),
-				Color = Color3.fromRGB(118, 114, 108),
-				Material = Enum.Material.Pebble,
+				Name = "GarageAlleySnow",
+				Size = Vector3.new(2.2, 0.4, 34),
+				Position = Vector3.new(alleyX, 0.2, zPos),
+				Color = Color3.fromRGB(206, 216, 230),
+				Material = Enum.Material.Snow,
 				CanCollide = false,
 				CastShadow = false,
 				Parent = detailFolder,
@@ -289,49 +327,58 @@ local function buildNaturalTerrainDetails(parent: Instance)
 		end
 	end
 
-	-- Gravel shoulder along the inner perimeter fence
-	local gravelStrips = {
-		{ Pos = Vector3.new(0, 0.04, -55.8), Size = Vector3.new(152, 0.08, 4.0) },
-		{ Pos = Vector3.new(0, 0.04, 55.8), Size = Vector3.new(152, 0.08, 4.0) },
-		{ Pos = Vector3.new(76.0, 0.04, 0), Size = Vector3.new(3.6, 0.08, 108) },
+	-- Scalloped snowbanks along the inner perimeter fence
+	local fenceDrifts = {
+		{ Pos = Vector3.new(0, 0.35, -55.4), Size = Vector3.new(150, 1.1, 4.4) },
+		{ Pos = Vector3.new(0, 0.35, 55.4), Size = Vector3.new(150, 1.1, 4.4) },
+		{ Pos = Vector3.new(75.8, 0.35, 0), Size = Vector3.new(3.8, 1.1, 108) },
 	}
-	for idx, g in gravelStrips do
+	for idx, d in fenceDrifts do
 		BuildUtils.createPart({
-			Name = string.format("FenceGravel_%d", idx),
-			Size = g.Size,
-			Position = g.Pos,
-			Color = Color3.fromRGB(112, 108, 100),
-			Material = Enum.Material.Pebble,
+			Name = string.format("FenceSnowbank_%d", idx),
+			Size = d.Size,
+			Position = d.Pos,
+			Color = Color3.fromRGB(204, 214, 228),
+			Material = Enum.Material.Snow,
 			CanCollide = false,
-			CastShadow = false,
 			Parent = detailFolder,
 		})
 	end
 
-	-- Outer leafy grass & soil patches to break up flat meadow color
-	local grassPatches = {
-		{ Pos = Vector3.new(-130, 0.03, -82), Size = Vector3.new(44, 0.06, 26), Mat = Enum.Material.LeafyGrass, Col = Color3.fromRGB(72, 94, 54) },
-		{ Pos = Vector3.new(-52, 0.03, -84), Size = Vector3.new(54, 0.06, 22), Mat = Enum.Material.LeafyGrass, Col = Color3.fromRGB(76, 98, 58) },
-		{ Pos = Vector3.new(44, 0.03, -82), Size = Vector3.new(48, 0.06, 24), Mat = Enum.Material.LeafyGrass, Col = Color3.fromRGB(68, 90, 52) },
-		{ Pos = Vector3.new(-36, 0.03, 82), Size = Vector3.new(50, 0.06, 22), Mat = Enum.Material.LeafyGrass, Col = Color3.fromRGB(74, 96, 56) },
-		{ Pos = Vector3.new(48, 0.03, 84), Size = Vector3.new(42, 0.06, 20), Mat = Enum.Material.LeafyGrass, Col = Color3.fromRGB(70, 92, 54) },
-		{ Pos = Vector3.new(102, 0.03, -18), Size = Vector3.new(20, 0.06, 56), Mat = Enum.Material.Mud, Col = Color3.fromRGB(88, 76, 62) },
-		{ Pos = Vector3.new(-126, 0.03, 18), Size = Vector3.new(22, 0.06, 48), Mat = Enum.Material.LeafyGrass, Col = Color3.fromRGB(76, 98, 58) },
+	-- Multi-layered wind-sculpted snowdrifts across the cooperative courtyard, curbs, and outer yard
+	local snowdrifts = {
+		-- Near KPP & West entrance
+		{ Pos = Vector3.new(-74.2, 0.15, -8.8), Size = Vector3.new(5.6, 2.2, 4.6), Rot = 0.2 },
+		{ Pos = Vector3.new(-74.2, 0.15, 8.8), Size = Vector3.new(5.4, 2.0, 4.4), Rot = -0.25 },
+		{ Pos = Vector3.new(-68.0, 0.15, 16.4), Size = Vector3.new(9.2, 2.6, 4.4), Rot = 0.12 },
+		{ Pos = Vector3.new(-66.5, 0.15, -16.8), Size = Vector3.new(8.5, 2.3, 4.0), Rot = -0.1 },
+		-- Between garage driveways along sidewalks & piers
+		{ Pos = Vector3.new(-32.0, 0.15, 16.8), Size = Vector3.new(9.6, 2.4, 4.4), Rot = 0.08 },
+		{ Pos = Vector3.new(-32.0, 0.15, -17.0), Size = Vector3.new(9.0, 2.2, 4.2), Rot = -0.15 },
+		{ Pos = Vector3.new(32.0, 0.15, 16.8), Size = Vector3.new(9.8, 2.5, 4.4), Rot = -0.06 },
+		{ Pos = Vector3.new(34.5, 0.15, -17.0), Size = Vector3.new(8.8, 2.3, 4.2), Rot = 0.18 },
+		{ Pos = Vector3.new(-5.2, 0.15, -17.2), Size = Vector3.new(5.8, 2.0, 3.8), Rot = 0.25 },
+		{ Pos = Vector3.new(5.2, 0.15, 17.2), Size = Vector3.new(5.6, 2.0, 3.8), Rot = -0.22 },
+		-- East courtyard corners (Fire shield, Dumpsters, Kiosk sides)
+		{ Pos = Vector3.new(66.5, 0.15, -15.6), Size = Vector3.new(10.5, 2.9, 5.6), Rot = 0.3 },
+		{ Pos = Vector3.new(68.0, 0.15, 16.4), Size = Vector3.new(9.5, 2.7, 5.0), Rot = -0.2 },
+		{ Pos = Vector3.new(73.8, 0.15, -7.2), Size = Vector3.new(4.6, 1.9, 4.2), Rot = 0.4 },
+		{ Pos = Vector3.new(73.8, 0.15, 7.6), Size = Vector3.new(4.4, 1.8, 4.0), Rot = -0.35 },
+		-- Large outer snowdrifts flanking KPP, highway & fence
+		{ Pos = Vector3.new(-84.5, 0.0, -24.0), Size = Vector3.new(12.0, 3.8, 13.0), Rot = 0.2 },
+		{ Pos = Vector3.new(-84.5, 0.0, 26.0), Size = Vector3.new(13.0, 4.0, 13.0), Rot = -0.15 },
+		{ Pos = Vector3.new(86.5, 0.0, -20.0), Size = Vector3.new(14.0, 4.2, 18.0), Rot = 0.1 },
+		{ Pos = Vector3.new(86.5, 0.0, 22.0), Size = Vector3.new(14.0, 4.2, 18.0), Rot = -0.18 },
+		{ Pos = Vector3.new(-38.0, 0.0, -64.0), Size = Vector3.new(16.0, 4.0, 10.0), Rot = 0.12 },
+		{ Pos = Vector3.new(34.0, 0.0, -64.0), Size = Vector3.new(18.0, 4.2, 11.0), Rot = -0.08 },
+		{ Pos = Vector3.new(-32.0, 0.0, 64.0), Size = Vector3.new(17.0, 4.0, 10.5), Rot = -0.14 },
+		{ Pos = Vector3.new(36.0, 0.0, 64.0), Size = Vector3.new(16.0, 4.2, 10.5), Rot = 0.16 },
 	}
-	for idx, patch in grassPatches do
-		BuildUtils.createPart({
-			Name = string.format("GrassPatch_%d", idx),
-			Size = patch.Size,
-			Position = patch.Pos,
-			Color = patch.Col,
-			Material = patch.Mat,
-			CanCollide = false,
-			CastShadow = false,
-			Parent = detailFolder,
-		})
+	for idx, sd in snowdrifts do
+		addSculptedSnowdrift(detailFolder, idx, sd.Pos, sd.Size, sd.Rot)
 	end
 
-	-- Distant rolling hills & rock outcrops on the outer edges of the plateau
+	-- Surrounding snowy rolling hills on the outer plateau
 	local hills = {
 		{ Pos = Vector3.new(-175, 4, -170), Size = Vector3.new(95, 16, 75), Rot = 0.2 },
 		{ Pos = Vector3.new(0, 5, -185), Size = Vector3.new(140, 18, 70), Rot = -0.05 },
@@ -346,23 +393,93 @@ local function buildNaturalTerrainDetails(parent: Instance)
 			Name = string.format("OuterHill_%d", idx),
 			Size = h.Size,
 			CFrame = CFrame.new(h.Pos) * CFrame.Angles(0, h.Rot, 0),
-			Color = Color3.fromRGB(78, 100, 60),
-			Material = Enum.Material.Grass,
+			Color = Color3.fromRGB(192, 204, 222),
+			Material = Enum.Material.Snow,
 			Parent = detailFolder,
 		})
-		-- Sloped wedge crest on top of the hill
 		BuildUtils.createWedge({
 			Name = string.format("OuterHillCrest_%d", idx),
 			Size = Vector3.new(h.Size.X * 0.72, h.Size.Y * 0.55, h.Size.Z * 0.65),
 			CFrame = CFrame.new(h.Pos + Vector3.new(0, h.Size.Y * 0.72, 0)) * CFrame.Angles(0, h.Rot, 0),
-			Color = Color3.fromRGB(72, 94, 56),
-			Material = Enum.Material.LeafyGrass,
+			Color = Color3.fromRGB(204, 214, 230),
+			Material = Enum.Material.Snow,
 			Parent = detailFolder,
 		})
 	end
 end
 
---- Builds the plateau world geometry, detailed central ГСК street, terrain details, and SpawnLocation.
+--- Builds continuous winter snowfall emitters covering the entire cooperative & nearby street.
+local function buildSnowfall(parent: Instance)
+	local snowFolder = BuildUtils.getOrCreateFolder(parent, "WinterSnowfall")
+
+	for _, xCenter in { -65, 0, 65 } do
+		for _, zCenter in { -38, 38 } do
+			local emitterPart = BuildUtils.createPart({
+				Name = `SnowCloud_{xCenter}_{zCenter}`,
+				Size = Vector3.new(74, 1, 84),
+				Position = Vector3.new(xCenter, 54, zCenter),
+				Transparency = 1,
+				CanCollide = false,
+				CastShadow = false,
+				Parent = snowFolder,
+			})
+
+			local snow = Instance.new("ParticleEmitter")
+			snow.Name = "SnowflakesFine"
+			snow.EmissionDirection = Enum.NormalId.Bottom
+			snow.Rate = 85
+			snow.Lifetime = NumberRange.new(4.5, 6.8)
+			snow.Speed = NumberRange.new(6.5, 11)
+			snow.SpreadAngle = Vector2.new(20, 20)
+			snow.Acceleration = Vector3.new(2.0, -0.9, 1.1)
+			snow.Drag = 0.5
+			snow.RotSpeed = NumberRange.new(-50, 50)
+			snow.Rotation = NumberRange.new(0, 360)
+			snow.LightEmission = 0
+			snow.Color = ColorSequence.new(Color3.fromRGB(218, 226, 238))
+			snow.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.15),
+				NumberSequenceKeypoint.new(0.8, 0.18),
+				NumberSequenceKeypoint.new(1, 0.06),
+			})
+			snow.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.85),
+				NumberSequenceKeypoint.new(0.15, 0.15),
+				NumberSequenceKeypoint.new(0.85, 0.2),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			snow.Parent = emitterPart
+
+			local fluffy = Instance.new("ParticleEmitter")
+			fluffy.Name = "SnowflakesFluffy"
+			fluffy.EmissionDirection = Enum.NormalId.Bottom
+			fluffy.Rate = 28
+			fluffy.Lifetime = NumberRange.new(4.0, 5.8)
+			fluffy.Speed = NumberRange.new(8.5, 13.5)
+			fluffy.SpreadAngle = Vector2.new(14, 14)
+			fluffy.Acceleration = Vector3.new(1.2, -1.3, 0.6)
+			fluffy.Drag = 0.3
+			fluffy.RotSpeed = NumberRange.new(-35, 35)
+			fluffy.Rotation = NumberRange.new(0, 360)
+			fluffy.LightEmission = 0
+			fluffy.Color = ColorSequence.new(Color3.fromRGB(224, 232, 242))
+			fluffy.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.32),
+				NumberSequenceKeypoint.new(0.75, 0.36),
+				NumberSequenceKeypoint.new(1, 0.12),
+			})
+			fluffy.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.9),
+				NumberSequenceKeypoint.new(0.15, 0.25),
+				NumberSequenceKeypoint.new(0.85, 0.3),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			fluffy.Parent = emitterPart
+		end
+	end
+end
+
+--- Builds the winter plateau geometry, snowy street, snowdrifts, snowfall, and SpawnLocation.
 function PlateauBuilder.build(parent: Instance?): Model
 	local targetParent = parent or Workspace
 	local existing = targetParent:FindFirstChild("Plateau")
@@ -393,15 +510,16 @@ function PlateauBuilder.build(parent: Instance?): Model
 
 	buildLayerWithCooperativeCutouts(
 		model,
-		"GrassSurface",
+		"SnowSurface",
 		-1,
 		2,
-		Color3.fromRGB(84, 106, 66),
-		Enum.Material.Grass
+		Color3.fromRGB(204, 214, 228),
+		Enum.Material.Snow
 	)
 
 	buildDetailedStreet(model)
-	buildNaturalTerrainDetails(model)
+	buildWinterTerrainAndSnowdrifts(model)
+	buildSnowfall(model)
 
 	-- SpawnLocation on the central ГСК street
 	local spawn = Instance.new("SpawnLocation")
