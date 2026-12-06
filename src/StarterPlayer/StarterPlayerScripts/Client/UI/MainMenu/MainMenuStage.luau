@@ -449,7 +449,9 @@ function MainMenuStage.create(): StageHandle
 	baseAvatarCF = baseAvatarCF + Vector3.new(0, yAdjust, 0)
 	avatar:PivotTo(baseAvatarCF)
 
-	-- Capture R15 or R6 joints (we animate Motor6D.Transform so native C0/C1 never break!)
+	-- Capture R15 or R6 joints AFTER BuildRigFromAttachments so base C0s are exact.
+	-- Animating Motor6D.C0 (with only HRP anchored and Animator removed) guarantees the
+	-- native Roblox rig solver raises the arms forward every frame without resetting.
 	local r15RightShoulder = findMotor(avatar, "RightShoulder")
 	local r15LeftShoulder = findMotor(avatar, "LeftShoulder")
 	local r15RightElbow = findMotor(avatar, "RightElbow")
@@ -462,6 +464,25 @@ function MainMenuStage.create(): StageHandle
 	local r6RightShoulder = findMotor(avatar, "Right Shoulder")
 	local r6LeftShoulder = findMotor(avatar, "Left Shoulder")
 	local isR6Rig = (r6RightShoulder ~= nil or r6LeftShoulder ~= nil) and r15RightShoulder == nil
+
+	local baseC0: { [Motor6D]: CFrame } = {}
+	for _, motor in {
+		r15RightShoulder,
+		r15LeftShoulder,
+		r15RightElbow,
+		r15LeftElbow,
+		r15RightWrist,
+		r15LeftWrist,
+		r15Waist,
+		neckMotor,
+		r6RightShoulder,
+		r6LeftShoulder,
+	} do
+		if motor then
+			motor.Transform = CFrame.identity
+			baseC0[motor] = motor.C0
+		end
+	end
 
 	-- Resolve torso & real hand parts (R15 LeftHand/RightHand, or R6 Left Arm/Right Arm)
 	local torsoPart: BasePart? = nil
@@ -556,55 +577,57 @@ function MainMenuStage.create(): StageHandle
 		local gentleSway = math.sin(elapsed * 1.1)
 		local lift = transitionAlpha * 0.34
 
-		-- R15 arms reaching forward & elbows bent so both palms hold the edges of А777АА 77
-		if r15RightShoulder then
-			r15RightShoulder.Transform = CFrame.Angles(
-				math.rad(56 + breathe * 2.5 + lift * 62),
-				math.rad(14 + gentleSway * 2.0),
-				math.rad(-4)
-			)
+		-- R15 arms reaching clearly forward & elbows bent so both hands hold the edges of А777АА 77
+		if r15RightShoulder and baseC0[r15RightShoulder] then
+			r15RightShoulder.C0 = baseC0[r15RightShoulder]
+				* CFrame.Angles(
+					math.rad(68 + breathe * 2.5 + lift * 48),
+					math.rad(14 + gentleSway * 2.0),
+					math.rad(-8)
+				)
 		end
-		if r15LeftShoulder then
-			r15LeftShoulder.Transform = CFrame.Angles(
-				math.rad(56 + breathe * 2.5 + lift * 62),
-				math.rad(-14 + gentleSway * 2.0),
-				math.rad(4)
-			)
+		if r15LeftShoulder and baseC0[r15LeftShoulder] then
+			r15LeftShoulder.C0 = baseC0[r15LeftShoulder]
+				* CFrame.Angles(
+					math.rad(68 + breathe * 2.5 + lift * 48),
+					math.rad(-14 + gentleSway * 2.0),
+					math.rad(8)
+				)
 		end
-		if r15RightElbow then
-			r15RightElbow.Transform = CFrame.Angles(math.rad(54 + breathe * 1.8 + lift * 14), 0, 0)
+		if r15RightElbow and baseC0[r15RightElbow] then
+			r15RightElbow.C0 = baseC0[r15RightElbow] * CFrame.Angles(math.rad(42 + breathe * 1.8 + lift * 12), 0, 0)
 		end
-		if r15LeftElbow then
-			r15LeftElbow.Transform = CFrame.Angles(math.rad(54 + breathe * 1.8 + lift * 14), 0, 0)
+		if r15LeftElbow and baseC0[r15LeftElbow] then
+			r15LeftElbow.C0 = baseC0[r15LeftElbow] * CFrame.Angles(math.rad(42 + breathe * 1.8 + lift * 12), 0, 0)
 		end
-		if r15RightWrist then
-			r15RightWrist.Transform = CFrame.Angles(math.rad(-8), math.rad(18), 0)
+		if r15RightWrist and baseC0[r15RightWrist] then
+			r15RightWrist.C0 = baseC0[r15RightWrist] * CFrame.Angles(math.rad(-10), math.rad(20), 0)
 		end
-		if r15LeftWrist then
-			r15LeftWrist.Transform = CFrame.Angles(math.rad(-8), math.rad(-18), 0)
+		if r15LeftWrist and baseC0[r15LeftWrist] then
+			r15LeftWrist.C0 = baseC0[r15LeftWrist] * CFrame.Angles(math.rad(-10), math.rad(-20), 0)
 		end
-		if r15Waist then
-			r15Waist.Transform = CFrame.Angles(math.rad(breathe * 1.6 - lift * 6), math.rad(gentleSway * 3.0), 0)
+		if r15Waist and baseC0[r15Waist] then
+			r15Waist.C0 = baseC0[r15Waist]
+				* CFrame.Angles(math.rad(breathe * 1.5 - lift * 5), math.rad(gentleSway * 2.8), 0)
 		end
 
 		-- R6 arms fallback
-		if r6RightShoulder then
-			r6RightShoulder.Transform = CFrame.Angles(0, math.rad(-14), math.rad(82 + breathe * 2.5 + lift * 50))
+		if r6RightShoulder and baseC0[r6RightShoulder] then
+			r6RightShoulder.C0 = baseC0[r6RightShoulder]
+				* CFrame.Angles(0, math.rad(-14), math.rad(85 + breathe * 2.5 + lift * 45))
 		end
-		if r6LeftShoulder then
-			r6LeftShoulder.Transform = CFrame.Angles(0, math.rad(14), math.rad(-82 - breathe * 2.5 - lift * 50))
+		if r6LeftShoulder and baseC0[r6LeftShoulder] then
+			r6LeftShoulder.C0 = baseC0[r6LeftShoulder]
+				* CFrame.Angles(0, math.rad(14), math.rad(-85 - breathe * 2.5 - lift * 45))
 		end
 
 		-- Subtle proud head look toward camera (handle R6 rotated Neck axes safely)
-		if neckMotor then
+		if neckMotor and baseC0[neckMotor] then
 			if isR6Rig then
-				neckMotor.Transform = CFrame.Angles(math.rad(breathe * 1.8), 0, math.rad(-8 + gentleSway * 4.0))
+				neckMotor.C0 = baseC0[neckMotor] * CFrame.Angles(math.rad(breathe * 1.6), 0, math.rad(-8 + gentleSway * 3.8))
 			else
-				neckMotor.Transform = CFrame.Angles(
-					math.rad(-2 + breathe * 1.8 + lift * 10),
-					math.rad(-8 + gentleSway * 4.5),
-					0
-				)
+				neckMotor.C0 = baseC0[neckMotor]
+					* CFrame.Angles(math.rad(-2 + breathe * 1.6 + lift * 8), math.rad(-8 + gentleSway * 4.2), 0)
 			end
 		end
 	end
