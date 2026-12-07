@@ -54,7 +54,6 @@ local marketPage: ScrollingFrame? = nil
 local invPage: ScrollingFrame? = nil
 
 -- Market widgets
-local restockTimerLabel: TextLabel? = nil
 local marketEmptyLabel: TextLabel? = nil
 local marketGrid: Frame? = nil
 local marketGridLayout: UIGridLayout? = nil
@@ -68,21 +67,12 @@ local invGridLayout: UIGridLayout? = nil
 local callbacks: ShopCallbacks? = nil
 local activeTab: ShopTab = "Market"
 local isVisibleState = false
-local serverClockOffset = 0
 local lastCachedSnapshot: ProfileSnapshot? = nil
 local lastCachedShopState: ShopStateSnapshot? = nil
 local lastCachedBusy = false
 local lastMarketKey = ""
 local lastInvKey = ""
 local unbindViewport: (() -> ())? = nil
-
-local function formatHhMmSs(totalSeconds: number): string
-	local s = math.max(0, math.floor(totalSeconds))
-	local h = math.floor(s / 3600)
-	local m = math.floor((s % 3600) / 60)
-	local rem = s % 60
-	return string.format("%02d:%02d:%02d", h, m, rem)
-end
 
 local function formatMmSs(totalSeconds: number): string
 	local s = math.max(0, math.floor(totalSeconds))
@@ -372,12 +362,6 @@ local function buildInventoryCard(itemId: string, count: number, spec: ShopConfi
 end
 
 local function updateTimersOnly()
-	local nowServer = os.time() + serverClockOffset
-	if restockTimerLabel and lastCachedShopState then
-		local rem = math.max(0, (lastCachedShopState.nextRestockAt or 0) - nowServer)
-		restockTimerLabel.Text = `Новый завоз через: {formatHhMmSs(rem)}  ·  Общий сток на весь сервер`
-	end
-
 	if activeBuffsSummaryLabel and lastCachedSnapshot then
 		local nowClient = os.time()
 		local parts: { string } = {}
@@ -739,45 +723,10 @@ function ShopWindow.mount(cbs: ShopCallbacks)
 	local mScroll = createScrollPage("MarketPage")
 	marketPage = mScroll
 
-	local timerCard, timerBody = UiWidgets.createSectionCard(
-		"RestockInfoCard",
-		"Завоз товаров в Чайную лавку",
-		1,
-		nil,
-		"Turbo",
-		Theme.Colors.AccentAmber
-	)
-	timerCard.Parent = mScroll
-
-	local tLbl = Instance.new("TextLabel")
-	tLbl.BackgroundTransparency = 1
-	tLbl.AutomaticSize = Enum.AutomaticSize.Y
-	tLbl.Size = UDim2.new(1, 0, 0, 22)
-	tLbl.Font = Theme.Fonts.Bold
-	tLbl.Text = "Новый завоз через: 02:13:00"
-	tLbl.TextColor3 = Theme.Colors.AccentAmber
-	tLbl.TextSize = 14
-	tLbl.TextWrapped = true
-	tLbl.TextXAlignment = Enum.TextXAlignment.Left
-	tLbl.Parent = timerBody
-	restockTimerLabel = tLbl
-
-	local tNote = Instance.new("TextLabel")
-	tNote.BackgroundTransparency = 1
-	tNote.AutomaticSize = Enum.AutomaticSize.Y
-	tNote.Size = UDim2.new(1, 0, 0, 18)
-	tNote.Font = Theme.Fonts.Regular
-	tNote.Text = "Все покупки сохраняются в инвентарь и работают в любом месте. Если товар раскуплен, он пропадает для всех в лобби."
-	tNote.TextColor3 = Theme.Colors.TextSecondary
-	tNote.TextSize = 12
-	tNote.TextWrapped = true
-	tNote.TextXAlignment = Enum.TextXAlignment.Left
-	tNote.Parent = timerBody
-
 	local offersCard, offersBody = UiWidgets.createSectionCard(
 		"MarketOffersCard",
 		"Текущий прилавок",
-		2,
+		1,
 		nil,
 		"Coin",
 		Theme.Colors.Success
@@ -894,9 +843,6 @@ function ShopWindow.render(snapshot: ProfileSnapshot, shopState: ShopStateSnapsh
 	lastCachedSnapshot = snapshot
 	if shopState then
 		lastCachedShopState = shopState
-		if shopState.serverNow then
-			serverClockOffset = shopState.serverNow - os.time()
-		end
 	end
 	lastCachedBusy = isBusy
 
