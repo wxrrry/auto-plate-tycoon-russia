@@ -21,7 +21,7 @@
     "Players": {
       "$className": "Players",
       "$properties": {
-        "MaxPlayers": 8,
+        "MaxPlayers": 24,
         "CharacterAutoLoads": true
       }
     },

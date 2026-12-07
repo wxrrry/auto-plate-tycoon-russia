@@ -210,31 +210,14 @@ local function buildPerimeterFence(parent: Instance)
 	addSegment("FenceWestNorth", Vector3.new(-78, 0, -58), Vector3.new(-78, 0, -10))
 	addSegment("FenceWestSouth", Vector3.new(-78, 0, 10), Vector3.new(-78, 0, 58))
 
-	-- Closed metal cooperative gates with vertical lattice bars
-	BuildUtils.createPart({
-		Name = "CoopClosedGate",
-		Size = Vector3.new(0.32, height, 20.0),
-		Position = Vector3.new(-78, height / 2, 0),
-		Color = Color3.fromRGB(54, 62, 72),
-		Material = Enum.Material.Metal,
-		Parent = fenceFolder,
-	})
-	BuildUtils.createPart({
-		Name = "CoopGateCrossbar",
-		Size = Vector3.new(0.5, 0.4, 20.0),
-		Position = Vector3.new(-78, height * 0.5, 0),
-		Color = DARK_STEEL_COLOR,
-		Material = Enum.Material.Metal,
-		Parent = fenceFolder,
-	})
-
-	-- Tall invisible boundary walls so players cannot climb/jump out of the cooperative
+	-- Open West entrance (no closed metal gate blocking the road so players can travel between all 3 cooperatives)
+	-- Tall invisible outer world containment barriers enclosing all 3 cooperatives + connecting highway
 	local barrierHeight = 40
 	local barriers = {
-		{ Size = Vector3.new(158, barrierHeight, 2), Pos = Vector3.new(0, barrierHeight / 2, -58.5) },
-		{ Size = Vector3.new(158, barrierHeight, 2), Pos = Vector3.new(0, barrierHeight / 2, 58.5) },
-		{ Size = Vector3.new(2, barrierHeight, 118), Pos = Vector3.new(-78.5, barrierHeight / 2, 0) },
-		{ Size = Vector3.new(2, barrierHeight, 118), Pos = Vector3.new(78.5, barrierHeight / 2, 0) },
+		{ Size = Vector3.new(200, barrierHeight, 2), Pos = Vector3.new(-19, barrierHeight / 2, -193.5) },
+		{ Size = Vector3.new(200, barrierHeight, 2), Pos = Vector3.new(-19, barrierHeight / 2, 193.5) },
+		{ Size = Vector3.new(2, barrierHeight, 390), Pos = Vector3.new(-116.5, barrierHeight / 2, 0) },
+		{ Size = Vector3.new(2, barrierHeight, 390), Pos = Vector3.new(78.8, barrierHeight / 2, 0) },
 	}
 	for idx, spec in barriers do
 		BuildUtils.createPart({
@@ -652,7 +635,8 @@ local function buildEntranceCheckpoint(parent: Instance)
 		end
 	)
 
-	-- Striped red-and-white barrier gate (шлагбаум) with counterweight & STOP sign (clear of BoothFrontLower)
+	-- Striped red-and-white animated barrier gate (шлагбаум) wrapped in a pivotable Model for LivingWorldService
+	local barriersFolder = BuildUtils.getOrCreateFolder(parent, "AnimatedKppBarriers")
 	BuildUtils.createPart({
 		Name = "BarrierPost",
 		Size = Vector3.new(0.85, 3.4, 0.85),
@@ -661,13 +645,29 @@ local function buildEntranceCheckpoint(parent: Instance)
 		Material = Enum.Material.Metal,
 		Parent = kppFolder,
 	})
+	local barrierModel = Instance.new("Model")
+	barrierModel.Name = "KppBarrierArm_1"
+	local pivotPart = BuildUtils.createPart({
+		Name = "Pivot",
+		Size = Vector3.new(0.4, 0.4, 0.4),
+		Position = Vector3.new(-75, 2.8, -9.0),
+		Color = DARK_STEEL_COLOR,
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+		CastShadow = false,
+		Parent = barrierModel,
+	})
+	barrierModel.PrimaryPart = pivotPart
+	barrierModel:SetAttribute("TriggerX", -75)
+	barrierModel:SetAttribute("TriggerZ", 0)
 	BuildUtils.createPart({
 		Name = "BarrierCounterweight",
 		Size = Vector3.new(0.55, 0.65, 1.0),
 		Position = Vector3.new(-75, 2.8, -9.55),
 		Color = DARK_STEEL_COLOR,
 		Material = Enum.Material.Metal,
-		Parent = kppFolder,
+		CanCollide = false,
+		Parent = barrierModel,
 	})
 	local stripeCount = 12
 	local armLen = 18.0
@@ -680,10 +680,12 @@ local function buildEntranceCheckpoint(parent: Instance)
 			Position = Vector3.new(-75, 2.8, zPos),
 			Color = if s % 2 == 1 then Color3.fromRGB(218, 44, 40) else Color3.fromRGB(242, 244, 248),
 			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
 			CastShadow = false,
-			Parent = kppFolder,
+			Parent = barrierModel,
 		})
 	end
+	barrierModel.Parent = barriersFolder
 
 	-- Concrete safety bollards along KPP sidewalk
 	for _, zPos in { -9.5, 9.5 } do
@@ -2328,7 +2330,211 @@ local function buildFlyingNewYearSkyObjects(parent: Instance)
 	end)
 end
 
---- Builds the entire cooperative and returns the list of created garage models.
+--- Builds a satellite 8-garage cooperative (ГСК №2 «УДАЧА» or ГСК №3 «СЕВЕР») at `zCenter`
+--- connected directly to the main west highway, complete with perimeter fence, KPP arch,
+--- guard booth, animated barrier arm, street lights, and 8 garages.
+local function buildSatelliteCooperative(
+	coopFolder: Folder,
+	zCenter: number,
+	coopIdx: number,
+	signTitle: string,
+	startGarageNumber: number,
+	garages: { Model }
+)
+	local satFolder = BuildUtils.getOrCreateFolder(coopFolder, string.format("SatelliteCoop_%d", coopIdx))
+	local barriersFolder = BuildUtils.getOrCreateFolder(coopFolder, "AnimatedKppBarriers")
+
+	local fenceColor = Color3.fromRGB(148, 146, 140)
+	local postColor = Color3.fromRGB(122, 120, 114)
+	local fenceH = 7.5
+
+	local function addFenceWall(name: string, p1: Vector3, p2: Vector3)
+		local delta = p2 - p1
+		local len = delta.Magnitude
+		local mid = (p1 + p2) / 2
+		local look = CFrame.lookAt(mid, p2)
+		BuildUtils.createPart({
+			Name = name,
+			Size = Vector3.new(0.45, fenceH, len),
+			CFrame = look * CFrame.new(0, fenceH / 2, 0),
+			Color = fenceColor,
+			Material = Enum.Material.Concrete,
+			Parent = satFolder,
+		})
+		BuildUtils.createPart({
+			Name = name .. "_SnowCap",
+			Size = Vector3.new(0.64, 0.32, len),
+			CFrame = look * CFrame.new(0, fenceH + 0.25, 0),
+			Color = Color3.fromRGB(208, 218, 232),
+			Material = Enum.Material.Snow,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = satFolder,
+		})
+	end
+
+	addFenceWall("FenceNorth", Vector3.new(-78, 0, zCenter - 58), Vector3.new(78, 0, zCenter - 58))
+	addFenceWall("FenceSouth", Vector3.new(-78, 0, zCenter + 58), Vector3.new(78, 0, zCenter + 58))
+	addFenceWall("FenceEast", Vector3.new(78, 0, zCenter - 58), Vector3.new(78, 0, zCenter + 58))
+	addFenceWall("FenceWestNorth", Vector3.new(-78, 0, zCenter - 58), Vector3.new(-78, 0, zCenter - 10))
+	addFenceWall("FenceWestSouth", Vector3.new(-78, 0, zCenter + 10), Vector3.new(-78, 0, zCenter + 58))
+
+	-- KPP Arch + sign for this satellite cooperative
+	for _, zOff in { -10.7, 10.7 } do
+		BuildUtils.createPart({
+			Name = "ArchPillar",
+			Size = Vector3.new(1.1, 13.6, 1.1),
+			Position = Vector3.new(-78, 6.8, zCenter + zOff),
+			Color = Color3.fromRGB(54, 58, 64),
+			Material = Enum.Material.Metal,
+			Parent = satFolder,
+		})
+	end
+	BuildUtils.createPart({
+		Name = "ArchCrossBeam",
+		Size = Vector3.new(1.1, 0.6, 22.5),
+		Position = Vector3.new(-78, 13.9, zCenter),
+		Color = Color3.fromRGB(54, 58, 64),
+		Material = Enum.Material.Metal,
+		Parent = satFolder,
+	})
+	local signBoard = BuildUtils.createPart({
+		Name = "CoopSignBoard",
+		Size = Vector3.new(0.7, 2.8, 19.6),
+		Position = Vector3.new(-78, 12.0, zCenter),
+		Color = Color3.fromRGB(32, 68, 122),
+		Material = Enum.Material.Metal,
+		Parent = satFolder,
+	})
+	for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
+		BuildUtils.attachSignGui(
+			signBoard,
+			face,
+			signTitle,
+			Color3.fromRGB(28, 62, 114),
+			Color3.fromRGB(242, 244, 248),
+			Color3.fromRGB(230, 234, 240),
+			Vector2.new(680, 100)
+		)
+	end
+
+	-- Compact KPP Guard Booth
+	BuildUtils.createPart({
+		Name = "GuardBooth",
+		Size = Vector3.new(4.8, 5.2, 4.4),
+		Position = Vector3.new(-73.5, 2.6, zCenter - 13.5),
+		Color = Color3.fromRGB(168, 162, 150),
+		Material = Enum.Material.Concrete,
+		Parent = satFolder,
+	})
+	BuildUtils.createPart({
+		Name = "GuardBoothRoof",
+		Size = Vector3.new(5.6, 0.5, 5.2),
+		Position = Vector3.new(-73.5, 5.45, zCenter - 13.5),
+		Color = Color3.fromRGB(64, 72, 82),
+		Material = Enum.Material.Metal,
+		Parent = satFolder,
+	})
+
+	-- Animated KPP Barrier Arm
+	BuildUtils.createPart({
+		Name = "BarrierPost",
+		Size = Vector3.new(0.85, 3.4, 0.85),
+		Position = Vector3.new(-75, 1.7, zCenter - 9.0),
+		Color = Color3.fromRGB(214, 152, 32),
+		Material = Enum.Material.Metal,
+		Parent = satFolder,
+	})
+	local barrierModel = Instance.new("Model")
+	barrierModel.Name = string.format("KppBarrierArm_%d", coopIdx)
+	local pivotPart = BuildUtils.createPart({
+		Name = "Pivot",
+		Size = Vector3.new(0.4, 0.4, 0.4),
+		Position = Vector3.new(-75, 2.8, zCenter - 9.0),
+		Color = DARK_STEEL_COLOR,
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+		CastShadow = false,
+		Parent = barrierModel,
+	})
+	barrierModel.PrimaryPart = pivotPart
+	barrierModel:SetAttribute("TriggerX", -75)
+	barrierModel:SetAttribute("TriggerZ", zCenter)
+	local stripeCount = 12
+	local armLen = 18.0
+	local segLen = armLen / stripeCount
+	for s = 1, stripeCount do
+		local zPos = (zCenter - 8.75) + (s - 0.5) * segLen
+		BuildUtils.createPart({
+			Name = "BarrierArmStripe",
+			Size = Vector3.new(0.24, 0.3, segLen),
+			Position = Vector3.new(-75, 2.8, zPos),
+			Color = if s % 2 == 1 then Color3.fromRGB(218, 44, 40) else Color3.fromRGB(242, 244, 248),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = barrierModel,
+		})
+	end
+	barrierModel.Parent = barriersFolder
+
+	-- Street lamps along the satellite cooperative central street
+	for _, xLamp in { -56, -16, 24, 60 } do
+		for _, zSign in { -1, 1 } do
+			BuildUtils.createVerticalCylinder(
+				"SatLampPole",
+				0.22,
+				14.0,
+				Vector3.new(xLamp, 7.0, zCenter + zSign * 14.5),
+				DARK_STEEL_COLOR,
+				Enum.Material.Metal,
+				satFolder
+			)
+			BuildUtils.createPart({
+				Name = "SatLampHead",
+				Size = Vector3.new(1.1, 0.22, 0.65),
+				Position = Vector3.new(xLamp, 13.8, zCenter + zSign * 13.2),
+				Color = Color3.fromRGB(255, 230, 178),
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CastShadow = false,
+				Parent = satFolder,
+			})
+		end
+	end
+
+	-- 8 Garages in 2 opposing rows
+	local garageNumber = startGarageNumber
+	local paletteIndex = (coopIdx - 1) * 2
+	for _, xPos in GARAGE_X_CENTERS do
+		paletteIndex = (paletteIndex % #GATE_PALETTE) + 1
+		local garage = RussianGarageBuilder.build({
+			Name = string.format("Garage_%d", garageNumber),
+			Origin = Vector3.new(xPos, 0, zCenter - ROW_Z_OFFSET),
+			RotationY = 0,
+			GarageNumber = tostring(garageNumber),
+			GateColor = GATE_PALETTE[paletteIndex],
+			Parent = coopFolder,
+		})
+		table.insert(garages, garage)
+		garageNumber += 1
+	end
+	for _, xPos in GARAGE_X_CENTERS do
+		paletteIndex = (paletteIndex % #GATE_PALETTE) + 1
+		local garage = RussianGarageBuilder.build({
+			Name = string.format("Garage_%d", garageNumber),
+			Origin = Vector3.new(xPos, 0, zCenter + ROW_Z_OFFSET),
+			RotationY = math.pi,
+			GarageNumber = tostring(garageNumber),
+			GateColor = GATE_PALETTE[paletteIndex],
+			Parent = coopFolder,
+		})
+		table.insert(garages, garage)
+		garageNumber += 1
+	end
+end
+
+--- Builds all 3 connected cooperatives (24 garages total) and returns the list of created garage models.
 function CooperativeBuilder.build(parent: Instance?): { Model }
 	if skyAnimConnection then
 		skyAnimConnection:Disconnect()
@@ -2357,7 +2563,7 @@ function CooperativeBuilder.build(parent: Instance?): { Model }
 	local garageNumber = 45
 	local paletteIndex = 0
 
-	-- North row (facing +Z toward the central street)
+	-- Cooperative 1 (Center, Z = 0): Boxes 45..52
 	for _, xPos in GARAGE_X_CENTERS do
 		paletteIndex += 1
 		local garage = RussianGarageBuilder.build({
@@ -2371,8 +2577,6 @@ function CooperativeBuilder.build(parent: Instance?): { Model }
 		table.insert(garages, garage)
 		garageNumber += 1
 	end
-
-	-- South row (rotated 180 deg, facing -Z toward the central street)
 	for _, xPos in GARAGE_X_CENTERS do
 		paletteIndex += 1
 		local garage = RussianGarageBuilder.build({
@@ -2386,6 +2590,12 @@ function CooperativeBuilder.build(parent: Instance?): { Model }
 		table.insert(garages, garage)
 		garageNumber += 1
 	end
+
+	-- Cooperative 2 (North, Z = -132): Boxes 53..60
+	buildSatelliteCooperative(coopFolder, -132, 2, "ГСК «УДАЧА»  ·  БОКСЫ 53–60", 53, garages)
+
+	-- Cooperative 3 (South, Z = +132): Boxes 61..68
+	buildSatelliteCooperative(coopFolder, 132, 3, "ГСК «СЕВЕР»  ·  БОКСЫ 61–68", 61, garages)
 
 	return garages
 end

@@ -129,31 +129,48 @@ function CityAndNatureBuilder.buildNature(parent: Instance)
 	local natureFolder = BuildUtils.getOrCreateFolder(parent, "Nature")
 
 	local treeSpecs = {
+		-- West edge flanking KPP entrances along the connecting road
 		{ Pos = Vector3.new(-83.5, 0, -48), Type = "Spruce" },
 		{ Pos = Vector3.new(-83.5, 0, -22), Type = "Birch" },
 		{ Pos = Vector3.new(-83.5, 0, 22), Type = "Birch" },
 		{ Pos = Vector3.new(-83.5, 0, 48), Type = "Spruce" },
-		{ Pos = Vector3.new(-58, 0, -70), Type = "Birch" },
-		{ Pos = Vector3.new(-22, 0, -72), Type = "Spruce" },
-		{ Pos = Vector3.new(14, 0, -70), Type = "Birch" },
-		{ Pos = Vector3.new(56, 0, -68), Type = "Spruce" },
-		{ Pos = Vector3.new(-46, 0, 70), Type = "Spruce" },
-		{ Pos = Vector3.new(-4, 0, 72), Type = "Birch" },
-		{ Pos = Vector3.new(38, 0, 70), Type = "Birch" },
-		{ Pos = Vector3.new(72, 0, 72), Type = "Spruce" },
+		{ Pos = Vector3.new(-83.5, 0, -178), Type = "Spruce" },
+		{ Pos = Vector3.new(-83.5, 0, -156), Type = "Birch" },
+		{ Pos = Vector3.new(-83.5, 0, -108), Type = "Birch" },
+		{ Pos = Vector3.new(-83.5, 0, 108), Type = "Birch" },
+		{ Pos = Vector3.new(-83.5, 0, 156), Type = "Birch" },
+		{ Pos = Vector3.new(-83.5, 0, 178), Type = "Spruce" },
+		-- Green divider alleys between the 3 cooperatives (Z = -66 and Z = +66)
+		{ Pos = Vector3.new(-58, 0, -66), Type = "Birch" },
+		{ Pos = Vector3.new(-18, 0, -66), Type = "Spruce" },
+		{ Pos = Vector3.new(22, 0, -66), Type = "Birch" },
+		{ Pos = Vector3.new(58, 0, -66), Type = "Spruce" },
+		{ Pos = Vector3.new(-54, 0, 66), Type = "Spruce" },
+		{ Pos = Vector3.new(-12, 0, 66), Type = "Birch" },
+		{ Pos = Vector3.new(28, 0, 66), Type = "Birch" },
+		{ Pos = Vector3.new(62, 0, 66), Type = "Spruce" },
+		-- East side forest flanking all 3 cooperatives
+		{ Pos = Vector3.new(90, 0, -158), Type = "Spruce" },
+		{ Pos = Vector3.new(92, 0, -110), Type = "Birch" },
 		{ Pos = Vector3.new(90, 0, -36), Type = "Birch" },
 		{ Pos = Vector3.new(92, 0, 0), Type = "Spruce" },
 		{ Pos = Vector3.new(90, 0, 36), Type = "Birch" },
-		{ Pos = Vector3.new(-122, 0, -72), Type = "Spruce" },
-		{ Pos = Vector3.new(-122, 0, 74), Type = "Birch" },
+		{ Pos = Vector3.new(92, 0, 110), Type = "Birch" },
+		{ Pos = Vector3.new(90, 0, 158), Type = "Spruce" },
+		-- West side across the connecting highway
+		{ Pos = Vector3.new(-124, 0, -150), Type = "Spruce" },
+		{ Pos = Vector3.new(-124, 0, -72), Type = "Spruce" },
+		{ Pos = Vector3.new(-124, 0, 74), Type = "Birch" },
+		{ Pos = Vector3.new(-124, 0, 150), Type = "Spruce" },
 		{ Pos = Vector3.new(-126, 0, -8), Type = "Birch" },
 		{ Pos = Vector3.new(-126, 0, 44), Type = "Spruce" },
-		{ Pos = Vector3.new(96, 0, -74), Type = "Spruce" },
-		{ Pos = Vector3.new(104, 0, -22), Type = "Birch" },
-		{ Pos = Vector3.new(104, 0, 22), Type = "Spruce" },
-		{ Pos = Vector3.new(96, 0, 74), Type = "Birch" },
-		{ Pos = Vector3.new(-66, 0, -82), Type = "Spruce" },
-		{ Pos = Vector3.new(28, 0, 82), Type = "Spruce" },
+		-- Outer north & south tree line beyond ГСК №2 and ГСК №3
+		{ Pos = Vector3.new(-52, 0, -206), Type = "Spruce" },
+		{ Pos = Vector3.new(12, 0, -208), Type = "Birch" },
+		{ Pos = Vector3.new(64, 0, -206), Type = "Spruce" },
+		{ Pos = Vector3.new(-48, 0, 206), Type = "Birch" },
+		{ Pos = Vector3.new(18, 0, 208), Type = "Spruce" },
+		{ Pos = Vector3.new(68, 0, 206), Type = "Birch" },
 	}
 
 	for idx, spec in treeSpecs do
@@ -201,18 +218,18 @@ end
 function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 	local bgFolder = BuildUtils.getOrCreateFolder(parent, "BackgroundBuildings")
 
-	-- Outer asphalt highway running past the West KPP gate
+	-- Outer asphalt connecting road running past all 3 ГСК entrances (Z = -245..+245)
 	BuildUtils.createPart({
 		Name = "OuterCityRoad",
-		Size = Vector3.new(26, 0.18, 360),
+		Size = Vector3.new(26, 0.18, 490),
 		Position = Vector3.new(-102, 0.04, 0),
 		Color = Color3.fromRGB(50, 52, 56),
 		Material = Enum.Material.Asphalt,
 		Parent = bgFolder,
 	})
 
-	-- Dashed highway lane divider
-	for zPos = -165, 165, 14 do
+	-- Dashed highway lane divider along the full connecting road
+	for zPos = -232, 232, 14 do
 		BuildUtils.createPart({
 			Name = "OuterRoadDash",
 			Size = Vector3.new(0.45, 0.02, 6.5),
@@ -225,16 +242,21 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		})
 	end
 
-	-- Highway concrete curbs (East curb splits around the ГСК driveway Z = -18..18)
+	-- Highway concrete curbs (East curb opens cleanly at all 3 ГСК driveways: Z = -132, 0, +132)
 	BuildUtils.createPart({
 		Name = "OuterRoadCurb_West",
-		Size = Vector3.new(0.55, 0.32, 360),
+		Size = Vector3.new(0.55, 0.32, 490),
 		Position = Vector3.new(-115.2, 0.16, 0),
 		Color = Color3.fromRGB(148, 146, 140),
 		Material = Enum.Material.Concrete,
 		Parent = bgFolder,
 	})
-	for _, span in { { -180, -18.2 }, { 18.2, 180 } } do
+	for _, span in {
+		{ -245, -150.2 },
+		{ -113.8, -18.2 },
+		{ 18.2, 113.8 },
+		{ 150.2, 245 },
+	} do
 		local len = span[2] - span[1]
 		BuildUtils.createPart({
 			Name = "OuterRoadCurb_East",
@@ -246,8 +268,8 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		})
 	end
 
-	-- Outer highway street lamps
-	for zPos = -105, 105, 42 do
+	-- Outer highway street lamps along the entire connecting corridor
+	for zPos = -210, 210, 42 do
 		BuildUtils.createVerticalCylinder(
 			"OuterLampPole",
 			0.26,
@@ -290,72 +312,94 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		})
 	end
 
-	-- 3 Stylized Winter Cars on the Outer Highway (with headlights & taillights)
+	-- 6 Animated Winter Traffic Cars on the Connecting Highway (driven smoothly by LivingWorldService)
+	local trafficFolder = BuildUtils.getOrCreateFolder(bgFolder, "AnimatedHighwayTraffic")
 	local highwayCars = {
-		{ Pos = Vector3.new(-107.5, 0.13, -58), DirZ = 1, Color = Color3.fromRGB(168, 52, 48) },
-		{ Pos = Vector3.new(-96.5, 0.13, -84), DirZ = -1, Color = Color3.fromRGB(54, 96, 146) },
-		{ Pos = Vector3.new(-107.5, 0.13, 56), DirZ = 1, Color = Color3.fromRGB(214, 218, 224) },
+		{ Pos = Vector3.new(-107.5, 0.13, -190), DirZ = 1, Speed = 24, Color = Color3.fromRGB(168, 52, 48) },
+		{ Pos = Vector3.new(-107.5, 0.13, -30), DirZ = 1, Speed = 22, Color = Color3.fromRGB(214, 218, 224) },
+		{ Pos = Vector3.new(-107.5, 0.13, 130), DirZ = 1, Speed = 26, Color = Color3.fromRGB(58, 92, 68) },
+		{ Pos = Vector3.new(-96.5, 0.13, -140), DirZ = -1, Speed = 25, Color = Color3.fromRGB(54, 96, 146) },
+		{ Pos = Vector3.new(-96.5, 0.13, 25), DirZ = -1, Speed = 21, Color = Color3.fromRGB(42, 46, 54) },
+		{ Pos = Vector3.new(-96.5, 0.13, 185), DirZ = -1, Speed = 23, Color = Color3.fromRGB(196, 152, 54) },
 	}
 	for idx, car in highwayCars do
 		local cPos = car.Pos
 		local dz = car.DirZ
-		BuildUtils.createPart({
-			Name = string.format("HighwayCarBody_%d", idx),
+		local carModel = Instance.new("Model")
+		carModel.Name = string.format("TrafficCar_%d", idx)
+		carModel:SetAttribute("DirZ", dz)
+		carModel:SetAttribute("Speed", car.Speed)
+		carModel:SetAttribute("LaneX", cPos.X)
+		carModel:SetAttribute("BaseY", cPos.Y)
+		carModel:SetAttribute("MinZ", -235)
+		carModel:SetAttribute("MaxZ", 235)
+
+		local body = BuildUtils.createPart({
+			Name = "Body",
 			Size = Vector3.new(5.2, 2.0, 11.4),
 			Position = cPos + Vector3.new(0, 1.4, 0),
 			Color = car.Color,
 			Material = Enum.Material.SmoothPlastic,
-			Parent = bgFolder,
+			CanCollide = false,
+			Parent = carModel,
 		})
+		carModel.PrimaryPart = body
+
 		BuildUtils.createPart({
-			Name = string.format("HighwayCarCabin_%d", idx),
+			Name = "Cabin",
 			Size = Vector3.new(4.6, 1.6, 6.2),
 			Position = cPos + Vector3.new(0, 3.2, -dz * 0.6),
 			Color = car.Color,
 			Material = Enum.Material.SmoothPlastic,
-			Parent = bgFolder,
+			CanCollide = false,
+			Parent = carModel,
 		})
 		BuildUtils.createPart({
-			Name = string.format("HighwayCarRoofSnow_%d", idx),
+			Name = "RoofSnow",
 			Size = Vector3.new(4.3, 0.22, 5.8),
 			Position = cPos + Vector3.new(0, 4.11, -dz * 0.6),
 			Color = Color3.fromRGB(208, 218, 232),
 			Material = Enum.Material.Snow,
 			CanCollide = false,
 			CastShadow = false,
-			Parent = bgFolder,
+			Parent = carModel,
 		})
 		for _, xWheel in { -2.4, 2.4 } do
 			for _, zWheel in { -3.5, 3.5 } do
 				BuildUtils.createCylinder({
-					Name = "HighwayCarWheel",
+					Name = "Wheel",
 					Size = Vector3.new(0.65, 1.9, 1.9),
 					Position = cPos + Vector3.new(xWheel, 0.95, zWheel),
 					Color = Color3.fromRGB(26, 28, 32),
 					Material = Enum.Material.Rubber,
-					Parent = bgFolder,
+					CanCollide = false,
+					Parent = carModel,
 				})
 			end
 			-- Headlights (front = +dz) and Taillights (rear = -dz)
 			BuildUtils.createPart({
-				Name = "HighwayCarHeadlight",
+				Name = "Headlight",
 				Size = Vector3.new(0.85, 0.45, 0.14),
 				Position = cPos + Vector3.new(xWheel * 0.72, 1.55, dz * 5.75),
 				Color = Color3.fromRGB(255, 244, 210),
 				Material = Enum.Material.Neon,
+				CanCollide = false,
 				CastShadow = false,
-				Parent = bgFolder,
+				Parent = carModel,
 			})
 			BuildUtils.createPart({
-				Name = "HighwayCarTaillight",
+				Name = "Taillight",
 				Size = Vector3.new(0.85, 0.45, 0.14),
 				Position = cPos + Vector3.new(xWheel * 0.72, 1.55, -dz * 5.75),
 				Color = Color3.fromRGB(255, 48, 42),
 				Material = Enum.Material.Neon,
+				CanCollide = false,
 				CastShadow = false,
-				Parent = bgFolder,
+				Parent = carModel,
 			})
 		end
+
+		carModel.Parent = trafficFolder
 	end
 
 	-- Roadside Tire Shop Pavilion ("ШИНОМОНТАЖ 24") across the highway

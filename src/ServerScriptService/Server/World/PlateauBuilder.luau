@@ -11,16 +11,18 @@ local BuildUtils = require(script.Parent.BuildUtils)
 
 local PlateauBuilder = {}
 
-local PLATEAU_SIZE = 460
+local PLATEAU_SIZE = 680
 local HALF_SIZE = PLATEAU_SIZE / 2
 local ROW_Z = 35
 local CUTOUT_HALF_X = 10.6
 local CUTOUT_HALF_Z = 14.6
 local GARAGE_X_CENTERS = { -48, -16, 16, 48 }
+local COOP_Z_OFFSETS = { -132, 0, 132 }
 
 local STREET_TOP_Y = 0.15
 
---- Builds a horizontal terrain layer (EarthBase or SnowSurface) with 8 garage basement cutouts.
+--- Builds a horizontal terrain layer (EarthBase or SnowSurface) with 24 garage basement cutouts
+--- across all 3 cooperatives (North Z=-132, Center Z=0, South Z=+132).
 local function buildLayerWithCooperativeCutouts(
 	parent: Instance,
 	prefix: string,
@@ -29,11 +31,6 @@ local function buildLayerWithCooperativeCutouts(
 	color: Color3,
 	material: Enum.Material
 )
-	local northRowMinZ = -ROW_Z - CUTOUT_HALF_Z
-	local northRowMaxZ = -ROW_Z + CUTOUT_HALF_Z
-	local southRowMinZ = ROW_Z - CUTOUT_HALF_Z
-	local southRowMaxZ = ROW_Z + CUTOUT_HALF_Z
-
 	local function addStrip(name: string, minX: number, maxX: number, minZ: number, maxZ: number)
 		local w = maxX - minX
 		local d = maxZ - minZ
@@ -50,10 +47,6 @@ local function buildLayerWithCooperativeCutouts(
 		})
 	end
 
-	addStrip("NorthOuter", -HALF_SIZE, HALF_SIZE, -HALF_SIZE, northRowMinZ)
-	addStrip("CenterStreetBand", -HALF_SIZE, HALF_SIZE, northRowMaxZ, southRowMinZ)
-	addStrip("SouthOuter", -HALF_SIZE, HALF_SIZE, southRowMaxZ, HALF_SIZE)
-
 	local xIntervals = {
 		{ -HALF_SIZE, GARAGE_X_CENTERS[1] - CUTOUT_HALF_X },
 		{ GARAGE_X_CENTERS[1] + CUTOUT_HALF_X, GARAGE_X_CENTERS[2] - CUTOUT_HALF_X },
@@ -62,16 +55,30 @@ local function buildLayerWithCooperativeCutouts(
 		{ GARAGE_X_CENTERS[4] + CUTOUT_HALF_X, HALF_SIZE },
 	}
 
-	for idx, span in xIntervals do
-		addStrip(string.format("NorthRowGap_%d", idx), span[1], span[2], northRowMinZ, northRowMaxZ)
-		addStrip(string.format("SouthRowGap_%d", idx), span[1], span[2], southRowMinZ, southRowMaxZ)
+	-- Sorted Z row centers across all 3 cooperatives: -167, -97, -35, +35, +97, +167
+	local rowZCenters: { number } = {}
+	for _, coopZ in COOP_Z_OFFSETS do
+		table.insert(rowZCenters, coopZ - ROW_Z)
+		table.insert(rowZCenters, coopZ + ROW_Z)
 	end
+
+	local prevZ = -HALF_SIZE
+	for rowIdx, rowCenterZ in rowZCenters do
+		local rowMinZ = rowCenterZ - CUTOUT_HALF_Z
+		local rowMaxZ = rowCenterZ + CUTOUT_HALF_Z
+		-- Solid full-width band between previous cutout row and this cutout row
+		addStrip(string.format("SolidBand_%d", rowIdx), -HALF_SIZE, HALF_SIZE, prevZ, rowMinZ)
+		-- Segmented gaps between the 4 garages along this row
+		for idx, span in xIntervals do
+			addStrip(string.format("Row%dGap_%d", rowIdx, idx), span[1], span[2], rowMinZ, rowMaxZ)
+		end
+		prevZ = rowMaxZ
+	end
+	addStrip("SouthOuter", -HALF_SIZE, HALF_SIZE, prevZ, HALF_SIZE)
 end
 
---- Adds winter street asphalt, snow-dusted curbs & shoulders, frozen puddles, manholes, and markings.
-local function buildDetailedStreet(parent: Instance)
-	local streetFolder = BuildUtils.getOrCreateFolder(parent, "StreetDetails")
-
+--- Builds the winter asphalt street for a single cooperative at `zOffset`.
+local function buildCoopStreetAtZ(parent: Instance, streetFolder: Folder, zOffset: number, coopTag: string)
 	local streetMinX = -88.8
 	local streetMaxX = 76
 	local streetWidthZ = 36
@@ -80,9 +87,9 @@ local function buildDetailedStreet(parent: Instance)
 
 	-- Main winter asphalt roadbed (top Y = 0.15)
 	BuildUtils.createPart({
-		Name = "CoopStreetAsphalt",
+		Name = "CoopStreetAsphalt_" .. coopTag,
 		Size = Vector3.new(streetLengthX, 0.2, streetWidthZ),
-		Position = Vector3.new(streetCenterX, 0.05, 0),
+		Position = Vector3.new(streetCenterX, 0.05, zOffset),
 		Color = Color3.fromRGB(62, 66, 72),
 		Material = Enum.Material.Asphalt,
 		Parent = parent,
@@ -91,9 +98,9 @@ local function buildDetailedStreet(parent: Instance)
 	-- Packed snow tracks along the road shoulders
 	for _, zOff in { -13.2, 13.2 } do
 		BuildUtils.createPart({
-			Name = "RoadSnowShoulder",
+			Name = "RoadSnowShoulder_" .. coopTag,
 			Size = Vector3.new(146, 0.04, 2.2),
-			Position = Vector3.new(-4, STREET_TOP_Y + 0.02, zOff),
+			Position = Vector3.new(-4, STREET_TOP_Y + 0.02, zOffset + zOff),
 			Color = Color3.fromRGB(198, 210, 226),
 			Material = Enum.Material.Snow,
 			CanCollide = false,
@@ -105,15 +112,38 @@ local function buildDetailedStreet(parent: Instance)
 	-- Lighter worn central tire tracks
 	for _, zOff in { -4.2, -1.6, 1.6, 4.2 } do
 		BuildUtils.createPart({
-			Name = "TireTrack",
+			Name = "TireTrack_" .. coopTag,
 			Size = Vector3.new(144, 0.02, 1.35),
-			Position = Vector3.new(-6, STREET_TOP_Y + 0.01, zOff),
+			Position = Vector3.new(-6, STREET_TOP_Y + 0.01, zOffset + zOff),
 			Color = Color3.fromRGB(50, 54, 60),
 			Material = Enum.Material.Asphalt,
 			CanCollide = false,
 			CastShadow = false,
 			Parent = streetFolder,
 		})
+	end
+
+	-- Dashed center line along the cooperative street
+	for xDash = -74, 58, 12 do
+		BuildUtils.createPart({
+			Name = "CoopStreetDash_" .. coopTag,
+			Size = Vector3.new(5.5, 0.02, 0.36),
+			Position = Vector3.new(xDash, STREET_TOP_Y + 0.012, zOffset),
+			Color = Color3.fromRGB(218, 222, 226),
+			Material = Enum.Material.Concrete,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = streetFolder,
+		})
+	end
+end
+
+--- Adds winter street asphalt, snow-dusted curbs & shoulders, frozen puddles, manholes, and markings.
+local function buildDetailedStreet(parent: Instance)
+	local streetFolder = BuildUtils.getOrCreateFolder(parent, "StreetDetails")
+
+	for idx, zOff in COOP_Z_OFFSETS do
+		buildCoopStreetAtZ(parent, streetFolder, zOff, tostring(idx))
 	end
 
 	-- Frozen icy patches (наледь / замёрзшие лужи)
@@ -366,28 +396,28 @@ local function buildWinterTerrainAndSnowdrifts(parent: Instance)
 		{ Pos = Vector3.new(68.0, 0.15, 16.4), Size = Vector3.new(9.5, 2.7, 5.0), Rot = -0.2 },
 		{ Pos = Vector3.new(73.8, 0.15, -7.2), Size = Vector3.new(4.6, 1.9, 4.2), Rot = 0.4 },
 		{ Pos = Vector3.new(73.8, 0.15, 7.6), Size = Vector3.new(4.4, 1.8, 4.0), Rot = -0.35 },
-		-- Large outer snowdrifts flanking KPP, highway & fence
+		-- Large outer snowdrifts flanking KPP, highway & outer north/south perimeter
 		{ Pos = Vector3.new(-84.5, 0.0, -24.0), Size = Vector3.new(12.0, 3.8, 13.0), Rot = 0.2 },
 		{ Pos = Vector3.new(-84.5, 0.0, 26.0), Size = Vector3.new(13.0, 4.0, 13.0), Rot = -0.15 },
 		{ Pos = Vector3.new(86.5, 0.0, -20.0), Size = Vector3.new(14.0, 4.2, 18.0), Rot = 0.1 },
 		{ Pos = Vector3.new(86.5, 0.0, 22.0), Size = Vector3.new(14.0, 4.2, 18.0), Rot = -0.18 },
-		{ Pos = Vector3.new(-38.0, 0.0, -64.0), Size = Vector3.new(16.0, 4.0, 10.0), Rot = 0.12 },
-		{ Pos = Vector3.new(34.0, 0.0, -64.0), Size = Vector3.new(18.0, 4.2, 11.0), Rot = -0.08 },
-		{ Pos = Vector3.new(-32.0, 0.0, 64.0), Size = Vector3.new(17.0, 4.0, 10.5), Rot = -0.14 },
-		{ Pos = Vector3.new(36.0, 0.0, 64.0), Size = Vector3.new(16.0, 4.2, 10.5), Rot = 0.16 },
+		{ Pos = Vector3.new(-38.0, 0.0, -198.0), Size = Vector3.new(16.0, 4.0, 10.0), Rot = 0.12 },
+		{ Pos = Vector3.new(34.0, 0.0, -198.0), Size = Vector3.new(18.0, 4.2, 11.0), Rot = -0.08 },
+		{ Pos = Vector3.new(-32.0, 0.0, 198.0), Size = Vector3.new(17.0, 4.0, 10.5), Rot = -0.14 },
+		{ Pos = Vector3.new(36.0, 0.0, 198.0), Size = Vector3.new(16.0, 4.2, 10.5), Rot = 0.16 },
 	}
 	for idx, sd in snowdrifts do
 		addSculptedSnowdrift(detailFolder, idx, sd.Pos, sd.Size, sd.Rot)
 	end
 
-	-- Surrounding snowy rolling hills on the outer plateau
+	-- Surrounding snowy rolling hills on the outer plateau (clear of all 3 cooperatives)
 	local hills = {
-		{ Pos = Vector3.new(-175, 4, -170), Size = Vector3.new(95, 16, 75), Rot = 0.2 },
-		{ Pos = Vector3.new(0, 5, -185), Size = Vector3.new(140, 18, 70), Rot = -0.05 },
-		{ Pos = Vector3.new(168, 4.5, -165), Size = Vector3.new(100, 17, 80), Rot = -0.3 },
-		{ Pos = Vector3.new(182, 5, 0), Size = Vector3.new(75, 18, 160), Rot = 0.1 },
-		{ Pos = Vector3.new(165, 4, 172), Size = Vector3.new(110, 15, 75), Rot = 0.25 },
-		{ Pos = Vector3.new(-20, 5.5, 185), Size = Vector3.new(150, 20, 70), Rot = 0.08 },
+		{ Pos = Vector3.new(-215, 4, -245), Size = Vector3.new(110, 16, 80), Rot = 0.2 },
+		{ Pos = Vector3.new(0, 5, -265), Size = Vector3.new(180, 18, 75), Rot = -0.05 },
+		{ Pos = Vector3.new(195, 4.5, -240), Size = Vector3.new(110, 17, 85), Rot = -0.3 },
+		{ Pos = Vector3.new(210, 5, 0), Size = Vector3.new(85, 18, 220), Rot = 0.1 },
+		{ Pos = Vector3.new(195, 4, 245), Size = Vector3.new(115, 15, 80), Rot = 0.25 },
+		{ Pos = Vector3.new(-20, 5.5, 268), Size = Vector3.new(180, 20, 75), Rot = 0.08 },
 		{ Pos = Vector3.new(-182, 4.5, 168), Size = Vector3.new(95, 16, 80), Rot = -0.2 },
 	}
 	for idx, h in hills do

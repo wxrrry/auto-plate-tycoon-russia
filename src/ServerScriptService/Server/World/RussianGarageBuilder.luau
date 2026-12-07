@@ -2345,6 +2345,15 @@ function RussianGarageBuilder.setOwner(model: Model, player: Player?)
 
 	RussianGarageBuilder.setSamplePlatesVisible(model, player == nil)
 
+	-- Toggle roof stove chimney smoke so occupied garages visibly puff cozy winter smoke
+	local chimneyCap = model:FindFirstChild("StoveChimneyCap")
+	if chimneyCap then
+		local smoke = chimneyCap:FindFirstChild("ChimneySmoke")
+		if smoke and smoke:IsA("ParticleEmitter") then
+			smoke.Enabled = (player ~= nil)
+		end
+	end
+
 	-- Enable/disable gate and computer ProximityPrompts based on ownership
 	local gateTrigger = model:FindFirstChild("GateTrigger")
 	if gateTrigger then
@@ -2687,6 +2696,67 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 	})
 end
 
+--- Adds a roof stove chimney ("буржуйка") with toggleable winter smoke and a parking anchor for the owner's car.
+local function buildRoofChimneyAndCarAnchor(model: Model, origin: Vector3)
+	local pipeBaseY = SLAB_TOP_Y + 9.2
+	local pipePos = origin + Vector3.new(-10.2, pipeBaseY + 1.5, -11.4)
+
+	BuildUtils.createVerticalCylinder(
+		"StoveChimneyPipe",
+		0.34,
+		3.6,
+		pipePos,
+		Color3.fromRGB(54, 58, 64),
+		Enum.Material.Metal,
+		model
+	)
+
+	local cap = BuildUtils.createVerticalCylinder(
+		"StoveChimneyCap",
+		0.52,
+		0.22,
+		pipePos + Vector3.new(0, 2.05, 0),
+		Color3.fromRGB(46, 50, 56),
+		Enum.Material.Metal,
+		model
+	)
+
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Name = "ChimneySmoke"
+	smoke.Enabled = false
+	smoke.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(224, 230, 238)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 198, 210)),
+	})
+	smoke.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.55),
+		NumberSequenceKeypoint.new(0.5, 1.55),
+		NumberSequenceKeypoint.new(1, 2.65),
+	})
+	smoke.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.72),
+		NumberSequenceKeypoint.new(0.35, 0.55),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	smoke.Lifetime = NumberRange.new(3.2, 4.8)
+	smoke.Rate = 4.5
+	smoke.Speed = NumberRange.new(1.6, 2.5)
+	smoke.SpreadAngle = Vector2.new(16, 16)
+	smoke.Acceleration = Vector3.new(0.7, 0.35, 0.25)
+	smoke.Parent = cap
+
+	-- Clean parking anchor beside the front apron (clear of gates & player spawn) for the owner's 3D showcase car
+	BuildUtils.createPart({
+		Name = "OwnerCarAnchor",
+		Size = Vector3.new(1, 0.2, 1),
+		CFrame = CFrame.new(origin + Vector3.new(9.6, 0.16, OUTER_DEPTH / 2 + 5.8)) * CFrame.Angles(0, math.rad(-14), 0),
+		Transparency = 1,
+		CanCollide = false,
+		CastShadow = false,
+		Parent = model,
+	})
+end
+
 --- Builds a complete Russian garage model and returns it.
 function RussianGarageBuilder.build(options: GarageOptions?): Model
 	local opts = options or {}
@@ -2711,6 +2781,7 @@ function RussianGarageBuilder.build(options: GarageOptions?): Model
 	buildSlabAndPit(model, localOrigin)
 	buildWalls(model, localOrigin)
 	buildRoof(model, localOrigin)
+	buildRoofChimneyAndCarAnchor(model, localOrigin)
 	buildSwingingGates(model, localOrigin, gateColor, worldCFrame)
 	buildFacadeDetails(model, localOrigin, garageNumber)
 	buildInteriorProps(model, localOrigin)
