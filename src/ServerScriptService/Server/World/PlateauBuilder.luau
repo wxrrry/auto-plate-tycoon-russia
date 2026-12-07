@@ -11,7 +11,7 @@ local BuildUtils = require(script.Parent.BuildUtils)
 
 local PlateauBuilder = {}
 
-local PLATEAU_SIZE = 680
+local PLATEAU_SIZE = 960
 local HALF_SIZE = PLATEAU_SIZE / 2
 local ROW_Z = 35
 local CUTOUT_HALF_X = 10.6
@@ -410,15 +410,16 @@ local function buildWinterTerrainAndSnowdrifts(parent: Instance)
 		addSculptedSnowdrift(detailFolder, idx, sd.Pos, sd.Size, sd.Rot)
 	end
 
-	-- Surrounding snowy rolling hills on the outer plateau (clear of all 3 cooperatives)
+	-- Surrounding snowy rolling hills on the far outer plateau (well beyond all 3 cooperatives & skyline)
 	local hills = {
-		{ Pos = Vector3.new(-215, 4, -245), Size = Vector3.new(110, 16, 80), Rot = 0.2 },
-		{ Pos = Vector3.new(0, 5, -265), Size = Vector3.new(180, 18, 75), Rot = -0.05 },
-		{ Pos = Vector3.new(195, 4.5, -240), Size = Vector3.new(110, 17, 85), Rot = -0.3 },
-		{ Pos = Vector3.new(210, 5, 0), Size = Vector3.new(85, 18, 220), Rot = 0.1 },
-		{ Pos = Vector3.new(195, 4, 245), Size = Vector3.new(115, 15, 80), Rot = 0.25 },
-		{ Pos = Vector3.new(-20, 5.5, 268), Size = Vector3.new(180, 20, 75), Rot = 0.08 },
-		{ Pos = Vector3.new(-182, 4.5, 168), Size = Vector3.new(95, 16, 80), Rot = -0.2 },
+		{ Pos = Vector3.new(-340, 6, -365), Size = Vector3.new(150, 22, 110), Rot = 0.2 },
+		{ Pos = Vector3.new(0, 7, -405), Size = Vector3.new(260, 24, 100), Rot = -0.05 },
+		{ Pos = Vector3.new(335, 6.5, -355), Size = Vector3.new(150, 22, 115), Rot = -0.3 },
+		{ Pos = Vector3.new(365, 7, 0), Size = Vector3.new(110, 24, 340), Rot = 0.1 },
+		{ Pos = Vector3.new(335, 6, 360), Size = Vector3.new(155, 20, 110), Rot = 0.25 },
+		{ Pos = Vector3.new(-20, 7.5, 405), Size = Vector3.new(260, 26, 105), Rot = 0.08 },
+		{ Pos = Vector3.new(-345, 6.5, 360), Size = Vector3.new(145, 22, 115), Rot = -0.2 },
+		{ Pos = Vector3.new(-375, 7, 0), Size = Vector3.new(110, 24, 340), Rot = -0.08 },
 	}
 	for idx, h in hills do
 		BuildUtils.createPart({

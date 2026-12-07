@@ -1007,15 +1007,16 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		end
 	end
 
-	-- Diverse surrounding Russian neighborhood skyline (Khrushchevkas, varied Panel houses, High-rise Towers)
+	-- Diverse surrounding Russian neighborhood skyline placed WELL OUTSIDE all 3 cooperatives
+	-- (Safe exclusion zone: X in [-135 .. +110], Z in [-215 .. +215] is 100% clear of background buildings!)
 	local buildings: { BuildingSpec } = {
-		-- North horizon (directly visible across the cooperative yard)
+		-- Far North horizon (behind ГСК №2 «КРАСНЫЙ МОТОР», Z <= -265)
 		{
-			Name = "BrickNorth_1",
+			Name = "BrickNorth_West",
 			Kind = "khrushchevka",
-			Center = Vector3.new(-60, 0, -112),
-			RotationY = math.rad(4),
-			Width = 60,
+			Center = Vector3.new(-128, 0, -278),
+			RotationY = math.rad(8),
+			Width = 58,
 			Depth = 20,
 			Floors = 5,
 			WallColor = Color3.fromRGB(142, 78, 66),
@@ -1024,36 +1025,49 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 			Seed = 11,
 		},
 		{
+			Name = "PanelNorth_MidWest",
+			Kind = "panel",
+			Center = Vector3.new(-52, 0, -288),
+			RotationY = math.rad(2),
+			Width = 72,
+			Depth = 24,
+			Floors = 12,
+			WallColor = Color3.fromRGB(168, 184, 198),
+			AccentColor = Color3.fromRGB(124, 146, 168),
+			ShopText = "АВТОЗАПЧАСТИ · ШИНЫ 24",
+			Seed = 17,
+		},
+		{
 			Name = "TowerNorth_Center",
 			Kind = "tower",
-			Center = Vector3.new(-4, 0, -132),
-			RotationY = math.rad(-2),
-			Width = 42,
-			Depth = 34,
-			Floors = 17,
-			WallColor = Color3.fromRGB(186, 182, 174),
-			AccentColor = Color3.fromRGB(64, 88, 118),
+			Center = Vector3.new(26, 0, -296),
+			RotationY = math.rad(-3),
+			Width = 44,
+			Depth = 36,
+			Floors = 18,
+			WallColor = Color3.fromRGB(190, 186, 178),
+			AccentColor = Color3.fromRGB(58, 86, 122),
 			ShopText = "БАНК · КОФЕ С СОБОЙ",
 			Seed = 23,
 		},
 		{
-			Name = "PanelNorth_2",
+			Name = "PanelNorth_East",
 			Kind = "panel",
-			Center = Vector3.new(54, 0, -118),
-			RotationY = math.rad(-6),
-			Width = 74,
+			Center = Vector3.new(106, 0, -282),
+			RotationY = math.rad(-10),
+			Width = 68,
 			Depth = 24,
-			Floors = 11,
-			WallColor = Color3.fromRGB(168, 184, 198),
-			AccentColor = Color3.fromRGB(142, 158, 174),
-			ShopText = "АВТОЗАПЧАСТИ · ШИНЫ 24",
+			Floors = 10,
+			WallColor = Color3.fromRGB(186, 174, 154),
+			AccentColor = Color3.fromRGB(148, 134, 114),
+			ShopText = "МЕБЕЛЬ · ХОЗТОВАРЫ",
 			Seed = 37,
 		},
 		{
-			Name = "BrickNorth_East",
+			Name = "BrickNorth_FarEast",
 			Kind = "khrushchevka",
-			Center = Vector3.new(120, 0, -104),
-			RotationY = math.rad(-18),
+			Center = Vector3.new(178, 0, -264),
+			RotationY = math.rad(-22),
 			Width = 54,
 			Depth = 20,
 			Floors = 5,
@@ -1063,25 +1077,25 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 			Seed = 41,
 		},
 
-		-- South horizon (rotated ~pi so shopfronts & porches face inward toward the ГСК)
+		-- Far South horizon (behind ГСК №3 «ПОЛЯРНЫЙ», Z >= +265, facing inward)
 		{
-			Name = "PanelSouth_1",
+			Name = "PanelSouth_West",
 			Kind = "panel",
-			Center = Vector3.new(-58, 0, 118),
-			RotationY = math.pi + math.rad(3),
+			Center = Vector3.new(-124, 0, 278),
+			RotationY = math.pi - math.rad(8),
 			Width = 66,
 			Depth = 24,
 			Floors = 10,
-			WallColor = Color3.fromRGB(166, 178, 168),
-			AccentColor = Color3.fromRGB(136, 152, 140),
-			ShopText = "АПТЕКА 24 · ХОЗТОВАРЫ",
+			WallColor = Color3.fromRGB(162, 178, 170),
+			AccentColor = Color3.fromRGB(122, 146, 136),
+			ShopText = "АПТЕКА 24 · ОПТИКА",
 			Seed = 53,
 		},
 		{
-			Name = "BrickSouth_Mid",
+			Name = "BrickSouth_MidWest",
 			Kind = "khrushchevka",
-			Center = Vector3.new(-2, 0, 108),
-			RotationY = math.pi,
+			Center = Vector3.new(-44, 0, 272),
+			RotationY = math.pi + math.rad(3),
 			Width = 60,
 			Depth = 20,
 			Floors = 5,
@@ -1091,80 +1105,132 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 			Seed = 67,
 		},
 		{
-			Name = "TowerSouth_East",
+			Name = "TowerSouth_Center",
 			Kind = "tower",
-			Center = Vector3.new(64, 0, 126),
-			RotationY = math.pi - math.rad(10),
-			Width = 40,
-			Depth = 32,
-			Floors = 15,
-			WallColor = Color3.fromRGB(178, 180, 186),
-			AccentColor = Color3.fromRGB(124, 86, 68),
-			ShopText = nil,
-			Seed = 79,
-		},
-		{
-			Name = "PanelSouth_Far",
-			Kind = "panel",
-			Center = Vector3.new(122, 0, 106),
-			RotationY = math.pi + math.rad(15),
-			Width = 62,
-			Depth = 24,
-			Floors = 9,
-			WallColor = Color3.fromRGB(184, 176, 164),
-			AccentColor = Color3.fromRGB(152, 144, 132),
-			ShopText = nil,
-			Seed = 83,
-		},
-
-		-- West horizon (beyond outer avenue, facing East toward the ГСК)
-		{
-			Name = "TowerWest_North",
-			Kind = "tower",
-			Center = Vector3.new(-152, 0, -56),
-			RotationY = math.pi / 2 + math.rad(6),
+			Center = Vector3.new(36, 0, 294),
+			RotationY = math.pi - math.rad(5),
 			Width = 42,
 			Depth = 34,
 			Floors = 16,
-			WallColor = Color3.fromRGB(174, 178, 184),
-			AccentColor = Color3.fromRGB(112, 54, 58),
+			WallColor = Color3.fromRGB(182, 184, 190),
+			AccentColor = Color3.fromRGB(124, 72, 62),
+			ShopText = "СПОРТТОВАРЫ · ЛЫЖИ",
+			Seed = 79,
+		},
+		{
+			Name = "PanelSouth_East",
+			Kind = "panel",
+			Center = Vector3.new(114, 0, 282),
+			RotationY = math.pi + math.rad(12),
+			Width = 64,
+			Depth = 24,
+			Floors = 11,
+			WallColor = Color3.fromRGB(178, 182, 194),
+			AccentColor = Color3.fromRGB(132, 142, 162),
+			ShopText = nil,
+			Seed = 83,
+		},
+		{
+			Name = "BrickSouth_FarEast",
+			Kind = "khrushchevka",
+			Center = Vector3.new(182, 0, 260),
+			RotationY = math.pi + math.rad(22),
+			Width = 54,
+			Depth = 20,
+			Floors = 5,
+			WallColor = Color3.fromRGB(168, 144, 112),
+			AccentColor = Color3.fromRGB(198, 190, 176),
+			ShopText = nil,
+			Seed = 89,
+		},
+
+		-- Far West horizon (well beyond the connecting highway X <= -185, facing East)
+		{
+			Name = "TowerWest_FarNorth",
+			Kind = "tower",
+			Center = Vector3.new(-202, 0, -186),
+			RotationY = math.pi / 2 + math.rad(5),
+			Width = 42,
+			Depth = 34,
+			Floors = 17,
+			WallColor = Color3.fromRGB(176, 180, 188),
+			AccentColor = Color3.fromRGB(116, 52, 56),
 			ShopText = nil,
 			Seed = 97,
 		},
 		{
+			Name = "BrickWest_North",
+			Kind = "khrushchevka",
+			Center = Vector3.new(-192, 0, -104),
+			RotationY = math.pi / 2 - math.rad(4),
+			Width = 58,
+			Depth = 20,
+			Floors = 5,
+			WallColor = Color3.fromRGB(152, 86, 70),
+			AccentColor = Color3.fromRGB(204, 196, 182),
+			ShopText = "АВТОМОЙКА · ДЕТЕЙЛИНГ",
+			Seed = 103,
+		},
+		{
 			Name = "PanelWest_Center",
 			Kind = "panel",
-			Center = Vector3.new(-146, 0, 10),
+			Center = Vector3.new(-196, 0, -16),
 			RotationY = math.pi / 2,
-			Width = 70,
+			Width = 72,
 			Depth = 24,
-			Floors = 9,
-			WallColor = Color3.fromRGB(168, 174, 182),
-			AccentColor = Color3.fromRGB(134, 146, 162),
+			Floors = 11,
+			WallColor = Color3.fromRGB(168, 176, 186),
+			AccentColor = Color3.fromRGB(128, 142, 162),
 			ShopText = "ШИНОМОНТАЖ · МАСЛА",
 			Seed = 109,
 		},
 		{
-			Name = "BrickWest_South",
-			Kind = "khrushchevka",
-			Center = Vector3.new(-142, 0, 74),
-			RotationY = math.pi / 2 - math.rad(8),
-			Width = 56,
-			Depth = 20,
-			Floors = 5,
-			WallColor = Color3.fromRGB(172, 148, 114),
-			AccentColor = Color3.fromRGB(208, 200, 186),
+			Name = "TowerWest_South",
+			Kind = "tower",
+			Center = Vector3.new(-204, 0, 82),
+			RotationY = math.pi / 2 - math.rad(6),
+			Width = 40,
+			Depth = 32,
+			Floors = 15,
+			WallColor = Color3.fromRGB(186, 182, 172),
+			AccentColor = Color3.fromRGB(54, 96, 118),
 			ShopText = nil,
+			Seed = 119,
+		},
+		{
+			Name = "PanelWest_FarSouth",
+			Kind = "panel",
+			Center = Vector3.new(-194, 0, 176),
+			RotationY = math.pi / 2 + math.rad(8),
+			Width = 66,
+			Depth = 24,
+			Floors = 9,
+			WallColor = Color3.fromRGB(172, 162, 148),
+			AccentColor = Color3.fromRGB(142, 132, 118),
+			ShopText = "ПРОДУКТЫ · ЧАЙ И КОФЕ",
 			Seed = 127,
 		},
 
-		-- East horizon (behind ShopKiosk & New Year Plaza, facing West toward the ГСК)
+		-- Far East horizon (well behind all 3 cooperatives X >= +168, facing West)
+		{
+			Name = "PanelEast_FarNorth",
+			Kind = "panel",
+			Center = Vector3.new(178, 0, -168),
+			RotationY = -math.pi / 2 - math.rad(6),
+			Width = 68,
+			Depth = 24,
+			Floors = 12,
+			WallColor = Color3.fromRGB(174, 186, 194),
+			AccentColor = Color3.fromRGB(130, 148, 162),
+			ShopText = nil,
+			Seed = 131,
+		},
 		{
 			Name = "BrickEast_North",
 			Kind = "khrushchevka",
-			Center = Vector3.new(128, 0, -44),
+			Center = Vector3.new(172, 0, -78),
 			RotationY = -math.pi / 2 - math.rad(4),
-			Width = 56,
+			Width = 58,
 			Depth = 20,
 			Floors = 5,
 			WallColor = Color3.fromRGB(146, 82, 68),
@@ -1175,28 +1241,41 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		{
 			Name = "TowerEast_Mid",
 			Kind = "tower",
-			Center = Vector3.new(146, 0, 18),
+			Center = Vector3.new(186, 0, 8),
 			RotationY = -math.pi / 2,
-			Width = 40,
-			Depth = 32,
-			Floors = 15,
+			Width = 44,
+			Depth = 34,
+			Floors = 18,
 			WallColor = Color3.fromRGB(186, 190, 194),
-			AccentColor = Color3.fromRGB(54, 96, 104),
+			AccentColor = Color3.fromRGB(52, 98, 108),
 			ShopText = nil,
 			Seed = 151,
 		},
 		{
 			Name = "PanelEast_South",
 			Kind = "panel",
-			Center = Vector3.new(130, 0, 72),
-			RotationY = -math.pi / 2 + math.rad(10),
-			Width = 60,
+			Center = Vector3.new(176, 0, 96),
+			RotationY = -math.pi / 2 + math.rad(6),
+			Width = 66,
 			Depth = 24,
 			Floors = 10,
-			WallColor = Color3.fromRGB(182, 178, 170),
-			AccentColor = Color3.fromRGB(148, 144, 136),
+			WallColor = Color3.fromRGB(184, 178, 166),
+			AccentColor = Color3.fromRGB(148, 140, 128),
 			ShopText = nil,
 			Seed = 163,
+		},
+		{
+			Name = "TowerEast_FarSouth",
+			Kind = "tower",
+			Center = Vector3.new(188, 0, 182),
+			RotationY = -math.pi / 2 + math.rad(10),
+			Width = 40,
+			Depth = 32,
+			Floors = 14,
+			WallColor = Color3.fromRGB(172, 180, 188),
+			AccentColor = Color3.fromRGB(88, 66, 118),
+			ShopText = nil,
+			Seed = 173,
 		},
 	}
 
@@ -1204,11 +1283,12 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		buildArchitecturalHouse(spec)
 	end
 
-	-- Boiler plant hall (здание котельной) beside the tall striped ТЭЦ chimney
+	-- Boiler plant hall (здание котельной) beside the tall striped ТЭЦ chimney (far NE)
+	local boilerPos = Vector3.new(236, 0, -238)
 	BuildUtils.createPart({
 		Name = "BoilerPlant_Hall",
 		Size = Vector3.new(28, 15, 18),
-		Position = Vector3.new(152, 7.5, -108),
+		Position = boilerPos + Vector3.new(0, 7.5, 0),
 		Color = Color3.fromRGB(108, 72, 64),
 		Material = Enum.Material.Brick,
 		Parent = bgFolder,
@@ -1216,7 +1296,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 	BuildUtils.createPart({
 		Name = "BoilerPlant_RoofSnow",
 		Size = Vector3.new(28.6, 0.7, 18.6),
-		Position = Vector3.new(152, 15.35, -108),
+		Position = boilerPos + Vector3.new(0, 15.35, 0),
 		Color = Color3.fromRGB(204, 214, 228),
 		Material = Enum.Material.Snow,
 		CanCollide = false,
@@ -1227,7 +1307,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		BuildUtils.createPart({
 			Name = "BoilerPlant_Window",
 			Size = Vector3.new(3.6, 5.2, 0.2),
-			Position = Vector3.new(152 + w, 8.2, -98.9),
+			Position = boilerPos + Vector3.new(w, 8.2, 9.1),
 			Color = Color3.fromRGB(255, 204, 118),
 			Material = Enum.Material.Neon,
 			CastShadow = false,
@@ -1236,7 +1316,7 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 	end
 
 	-- Distant industrial boiler chimney (ТЭЦ / труба котельной) with rising winter steam
-	local chimneyPos = Vector3.new(165, 0, -108)
+	local chimneyPos = boilerPos + Vector3.new(18, 0, 0)
 	local topPart: Part? = nil
 	for seg = 1, 5 do
 		local isRed = (seg % 2 == 0)
@@ -1282,6 +1362,39 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		})
 		steam.Parent = steamEmitter
 	end
+
+	-- Distant landmark TV / Radio tower on far SE horizon with glowing red aviation beacons
+	local tvPos = Vector3.new(252, 0, 265)
+	for tier = 1, 4 do
+		local tierH = 34
+		local tierR = 4.4 - (tier - 1) * 0.85
+		BuildUtils.createVerticalCylinder(
+			string.format("TvTowerSeg_%d", tier),
+			tierR,
+			tierH,
+			tvPos + Vector3.new(0, (tier - 0.5) * tierH, 0),
+			if tier % 2 == 1 then Color3.fromRGB(218, 222, 228) else Color3.fromRGB(194, 52, 46),
+			Enum.Material.Metal,
+			bgFolder
+		)
+	end
+	BuildUtils.createPart({
+		Name = "TvTowerDeck",
+		Size = Vector3.new(14, 4.5, 14),
+		Position = tvPos + Vector3.new(0, 96, 0),
+		Color = Color3.fromRGB(58, 72, 94),
+		Material = Enum.Material.Metal,
+		Parent = bgFolder,
+	})
+	BuildUtils.createPart({
+		Name = "TvTowerBeacon",
+		Size = Vector3.new(2.2, 2.2, 2.2),
+		Position = tvPos + Vector3.new(0, 138, 0),
+		Color = Color3.fromRGB(255, 42, 42),
+		Material = Enum.Material.Neon,
+		CastShadow = false,
+		Parent = bgFolder,
+	})
 end
 
 return CityAndNatureBuilder

@@ -229,7 +229,7 @@ local function buildCommunityNoticeBoard(parent: Instance)
 		{ Pos = UDim2.fromOffset(16, 58), Size = UDim2.fromOffset(252, 108), Col = Color3.fromRGB(252, 246, 208), Text = "КУПЛЮ А 777 АА 77\nДОРОГО! Звонить в бокс 47\nспросить Петровича." },
 		{ Pos = UDim2.fromOffset(290, 58), Size = UDim2.fromOffset(252, 108), Col = Color3.fromRGB(236, 244, 252), Text = "ПРОДАМ ГАРАЖ В ГСК №2\nЯма сухая, буржуйка греет,\nполки на 125 номеров!" },
 		{ Pos = UDim2.fromOffset(16, 182), Size = UDim2.fromOffset(252, 108), Col = Color3.fromRGB(240, 252, 232), Text = "МЕНЯЮ 3 БАНКИ ОГУРЦОВ\nиз подвала на красивую\nсерию АМР или ЕКХ." },
-		{ Pos = UDim2.fromOffset(290, 182), Size = UDim2.fromOffset(252, 108), Col = Color3.fromRGB(254, 238, 236), Text = "ВНИМАНИЕ!\nОткрыта дорога в ГСК №2\n«УДАЧА» и ГСК №3 «СЕВЕР»!" },
+		{ Pos = UDim2.fromOffset(290, 182), Size = UDim2.fromOffset(252, 108), Col = Color3.fromRGB(254, 238, 236), Text = "ВНИМАНИЕ!\nОткрыта дорога в ГСК «КРАСНЫЙ\nМОТОР» и ГСК «ПОЛЯРНЫЙ»!" },
 	}
 	for idx, n in notes do
 		local paper = Instance.new("TextLabel")
@@ -412,8 +412,8 @@ end
 local function buildHighwayDirectionSigns(parent: Instance)
 	local folder = BuildUtils.getOrCreateFolder(parent, "HighwayDirectionSigns")
 	local specs = {
-		{ Pos = Vector3.new(-87.2, 0.15, -66), Text = "ГСК №2 «УДАЧА» (53–60)  |  ГСК №1 (45–52)" },
-		{ Pos = Vector3.new(-87.2, 0.15, 66), Text = "ГСК №1 (45–52)  |  ГСК №3 «СЕВЕР» (61–68)" },
+		{ Pos = Vector3.new(-87.2, 0.15, -66), Text = "ГСК «КРАСНЫЙ МОТОР» (53–60)  |  ГСК «АВТОЛЮБИТЕЛЬ» (45–52)" },
+		{ Pos = Vector3.new(-87.2, 0.15, 66), Text = "ГСК «АВТОЛЮБИТЕЛЬ» (45–52)  |  ГСК «ПОЛЯРНЫЙ» (61–68)" },
 	}
 	for idx, spec in specs do
 		BuildUtils.createVerticalCylinder(

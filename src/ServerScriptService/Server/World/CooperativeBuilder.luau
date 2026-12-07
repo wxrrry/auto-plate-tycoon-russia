@@ -2330,22 +2330,36 @@ local function buildFlyingNewYearSkyObjects(parent: Instance)
 	end)
 end
 
---- Builds a satellite 8-garage cooperative (ГСК №2 «УДАЧА» or ГСК №3 «СЕВЕР») at `zCenter`
---- connected directly to the main west highway, complete with perimeter fence, KPP arch,
---- guard booth, animated barrier arm, street lights, and 8 garages.
+type SatelliteCoopTheme = {
+	title: string,
+	archColor: Color3,
+	signBg: Color3,
+	signBorder: Color3,
+	fenceColor: Color3,
+	boothColor: Color3,
+	boothMaterial: Enum.Material,
+	boothRoofColor: Color3,
+	lampPoleColor: Color3,
+	lampGlowColor: Color3,
+	treeOrnamentColor: Color3,
+	hasSnowman: boolean,
+	gatePalette: { Color3 },
+}
+
+--- Builds a themed satellite 8-garage cooperative at `zCenter` connected directly to the west highway,
+--- complete with custom-styled fence, KPP arch, guard booth, animated barrier arm, themed lamps,
+--- courtyard benches, festive spruce centerpiece, and 8 garages with distinct gate colors.
 local function buildSatelliteCooperative(
 	coopFolder: Folder,
 	zCenter: number,
 	coopIdx: number,
-	signTitle: string,
+	theme: SatelliteCoopTheme,
 	startGarageNumber: number,
 	garages: { Model }
 )
 	local satFolder = BuildUtils.getOrCreateFolder(coopFolder, string.format("SatelliteCoop_%d", coopIdx))
 	local barriersFolder = BuildUtils.getOrCreateFolder(coopFolder, "AnimatedKppBarriers")
 
-	local fenceColor = Color3.fromRGB(148, 146, 140)
-	local postColor = Color3.fromRGB(122, 120, 114)
 	local fenceH = 7.5
 
 	local function addFenceWall(name: string, p1: Vector3, p2: Vector3)
@@ -2357,8 +2371,18 @@ local function buildSatelliteCooperative(
 			Name = name,
 			Size = Vector3.new(0.45, fenceH, len),
 			CFrame = look * CFrame.new(0, fenceH / 2, 0),
-			Color = fenceColor,
+			Color = theme.fenceColor,
 			Material = Enum.Material.Concrete,
+			Parent = satFolder,
+		})
+		BuildUtils.createPart({
+			Name = name .. "_AccentStripe",
+			Size = Vector3.new(0.50, 0.42, len),
+			CFrame = look * CFrame.new(0, fenceH - 0.85, 0),
+			Color = theme.archColor,
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CastShadow = false,
 			Parent = satFolder,
 		})
 		BuildUtils.createPart({
@@ -2379,30 +2403,30 @@ local function buildSatelliteCooperative(
 	addFenceWall("FenceWestNorth", Vector3.new(-78, 0, zCenter - 58), Vector3.new(-78, 0, zCenter - 10))
 	addFenceWall("FenceWestSouth", Vector3.new(-78, 0, zCenter + 10), Vector3.new(-78, 0, zCenter + 58))
 
-	-- KPP Arch + sign for this satellite cooperative
+	-- Themed KPP Arch + sign for this satellite cooperative
 	for _, zOff in { -10.7, 10.7 } do
 		BuildUtils.createPart({
 			Name = "ArchPillar",
-			Size = Vector3.new(1.1, 13.6, 1.1),
-			Position = Vector3.new(-78, 6.8, zCenter + zOff),
-			Color = Color3.fromRGB(54, 58, 64),
+			Size = Vector3.new(1.15, 13.8, 1.15),
+			Position = Vector3.new(-78, 6.9, zCenter + zOff),
+			Color = theme.archColor,
 			Material = Enum.Material.Metal,
 			Parent = satFolder,
 		})
 	end
 	BuildUtils.createPart({
 		Name = "ArchCrossBeam",
-		Size = Vector3.new(1.1, 0.6, 22.5),
-		Position = Vector3.new(-78, 13.9, zCenter),
-		Color = Color3.fromRGB(54, 58, 64),
+		Size = Vector3.new(1.15, 0.65, 22.6),
+		Position = Vector3.new(-78, 14.0, zCenter),
+		Color = theme.archColor,
 		Material = Enum.Material.Metal,
 		Parent = satFolder,
 	})
 	local signBoard = BuildUtils.createPart({
 		Name = "CoopSignBoard",
-		Size = Vector3.new(0.7, 2.8, 19.6),
+		Size = Vector3.new(0.7, 2.9, 19.8),
 		Position = Vector3.new(-78, 12.0, zCenter),
-		Color = Color3.fromRGB(32, 68, 122),
+		Color = theme.signBg,
 		Material = Enum.Material.Metal,
 		Parent = satFolder,
 	})
@@ -2410,28 +2434,37 @@ local function buildSatelliteCooperative(
 		BuildUtils.attachSignGui(
 			signBoard,
 			face,
-			signTitle,
-			Color3.fromRGB(28, 62, 114),
-			Color3.fromRGB(242, 244, 248),
-			Color3.fromRGB(230, 234, 240),
-			Vector2.new(680, 100)
+			theme.title,
+			theme.signBg,
+			Color3.fromRGB(246, 248, 252),
+			theme.signBorder,
+			Vector2.new(720, 104)
 		)
 	end
 
-	-- Compact KPP Guard Booth
+	-- Themed KPP Guard Booth
 	BuildUtils.createPart({
 		Name = "GuardBooth",
-		Size = Vector3.new(4.8, 5.2, 4.4),
-		Position = Vector3.new(-73.5, 2.6, zCenter - 13.5),
-		Color = Color3.fromRGB(168, 162, 150),
-		Material = Enum.Material.Concrete,
+		Size = Vector3.new(5.0, 5.4, 4.6),
+		Position = Vector3.new(-73.5, 2.7, zCenter - 13.5),
+		Color = theme.boothColor,
+		Material = theme.boothMaterial,
+		Parent = satFolder,
+	})
+	BuildUtils.createPart({
+		Name = "GuardBoothWindow",
+		Size = Vector3.new(0.2, 1.8, 2.6),
+		Position = Vector3.new(-76.02, 3.2, zCenter - 13.5),
+		Color = Color3.fromRGB(255, 224, 158),
+		Material = Enum.Material.Neon,
+		CastShadow = false,
 		Parent = satFolder,
 	})
 	BuildUtils.createPart({
 		Name = "GuardBoothRoof",
-		Size = Vector3.new(5.6, 0.5, 5.2),
-		Position = Vector3.new(-73.5, 5.45, zCenter - 13.5),
-		Color = Color3.fromRGB(64, 72, 82),
+		Size = Vector3.new(5.8, 0.55, 5.4),
+		Position = Vector3.new(-73.5, 5.65, zCenter - 13.5),
+		Color = theme.boothRoofColor,
 		Material = Enum.Material.Metal,
 		Parent = satFolder,
 	})
@@ -2441,7 +2474,7 @@ local function buildSatelliteCooperative(
 		Name = "BarrierPost",
 		Size = Vector3.new(0.85, 3.4, 0.85),
 		Position = Vector3.new(-75, 1.7, zCenter - 9.0),
-		Color = Color3.fromRGB(214, 152, 32),
+		Color = theme.signBorder,
 		Material = Enum.Material.Metal,
 		Parent = satFolder,
 	})
@@ -2478,7 +2511,7 @@ local function buildSatelliteCooperative(
 	end
 	barrierModel.Parent = barriersFolder
 
-	-- Street lamps along the satellite cooperative central street
+	-- Themed street lamps along the satellite cooperative central street
 	for _, xLamp in { -56, -16, 24, 60 } do
 		for _, zSign in { -1, 1 } do
 			BuildUtils.createVerticalCylinder(
@@ -2486,15 +2519,15 @@ local function buildSatelliteCooperative(
 				0.22,
 				14.0,
 				Vector3.new(xLamp, 7.0, zCenter + zSign * 14.5),
-				DARK_STEEL_COLOR,
+				theme.lampPoleColor,
 				Enum.Material.Metal,
 				satFolder
 			)
 			BuildUtils.createPart({
 				Name = "SatLampHead",
-				Size = Vector3.new(1.1, 0.22, 0.65),
+				Size = Vector3.new(1.15, 0.24, 0.68),
 				Position = Vector3.new(xLamp, 13.8, zCenter + zSign * 13.2),
-				Color = Color3.fromRGB(255, 230, 178),
+				Color = theme.lampGlowColor,
 				Material = Enum.Material.Neon,
 				CanCollide = false,
 				CastShadow = false,
@@ -2503,30 +2536,111 @@ local function buildSatelliteCooperative(
 		end
 	end
 
-	-- 8 Garages in 2 opposing rows
+	-- Themed courtyard benches flanking the inner avenue
+	for _, xBench in { -34, 34 } do
+		BuildUtils.createPart({
+			Name = "SatBenchSeat",
+			Size = Vector3.new(4.2, 0.24, 1.3),
+			Position = Vector3.new(xBench, 1.2, zCenter - 15.6),
+			Color = theme.boothRoofColor,
+			Material = Enum.Material.Wood,
+			Parent = satFolder,
+		})
+		BuildUtils.createPart({
+			Name = "SatBenchBack",
+			Size = Vector3.new(4.2, 1.1, 0.2),
+			Position = Vector3.new(xBench, 1.85, zCenter - 16.2),
+			Color = theme.boothRoofColor,
+			Material = Enum.Material.Wood,
+			Parent = satFolder,
+		})
+	end
+
+	-- Themed courtyard festive spruce tree near the east plaza (clear of overpass at X=66)
+	local treeBase = Vector3.new(54, 0.15, zCenter)
+	BuildUtils.createVerticalCylinder(
+		"SatTreeTrunk",
+		0.55,
+		3.0,
+		treeBase + Vector3.new(0, 1.5, 0),
+		Color3.fromRGB(86, 56, 36),
+		Enum.Material.Wood,
+		satFolder
+	)
+	for tier = 1, 4 do
+		local tierSize = 6.2 - (tier - 1) * 1.25
+		local tierY = 3.1 + (tier - 1) * 1.9
+		BuildUtils.createPart({
+			Name = string.format("SatTreeTier_%d", tier),
+			Size = Vector3.new(tierSize, 1.8, tierSize),
+			CFrame = CFrame.new(treeBase + Vector3.new(0, tierY, 0)) * CFrame.Angles(0, math.rad(tier * 24), 0),
+			Color = Color3.fromRGB(28, 76, 48),
+			Material = Enum.Material.LeafyGrass,
+			CanCollide = false,
+			Parent = satFolder,
+		})
+		BuildUtils.createPart({
+			Name = string.format("SatTreeGlow_%d", tier),
+			Size = Vector3.new(tierSize + 0.14, 0.2, tierSize + 0.14),
+			CFrame = CFrame.new(treeBase + Vector3.new(0, tierY - 0.4, 0)) * CFrame.Angles(0, math.rad(tier * 24), 0),
+			Color = theme.treeOrnamentColor,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = satFolder,
+		})
+	end
+	BuildUtils.createPart({
+		Name = "SatTreeStar",
+		Size = Vector3.new(1.1, 1.1, 1.1),
+		CFrame = CFrame.new(treeBase + Vector3.new(0, 10.6, 0)) * CFrame.Angles(0, math.rad(45), math.rad(45)),
+		Color = theme.treeOrnamentColor,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CastShadow = false,
+		Parent = satFolder,
+	})
+
+	-- Bonus polar snowman for ГСК №3 «ПОЛЯРНЫЙ»
+	if theme.hasSnowman then
+		local smPos = Vector3.new(54, 0.15, zCenter + 6.5)
+		local radii = { { y = 1.1, r = 2.2 }, { y = 2.8, r = 1.6 }, { y = 4.1, r = 1.1 } }
+		for idx, b in radii do
+			BuildUtils.createBall({
+				Name = string.format("PolarSnowman_%d", idx),
+				Size = Vector3.new(b.r, b.r, b.r),
+				Position = smPos + Vector3.new(0, b.y, 0),
+				Color = Color3.fromRGB(236, 242, 250),
+				Material = Enum.Material.Snow,
+				Parent = satFolder,
+			})
+		end
+	end
+
+	-- 8 Garages in 2 opposing rows with themed gate palette
 	local garageNumber = startGarageNumber
-	local paletteIndex = (coopIdx - 1) * 2
+	local paletteIndex = 0
 	for _, xPos in GARAGE_X_CENTERS do
-		paletteIndex = (paletteIndex % #GATE_PALETTE) + 1
+		paletteIndex = (paletteIndex % #theme.gatePalette) + 1
 		local garage = RussianGarageBuilder.build({
 			Name = string.format("Garage_%d", garageNumber),
 			Origin = Vector3.new(xPos, 0, zCenter - ROW_Z_OFFSET),
 			RotationY = 0,
 			GarageNumber = tostring(garageNumber),
-			GateColor = GATE_PALETTE[paletteIndex],
+			GateColor = theme.gatePalette[paletteIndex],
 			Parent = coopFolder,
 		})
 		table.insert(garages, garage)
 		garageNumber += 1
 	end
 	for _, xPos in GARAGE_X_CENTERS do
-		paletteIndex = (paletteIndex % #GATE_PALETTE) + 1
+		paletteIndex = (paletteIndex % #theme.gatePalette) + 1
 		local garage = RussianGarageBuilder.build({
 			Name = string.format("Garage_%d", garageNumber),
 			Origin = Vector3.new(xPos, 0, zCenter + ROW_Z_OFFSET),
 			RotationY = math.pi,
 			GarageNumber = tostring(garageNumber),
-			GateColor = GATE_PALETTE[paletteIndex],
+			GateColor = theme.gatePalette[paletteIndex],
 			Parent = coopFolder,
 		})
 		table.insert(garages, garage)
@@ -2563,7 +2677,7 @@ function CooperativeBuilder.build(parent: Instance?): { Model }
 	local garageNumber = 45
 	local paletteIndex = 0
 
-	-- Cooperative 1 (Center, Z = 0): Boxes 45..52
+	-- Cooperative 1 (Center, Z = 0): ГСК №1 «АВТОЛЮБИТЕЛЬ» · Boxes 45..52
 	for _, xPos in GARAGE_X_CENTERS do
 		paletteIndex += 1
 		local garage = RussianGarageBuilder.build({
@@ -2591,11 +2705,57 @@ function CooperativeBuilder.build(parent: Instance?): { Model }
 		garageNumber += 1
 	end
 
-	-- Cooperative 2 (North, Z = -132): Boxes 53..60
-	buildSatelliteCooperative(coopFolder, -132, 2, "ГСК «УДАЧА»  ·  БОКСЫ 53–60", 53, garages)
+	-- Cooperative 2 (North, Z = -132): ГСК №2 «КРАСНЫЙ МОТОР» (Industrial crimson & amber theme)
+	buildSatelliteCooperative(coopFolder, -132, 2, {
+		title = "ГСК «КРАСНЫЙ МОТОР»  ·  БОКСЫ 53–60",
+		archColor = Color3.fromRGB(134, 42, 42),
+		signBg = Color3.fromRGB(112, 30, 32),
+		signBorder = Color3.fromRGB(245, 190, 48),
+		fenceColor = Color3.fromRGB(154, 138, 130),
+		boothColor = Color3.fromRGB(142, 74, 58),
+		boothMaterial = Enum.Material.Brick,
+		boothRoofColor = Color3.fromRGB(118, 36, 36),
+		lampPoleColor = Color3.fromRGB(88, 36, 36),
+		lampGlowColor = Color3.fromRGB(255, 198, 112),
+		treeOrnamentColor = Color3.fromRGB(255, 186, 56),
+		hasSnowman = false,
+		gatePalette = {
+			Color3.fromRGB(136, 46, 44),
+			Color3.fromRGB(112, 64, 48),
+			Color3.fromRGB(72, 66, 64),
+			Color3.fromRGB(152, 82, 46),
+			Color3.fromRGB(98, 42, 46),
+			Color3.fromRGB(86, 76, 62),
+			Color3.fromRGB(128, 52, 48),
+			Color3.fromRGB(64, 58, 60),
+		},
+	}, 53, garages)
 
-	-- Cooperative 3 (South, Z = +132): Boxes 61..68
-	buildSatelliteCooperative(coopFolder, 132, 3, "ГСК «СЕВЕР»  ·  БОКСЫ 61–68", 61, garages)
+	-- Cooperative 3 (South, Z = +132): ГСК №3 «ПОЛЯРНЫЙ» (Arctic teal & ice-blue theme)
+	buildSatelliteCooperative(coopFolder, 132, 3, {
+		title = "ГСК «ПОЛЯРНЫЙ»  ·  БОКСЫ 61–68",
+		archColor = Color3.fromRGB(32, 92, 116),
+		signBg = Color3.fromRGB(20, 68, 96),
+		signBorder = Color3.fromRGB(168, 224, 248),
+		fenceColor = Color3.fromRGB(142, 152, 162),
+		boothColor = Color3.fromRGB(206, 220, 232),
+		boothMaterial = Enum.Material.Concrete,
+		boothRoofColor = Color3.fromRGB(34, 86, 112),
+		lampPoleColor = Color3.fromRGB(44, 72, 94),
+		lampGlowColor = Color3.fromRGB(186, 230, 255),
+		treeOrnamentColor = Color3.fromRGB(118, 212, 255),
+		hasSnowman = true,
+		gatePalette = {
+			Color3.fromRGB(42, 102, 126),
+			Color3.fromRGB(48, 116, 102),
+			Color3.fromRGB(64, 88, 124),
+			Color3.fromRGB(108, 126, 142),
+			Color3.fromRGB(38, 86, 114),
+			Color3.fromRGB(58, 108, 96),
+			Color3.fromRGB(76, 104, 136),
+			Color3.fromRGB(92, 118, 128),
+		},
+	}, 61, garages)
 
 	return garages
 end
