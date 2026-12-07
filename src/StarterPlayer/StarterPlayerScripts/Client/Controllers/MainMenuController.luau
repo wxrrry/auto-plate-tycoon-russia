@@ -247,7 +247,7 @@ function MainMenuController.init()
 		smoothMouseX += (targetMouseX - smoothMouseX) * lerpFactor
 		smoothMouseY += (targetMouseY - smoothMouseY) * lerpFactor
 
-		stage.update(elapsed, transitionAlpha)
+		stage.update(elapsed, transitionAlpha, smoothMouseX, smoothMouseY)
 
 		cam.CameraType = Enum.CameraType.Scriptable
 		cam.FieldOfView = MENU_FOV - transitionAlpha * 6

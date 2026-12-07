@@ -20,7 +20,7 @@ local PlateModelBuilder = require(PlatesFolder:WaitForChild("PlateModelBuilder",
 
 export type StageHandle = {
 	getCameraCFrame: (elapsed: number, mouseNormX: number, mouseNormY: number, transitionAlpha: number) -> CFrame,
-	update: (elapsed: number, transitionAlpha: number) -> (),
+	update: (elapsed: number, transitionAlpha: number, mouseNormX: number?, mouseNormY: number?) -> (),
 	destroy: () -> (),
 }
 
@@ -412,6 +412,83 @@ type ArmJointSpec = {
 	c1Inv: CFrame,
 }
 
+type PivotJointSpec = {
+	part0: BasePart,
+	part1: BasePart,
+	pivotInPart0: Vector3,
+	restChildRelToPivot: CFrame,
+}
+
+type AccessoryFollow = {
+	handle: BasePart,
+	parentPart: BasePart,
+	relCF: CFrame,
+}
+
+--- Captures a mathematically exact identity-preserving pivot joint AFTER Roblox has settled the rig.
+--- At zero rotation, `part1.CFrame` equals its exact rest world CFrame (works identically on R15 & R6!).
+local function capturePivotJoint(motor: Motor6D?): PivotJointSpec?
+	if not motor or not motor.Part0 or not motor.Part1 then
+		return nil
+	end
+	local p0 = motor.Part0
+	local p1 = motor.Part1
+	local pivotInPart0 = motor.C0.Position
+	local pivotWorldCF = p0.CFrame * CFrame.new(pivotInPart0)
+	local restChildRelToPivot = pivotWorldCF:ToObjectSpace(p1.CFrame)
+	p1.Anchored = true
+	return {
+		part0 = p0,
+		part1 = p1,
+		pivotInPart0 = pivotInPart0,
+		restChildRelToPivot = restChildRelToPivot,
+	}
+end
+
+local function applyPivotJoint(spec: PivotJointSpec?, rotOffset: CFrame)
+	if not spec then
+		return
+	end
+	spec.part1.CFrame = spec.part0.CFrame * CFrame.new(spec.pivotInPart0) * rotOffset * spec.restChildRelToPivot
+end
+
+--- Captures every Accessory Handle welded to Head or UpperTorso/Torso so hats, hair, and glasses follow 1:1.
+local function captureAccessories(avatar: Model): { AccessoryFollow }
+	local follows: { AccessoryFollow } = {}
+	for _, acc in avatar:GetChildren() do
+		if acc:IsA("Accessory") then
+			local handle = acc:FindFirstChild("Handle")
+			if handle and handle:IsA("BasePart") then
+				local weld = handle:FindFirstChildOfClass("Weld")
+				local attachPart: BasePart? = nil
+				if weld then
+					if weld.Part0 == handle and weld.Part1 then
+						attachPart = weld.Part1
+					elseif weld.Part1 == handle and weld.Part0 then
+						attachPart = weld.Part0
+					end
+				end
+				if not attachPart then
+					local head = avatar:FindFirstChild("Head")
+					if head and head:IsA("BasePart") then
+						attachPart = head
+					end
+				end
+				if attachPart then
+					local relCF = attachPart.CFrame:ToObjectSpace(handle.CFrame)
+					handle.Anchored = true
+					table.insert(follows, {
+						handle = handle,
+						parentPart = attachPart,
+						relCF = relCF,
+					})
+				end
+			end
+		end
+	end
+	return follows
+end
+
 local function captureArmJoint(motor: Motor6D?): ArmJointSpec?
 	if not motor or not motor.Part0 or not motor.Part1 then
 		return nil
@@ -468,7 +545,11 @@ function MainMenuStage.create(): StageHandle
 	baseAvatarCF = baseAvatarCF + Vector3.new(0, floorY - feetY, 0)
 	avatar:PivotTo(baseAvatarCF)
 
-	-- Capture ONLY arm joints for deterministic arm-only FK (Head, Torso, Legs, Accessories remain 100% untouched!)
+	-- Capture accessories first (while settled in rest pose), then identity-preserving waist/neck pivots & arm chains
+	local accessoryFollows = captureAccessories(avatar)
+	local waistPivot = capturePivotJoint(findMotor(avatar, "Waist"))
+	local neckPivot = capturePivotJoint(findMotor(avatar, "Neck"))
+
 	local rShoulder = captureArmJoint(findMotor(avatar, "RightShoulder"))
 	local rElbow = captureArmJoint(findMotor(avatar, "RightElbow"))
 	local rWrist = captureArmJoint(findMotor(avatar, "RightWrist"))
@@ -564,12 +645,30 @@ function MainMenuStage.create(): StageHandle
 
 	local lastPlatePos = initialPlateCF.Position
 
-	local function poseArmsAndPlate(elapsed: number, transitionAlpha: number)
+	local function poseArmsAndPlate(elapsed: number, transitionAlpha: number, mouseNormX: number, mouseNormY: number)
 		local breathe = math.sin(elapsed * 2.1)
 		local gentleSway = math.sin(elapsed * 1.05)
 		local lift = transitionAlpha
 
-		-- Direct deterministic FK on ONLY the arm chains (never touches Head/Torso/Legs!)
+		-- 1. Subtle torso breathing & shoulder sway (identity-preserving pivot -> zero offset drift!)
+		applyPivotJoint(
+			waistPivot,
+			CFrame.Angles(math.rad(breathe * 1.6 - lift * 4.5), math.rad(gentleSway * 2.8 - mouseNormX * 4.0), 0)
+		)
+
+		-- 2. Smooth head mouse-tracking + proud nod on start (identity-preserving pivot -> Head NEVER sinks!)
+		local headYaw = math.rad(-mouseNormX * 14 + gentleSway * 3.0)
+		local headPitch = math.rad(-mouseNormY * 8 + breathe * 1.6 + lift * 9.0)
+		applyPivotJoint(neckPivot, CFrame.Angles(headPitch, headYaw, math.rad(gentleSway * 1.5)))
+
+		-- 3. Sync all hats, hair, and glasses 1:1 with the moving head/torso
+		for _, acc in accessoryFollows do
+			if acc.handle.Parent and acc.parentPart.Parent then
+				acc.handle.CFrame = acc.parentPart.CFrame * acc.relCF
+			end
+		end
+
+		-- 4. Direct deterministic FK on both arm chains from the live breathing UpperTorso
 		local shoulderPitch = math.rad(62 + breathe * 3.2 + lift * 38)
 		local elbowBend = math.rad(46 + breathe * 2.2 + lift * 12)
 
@@ -634,7 +733,7 @@ function MainMenuStage.create(): StageHandle
 	end
 
 	-- Apply initial frame immediately
-	poseArmsAndPlate(0, 0)
+	poseArmsAndPlate(0, 0, 0, 0)
 
 	local destroyed = false
 
@@ -662,11 +761,11 @@ function MainMenuStage.create(): StageHandle
 			return CFrame.lookAt(idlePos:Lerp(zoomPos, eased), idleLook:Lerp(zoomLook, eased))
 		end,
 
-		update = function(elapsed: number, transitionAlpha: number)
+		update = function(elapsed: number, transitionAlpha: number, mouseNormX: number?, mouseNormY: number?)
 			if destroyed then
 				return
 			end
-			poseArmsAndPlate(elapsed, transitionAlpha)
+			poseArmsAndPlate(elapsed, transitionAlpha, mouseNormX or 0, mouseNormY or 0)
 		end,
 
 		destroy = function()
