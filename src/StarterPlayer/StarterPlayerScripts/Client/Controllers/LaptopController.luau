@@ -62,11 +62,14 @@ local trackedGarages: { [Model]: boolean } = {}
 local connections: { RBXScriptConnection } = {}
 
 local monitorCameraActive = false
+local isReturningCamera = false
+local cameraAnimToken = 0
 local savedCameraType: Enum.CameraType? = nil
 local savedCameraCFrame: CFrame? = nil
 local savedFieldOfView: number? = nil
 local activeCameraTween: Tween? = nil
 local activeFovTween: Tween? = nil
+local activeDofTween: Tween? = nil
 local monitorDofEffect: DepthOfFieldEffect? = nil
 local hiddenCharItems: { Instance } = {}
 
@@ -114,24 +117,36 @@ local function setLocalCharacterHidden(hidden: boolean)
 	end
 end
 
+local function cancelCameraTweens()
+	if activeCameraTween then
+		activeCameraTween:Cancel()
+		activeCameraTween = nil
+	end
+	if activeFovTween then
+		activeFovTween:Cancel()
+		activeFovTween = nil
+	end
+	if activeDofTween then
+		activeDofTween:Cancel()
+		activeDofTween = nil
+	end
+end
+
 local function enterMonitorCamera(monitorScreen: BasePart)
 	local camera = Workspace.CurrentCamera
 	if not camera then
 		return
 	end
-	if not monitorCameraActive then
+	if not monitorCameraActive and not isReturningCamera then
 		savedCameraType = camera.CameraType
 		savedCameraCFrame = camera.CFrame
 		savedFieldOfView = camera.FieldOfView
 	end
+	cameraAnimToken += 1
+	isReturningCamera = false
 	monitorCameraActive = true
 
-	if activeCameraTween then
-		activeCameraTween:Cancel()
-	end
-	if activeFovTween then
-		activeFovTween:Cancel()
-	end
+	cancelCameraTweens()
 
 	camera.CameraType = Enum.CameraType.Scriptable
 
@@ -159,40 +174,89 @@ local function enterMonitorCamera(monitorScreen: BasePart)
 		dof.NearIntensity = 0
 		dof.Parent = Lighting
 		monitorDofEffect = dof
+	else
+		monitorDofEffect.FarIntensity = 0.55
 	end
 
 	setLocalCharacterHidden(true)
 end
 
 local function exitMonitorCamera()
-	if activeCameraTween then
-		activeCameraTween:Cancel()
-		activeCameraTween = nil
-	end
-	if activeFovTween then
-		activeFovTween:Cancel()
-		activeFovTween = nil
-	end
-	if monitorDofEffect then
-		monitorDofEffect:Destroy()
-		monitorDofEffect = nil
-	end
+	cancelCameraTweens()
 	setLocalCharacterHidden(false)
 
-	if monitorCameraActive then
-		monitorCameraActive = false
-		local camera = Workspace.CurrentCamera
-		if camera then
-			camera.CameraType = savedCameraType or Enum.CameraType.Custom
-			camera.FieldOfView = savedFieldOfView or 70
-			if savedCameraCFrame and camera.CameraType == Enum.CameraType.Scriptable then
-				camera.CFrame = savedCameraCFrame
-			end
+	if not monitorCameraActive then
+		if monitorDofEffect then
+			monitorDofEffect:Destroy()
+			monitorDofEffect = nil
 		end
+		return
 	end
-	savedCameraType = nil
-	savedCameraCFrame = nil
-	savedFieldOfView = nil
+
+	monitorCameraActive = false
+	cameraAnimToken += 1
+	local token = cameraAnimToken
+
+	local camera = Workspace.CurrentCamera
+	local targetType = savedCameraType or Enum.CameraType.Custom
+	local targetCF = savedCameraCFrame
+	local targetFov = savedFieldOfView or 70
+
+	if camera and targetCF then
+		isReturningCamera = true
+		camera.CameraType = Enum.CameraType.Scriptable
+
+		local returnCamTween = TweenService:Create(camera, CAMERA_TWEEN_INFO, { CFrame = targetCF })
+		local returnFovTween = TweenService:Create(camera, CAMERA_TWEEN_INFO, { FieldOfView = targetFov })
+		activeCameraTween = returnCamTween
+		activeFovTween = returnFovTween
+
+		if monitorDofEffect then
+			local dofTween = TweenService:Create(monitorDofEffect, CAMERA_TWEEN_INFO, { FarIntensity = 0 })
+			activeDofTween = dofTween
+			dofTween:Play()
+		end
+
+		returnCamTween.Completed:Once(function()
+			if cameraAnimToken ~= token then
+				return
+			end
+			isReturningCamera = false
+			activeCameraTween = nil
+			activeFovTween = nil
+			activeDofTween = nil
+			if monitorDofEffect then
+				monitorDofEffect:Destroy()
+				monitorDofEffect = nil
+			end
+			if camera.Parent then
+				camera.CameraType = targetType
+				camera.FieldOfView = targetFov
+				if targetType == Enum.CameraType.Scriptable then
+					camera.CFrame = targetCF
+				end
+			end
+			savedCameraType = nil
+			savedCameraCFrame = nil
+			savedFieldOfView = nil
+		end)
+
+		returnCamTween:Play()
+		returnFovTween:Play()
+	else
+		isReturningCamera = false
+		if monitorDofEffect then
+			monitorDofEffect:Destroy()
+			monitorDofEffect = nil
+		end
+		if camera then
+			camera.CameraType = targetType
+			camera.FieldOfView = targetFov
+		end
+		savedCameraType = nil
+		savedCameraCFrame = nil
+		savedFieldOfView = nil
+	end
 end
 
 local function isRareOrBetter(rarity: string): boolean
