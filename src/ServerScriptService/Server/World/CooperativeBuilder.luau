@@ -2695,8 +2695,8 @@ local function buildSatelliteCooperative(
 
 	-- Unique themed street decor for each outer cooperative
 	if theme.styleKind == "Motor" then
-		-- 1. Red-and-gold Tire Inflation Station ("ПОДКАЧКА ШИН") near entrance
-		local airPos = Vector3.new(-62, 0.15, zCenter + 15.2)
+		-- 1. Red-and-gold Tire Inflation Station ("ПОДКАЧКА ШИН") near entrance (clear of garage edge X=-62)
+		local airPos = Vector3.new(-67.5, 0.15, zCenter + 15.2)
 		BuildUtils.createPart({
 			Name = "AirStationBody",
 			Size = Vector3.new(2.2, 4.4, 1.4),
@@ -2762,8 +2762,8 @@ local function buildSatelliteCooperative(
 			0.92
 		)
 	else
-		-- 1. Cozy Arctic Tea Pavilion ("ЧАЙНАЯ «ПОЛЯРНИК»") with glowing warm window
-		local teaPos = Vector3.new(-58, 0.15, zCenter + 15.6)
+		-- 1. Cozy Arctic Tea Pavilion ("ЧАЙНАЯ «ПОЛЯРНИК»") clear of garage edge X=-62
+		local teaPos = Vector3.new(-69.5, 0.15, zCenter + 15.2)
 		BuildUtils.createPart({
 			Name = "TeaPavilionBody",
 			Size = Vector3.new(6.8, 5.2, 4.4),
