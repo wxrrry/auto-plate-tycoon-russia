@@ -46,6 +46,7 @@ local cachedSnapshot: ProfileSnapshot? = nil
 local lastCatalogKey = ""
 local isPageVisible = false
 local isUpdatingSplit = false
+local parentScrollRef: ScrollingFrame? = nil
 
 local emptyCard: Frame? = nil
 local headerCard: Frame? = nil
@@ -67,12 +68,20 @@ local preview3DHandle: PlatePreview3D.PlatePreviewHandle? = nil
 local inspectorMetaLabel: TextLabel? = nil
 local inspectorRuleBadgeLabel: TextLabel? = nil
 
+local function getCrate(snapshot: ProfileSnapshot, idx: number): GameTypes.BasementCrateData?
+	local crates = snapshot.basementCrates
+	if not crates then
+		return nil
+	end
+	return crates[tostring(idx)] or (crates :: any)[idx]
+end
+
 local function gatherVaultEntries(snapshot: ProfileSnapshot): ({ VaultEntry }, { [number]: number })
 	local entries: { VaultEntry } = {}
 	local counts: { [number]: number } = { [0] = 0 }
 
 	for idx = 1, ProfileConfig.MAX_BASEMENT_CRATES do
-		local crate = snapshot.basementCrates and snapshot.basementCrates[tostring(idx)]
+		local crate = getCrate(snapshot, idx)
 		local cCount = if crate and crate.plates then #crate.plates else 0
 		counts[idx] = cCount
 		counts[0] += cCount
@@ -164,13 +173,13 @@ local function updateResponsiveSplit(parentScroll: ScrollingFrame)
 		inspectorCard.Size = UDim2.new(1, 0, 0, 0)
 		inspectorCard.AutomaticSize = Enum.AutomaticSize.Y
 
-		catalogCard.Size = UDim2.new(1, 0, 0, 0)
-		catalogCard.AutomaticSize = Enum.AutomaticSize.Y
+		catalogCard.AutomaticSize = Enum.AutomaticSize.None
+		catalogCard.Size = UDim2.new(1, 0, 0, 340)
 
-		catalogScroll.Size = UDim2.new(1, 0, 0, 0)
-		catalogScroll.AutomaticSize = Enum.AutomaticSize.Y
-		catalogScroll.AutomaticCanvasSize = Enum.AutomaticSize.None
-		catalogScroll.ScrollingEnabled = false
+		catalogScroll.AutomaticSize = Enum.AutomaticSize.None
+		catalogScroll.Size = UDim2.new(1, 0, 1, -28)
+		catalogScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		catalogScroll.ScrollingEnabled = true
 
 		gridLayoutRef.CellSize = if absW < 460 then UDim2.new(1, 0, 0, 132) else UDim2.new(0.5, -5, 0, 132)
 		if preview3DHandle then
@@ -193,27 +202,14 @@ local function updateResponsiveSplit(parentScroll: ScrollingFrame)
 			then headerCard.AbsoluteSize.Y
 			else 106
 		local remainingH = absH - (measuredHeaderH + 12)
-		local measuredInspectorH = if inspectorCard.AbsoluteSize.Y > 0
-			then inspectorCard.AbsoluteSize.Y
-			else (previewH + 190)
 
-		if remainingH >= 280 and measuredInspectorH <= remainingH then
-			catalogCard.AutomaticSize = Enum.AutomaticSize.None
-			catalogCard.Size = UDim2.new(0.55, -5, 0, remainingH)
+		catalogCard.AutomaticSize = Enum.AutomaticSize.None
+		catalogCard.Size = UDim2.new(0.55, -5, 0, math.max(320, remainingH))
 
-			catalogScroll.AutomaticSize = Enum.AutomaticSize.None
-			catalogScroll.Size = UDim2.new(1, 0, 1, -28)
-			catalogScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-			catalogScroll.ScrollingEnabled = true
-		else
-			catalogCard.Size = UDim2.new(0.55, -5, 0, 0)
-			catalogCard.AutomaticSize = Enum.AutomaticSize.Y
-
-			catalogScroll.Size = UDim2.new(1, 0, 0, 0)
-			catalogScroll.AutomaticSize = Enum.AutomaticSize.Y
-			catalogScroll.AutomaticCanvasSize = Enum.AutomaticSize.None
-			catalogScroll.ScrollingEnabled = false
-		end
+		catalogScroll.AutomaticSize = Enum.AutomaticSize.None
+		catalogScroll.Size = UDim2.new(1, 0, 1, -28)
+		catalogScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		catalogScroll.ScrollingEnabled = true
 
 		local catWidth = absW * 0.55 - 32
 		gridLayoutRef.CellSize = if catWidth >= 460 then UDim2.new(0.5, -5, 0, 132) else UDim2.new(1, 0, 0, 132)
@@ -276,7 +272,7 @@ local function rebuildVaultCatalog()
 	if activeCrateFilter == 0 then
 		ruleSummaryLabel.Text = `Всего в подвальной коллекции: {totalCount} ном. · Продажа коллекционных номеров отключена`
 	else
-		local crate = cachedSnapshot.basementCrates and cachedSnapshot.basementCrates[tostring(activeCrateFilter)]
+		local crate = getCrate(cachedSnapshot, activeCrateFilter)
 		local badgeShort, fullDesc = BasementConfig.describeRule(if crate then crate.rule else nil)
 		ruleSummaryLabel.Text = `Ящик №{activeCrateFilter} · {badgeShort} — {fullDesc}`
 	end
@@ -307,6 +303,7 @@ local function rebuildVaultCatalog()
 
 	countHeaderLabel.Text = `Коллекция ({#filtered})`
 	filteredEmptyLabel.Visible = (#filtered == 0)
+	gridFrame.Visible = (#filtered > 0)
 
 	local keyParts: { string } = { tostring(activeCrateFilter), tostring(selectedPlateId or "-") }
 	for _, entry in filtered do
@@ -343,6 +340,9 @@ local function rebuildVaultCatalog()
 	end
 
 	refreshInspector(allEntries)
+	if parentScrollRef then
+		updateResponsiveSplit(parentScrollRef)
+	end
 end
 
 --- Mounts the Vault ("Коллекция") page inside `parentScroll`.
@@ -351,6 +351,7 @@ function VaultPage.mount(parentScroll: ScrollingFrame)
 		return
 	end
 	mounted = true
+	parentScrollRef = parentScroll
 
 	-- 1. Empty Basement Collection Card
 	local empty = Instance.new("Frame")
@@ -509,11 +510,19 @@ function VaultPage.mount(parentScroll: ScrollingFrame)
 	cScroll.Parent = catCard
 	catalogScroll = cScroll
 
+	local cLayout = Instance.new("UIListLayout")
+	cLayout.FillDirection = Enum.FillDirection.Vertical
+	cLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	cLayout.Padding = UDim.new(0, 8)
+	cLayout.Parent = cScroll
+
 	local gFrame = Instance.new("Frame")
 	gFrame.Name = "VaultPlatesGrid"
 	gFrame.BackgroundTransparency = 1
 	gFrame.Size = UDim2.new(1, 0, 0, 0)
 	gFrame.AutomaticSize = Enum.AutomaticSize.Y
+	gFrame.Visible = false
+	gFrame.LayoutOrder = 2
 	gFrame.Parent = cScroll
 	gridFrame = gFrame
 
@@ -528,12 +537,12 @@ function VaultPage.mount(parentScroll: ScrollingFrame)
 	fEmpty.Name = "FilteredEmptyHint"
 	fEmpty.BackgroundTransparency = 1
 	fEmpty.Size = UDim2.new(1, 0, 0, 60)
-	fEmpty.Position = UDim2.fromOffset(0, 24)
 	fEmpty.Text = "В этом ящике пока нет номеров"
 	fEmpty.TextColor3 = Theme.Colors.TextSecondary
 	fEmpty.Font = Theme.Fonts.SemiBold
 	fEmpty.TextSize = 14
 	fEmpty.Visible = false
+	fEmpty.LayoutOrder = 1
 	fEmpty.Parent = cScroll
 	filteredEmptyLabel = fEmpty
 
@@ -631,11 +640,12 @@ function VaultPage.mount(parentScroll: ScrollingFrame)
 	end)
 	LaptopWindow.onPageVisibilityChanged("Vault", function(visible: boolean)
 		isPageVisible = visible
+		if visible then
+			rebuildVaultCatalog()
+			updateResponsiveSplit(parentScroll)
+		end
 		if preview3DHandle then
 			preview3DHandle.setActive(visible and selectedPlateId ~= nil)
-		end
-		if visible then
-			updateResponsiveSplit(parentScroll)
 		end
 	end)
 	updateResponsiveSplit(parentScroll)
