@@ -491,6 +491,7 @@ local function renderCratesTab(snapshot: ProfileSnapshot, isBusy: boolean)
 					statusText = if isBusy then "Занято" else "На склад",
 					statusColor = Theme.Colors.Warning,
 					compact = true,
+					showApproxPrice = false,
 					layoutOrder = crateCount - idx + 1,
 					onClick = function(clickedPlate: PlateRecord)
 						if callbacks and not isBusy then
@@ -936,7 +937,7 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 
 	local selGrid = Instance.new("UIGridLayout")
 	selGrid.CellSize = UDim2.fromOffset(200, 48)
-	selGrid.CellPadding = UDim.new(0, 8)
+	selGrid.CellPadding = UDim2.fromOffset(8, 8)
 	selGrid.SortOrder = Enum.SortOrder.LayoutOrder
 	selGrid.Parent = selectorRow
 
@@ -1074,7 +1075,7 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 
 	local rHostLayout = Instance.new("UIGridLayout")
 	rHostLayout.CellSize = UDim2.fromOffset(172, 34)
-	rHostLayout.CellPadding = UDim.new(0, 8)
+	rHostLayout.CellPadding = UDim2.fromOffset(8, 8)
 	rHostLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	rHostLayout.Parent = rHost
 
@@ -1114,8 +1115,8 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 	depositGrid = dGrid
 
 	local dGridLayout = Instance.new("UIGridLayout")
-	dGridLayout.CellSize = UDim2.fromOffset(178, 112)
-	dGridLayout.CellPadding = UDim.new(0, 8)
+	dGridLayout.CellSize = UDim2.fromOffset(178, 124)
+	dGridLayout.CellPadding = UDim2.fromOffset(8, 8)
 	dGridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	dGridLayout.Parent = dGrid
 
@@ -1165,8 +1166,8 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 	storedGrid = stGrid
 
 	local stGridLayout = Instance.new("UIGridLayout")
-	stGridLayout.CellSize = UDim2.fromOffset(178, 112)
-	stGridLayout.CellPadding = UDim.new(0, 8)
+	stGridLayout.CellSize = UDim2.fromOffset(178, 124)
+	stGridLayout.CellPadding = UDim2.fromOffset(8, 8)
 	stGridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	stGridLayout.Parent = stGrid
 

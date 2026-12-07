@@ -520,6 +520,11 @@ local function rebuildCatalog()
 	end
 
 	table.sort(filtered, function(a: PlateRecord, b: PlateRecord): boolean
+		local aPlaced = if a.placement ~= nil then 1 else 0
+		local bPlaced = if b.placement ~= nil then 1 else 0
+		if aPlaced ~= bPlaced then
+			return aPlaced > bPlaced
+		end
 		if activeSort == "Rarity" then
 			local ra = RARITY_RANK[a.rarity] or 0
 			local rb = RARITY_RANK[b.rarity] or 0
@@ -527,8 +532,8 @@ local function rebuildCatalog()
 				return ra > rb
 			end
 		elseif activeSort == "Placed" then
-			local pa = if a.placement then 1 else 0
-			local pb = if b.placement then 1 else 0
+			local pa = if a.placement and a.placement.kind == "Wall" then 2 elseif a.placement then 1 else 0
+			local pb = if b.placement and b.placement.kind == "Wall" then 2 elseif b.placement then 1 else 0
 			if pa ~= pb then
 				return pa > pb
 			end
