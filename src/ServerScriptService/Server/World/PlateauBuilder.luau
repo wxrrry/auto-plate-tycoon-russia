@@ -136,6 +136,15 @@ local function buildCoopStreetAtZ(parent: Instance, streetFolder: Folder, zOffse
 			Parent = streetFolder,
 		})
 	end
+
+	BuildUtils.createPart({
+		Name = "StreetEndCurbEast_" .. coopTag,
+		Size = Vector3.new(0.6, 0.35, streetWidthZ + 1.2),
+		Position = Vector3.new(streetMaxX + 0.3, 0.175, zOffset),
+		Color = Color3.fromRGB(154, 158, 164),
+		Material = Enum.Material.Concrete,
+		Parent = parent,
+	})
 end
 
 --- Adds winter street asphalt, snow-dusted curbs & shoulders, frozen puddles, manholes, and markings.
@@ -278,15 +287,6 @@ local function buildDetailedStreet(parent: Instance)
 			})
 		end
 	end
-
-	BuildUtils.createPart({
-		Name = "StreetEndCurbEast",
-		Size = Vector3.new(0.6, 0.35, streetWidthZ + 1.2),
-		Position = Vector3.new(streetMaxX + 0.3, 0.175, 0),
-		Color = Color3.fromRGB(154, 158, 164),
-		Material = Enum.Material.Concrete,
-		Parent = parent,
-	})
 end
 
 --- Creates a smooth stretched ellipsoid snow mound using SpecialMesh(Sphere).
