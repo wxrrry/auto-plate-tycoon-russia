@@ -157,6 +157,11 @@ function LaptopApi.withdrawPlateFromCrate(crateIndex: number, plateId: string): 
 	return invokeMutating(RemotesSchema.Functions.WithdrawPlateFromCrate, crateIndex, plateId, nextRequestId())
 end
 
+--- Atomically moves a plate from a basement collection crate directly onto a free garage Rack slot.
+function LaptopApi.returnPlateFromCrateToRack(crateIndex: number, plateId: string): ApiResponse
+	return invokeMutating(RemotesSchema.Functions.ReturnPlateFromCrateToRack, crateIndex, plateId, nextRequestId())
+end
+
 --- Teleports the player's character to their owned garage computer desk.
 function LaptopApi.teleportToGarage(): ApiResponse
 	return invokeMutating(RemotesSchema.Functions.TeleportToGarage)

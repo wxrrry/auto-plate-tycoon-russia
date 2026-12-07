@@ -721,7 +721,21 @@ local function mountPages()
 	})
 
 	local vaultScroll = LaptopWindow.registerPage("Vault", VaultPage.render)
-	VaultPage.mount(vaultScroll)
+	VaultPage.mount(vaultScroll, {
+		onReturnToRack = function(crateIndex: number, plateId: string)
+			runExclusiveAction(function()
+				local res = LaptopApi.returnPlateFromCrateToRack(crateIndex, plateId)
+				if res.ok then
+					LaptopWindow.showStatusMessage(
+						`Номер возвращён на стеллаж (слот №{res.slotIndex or "?"}).`,
+						false
+					)
+				else
+					reportApiError(res.error)
+				end
+			end)
+		end,
+	})
 
 	local upgradesScroll = LaptopWindow.registerPage("Upgrades", UpgradesPage.render)
 	UpgradesPage.mount(upgradesScroll, {

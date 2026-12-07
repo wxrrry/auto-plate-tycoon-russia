@@ -523,6 +523,97 @@ function PlateInventoryService.removePlateFromGarage(player: Player, plateId: st
 	}
 end
 
+--- Atomically moves `plateId` from basement crate `crateIndex` directly onto a free garage Rack slot.
+function PlateInventoryService.returnPlateFromCrateToRack(
+	player: Player,
+	crateIndex: number,
+	plateId: string
+): PlacementResult
+	local validCrate = InputValidator.sanitizeInt(crateIndex, 1, ProfileConfig.MAX_BASEMENT_CRATES)
+	if not validCrate then
+		return { ok = false, error = "InvalidCrateIndex" }
+	end
+	local validId = InputValidator.sanitizeRequestId(plateId, 48)
+	if not validId then
+		return { ok = false, error = "InvalidPlateId" }
+	end
+
+	if not PlayerDataService.isProfileReady(player) then
+		return { ok = false, error = "ProfileNotReady" }
+	end
+
+	if not acquirePlateOpLock(player, validId) then
+		return { ok = false, error = "OperationInProgress" }
+	end
+
+	local chosenSlot: number? = nil
+	local returnedPlate: PlateRecord? = nil
+
+	local ok, reason = PlayerDataService.updateProfile(player, function(profile: PlayerProfile): (boolean, string?)
+		local crateKey = tostring(validCrate)
+		local crate = if profile.basementCrates
+			then (profile.basementCrates[crateKey] or (profile.basementCrates :: any)[validCrate])
+			else nil
+		if not crate then
+			return false, "PlateNotFound"
+		end
+
+		if #profile.plates >= ProfileConfig.MAX_COLLECTION_SIZE then
+			return false, "CollectionFull"
+		end
+
+		local foundIdx, foundPlate = findPlateIndex(crate.plates, validId)
+		if not foundIdx or not foundPlate then
+			return false, "PlateNotFound"
+		end
+
+		local freeSlot: number? = nil
+		for i = 1, ProfileConfig.MAX_RACK_SLOTS do
+			if profile.garageRackPlacements[tostring(i)] == nil then
+				freeSlot = i
+				break
+			end
+		end
+		if not freeSlot then
+			return false, "NoFreeRackSlot"
+		end
+
+		table.remove(crate.plates, foundIdx)
+		if #crate.plates == 0 then
+			crate.rule = nil
+		end
+
+		local finalSlot = freeSlot :: number
+		profile.garageRackPlacements[tostring(finalSlot)] = validId
+		foundPlate.placement = {
+			kind = "Rack",
+			slot = finalSlot,
+		}
+		table.insert(profile.plates, foundPlate)
+
+		chosenSlot = finalSlot
+		returnedPlate = foundPlate
+		return true, nil
+	end)
+
+	releasePlateOpLock(player, validId)
+
+	if not ok or not chosenSlot then
+		return { ok = false, error = reason or "ReturnToRackFailed" }
+	end
+
+	emitPlacementChanged(player, "Rack", chosenSlot, returnedPlate)
+	BasementService.syncPlayerBasement(player)
+
+	return {
+		ok = true,
+		plate = returnedPlate,
+		slotKind = "Rack",
+		slotIndex = chosenSlot,
+		storedCrateIndex = validCrate,
+	}
+end
+
 --- Atomically moves `plateId` from its current placement (or storage) to `targetKind` (Rack/Wall).
 --- If `targetSlot` is nil, automatically selects the first free slot in `targetKind`.
 function PlateInventoryService.movePlate(
@@ -813,6 +904,28 @@ function PlateInventoryService.start()
 			return { ok = false, error = "InvalidPlateId", requestId = requestId }
 		end
 		local res = PlateInventoryService.removePlateFromGarage(player, plateIdRaw)
+		res.requestId = requestId
+		return res
+	end
+
+	local returnFromCrateFn = RemoteRegistry.getFunction(RemotesSchema.Functions.ReturnPlateFromCrateToRack)
+	returnFromCrateFn.OnServerInvoke = function(
+		player: Player,
+		crateIndexRaw: unknown,
+		plateIdRaw: unknown,
+		requestIdRaw: unknown
+	): PlacementResult
+		local gateOk, requestId, gateErr = validateLaptopRemoteRequest(player, requestIdRaw)
+		if not gateOk then
+			return { ok = false, error = gateErr, requestId = requestId }
+		end
+		if typeof(crateIndexRaw) ~= "number" then
+			return { ok = false, error = "InvalidCrateIndex", requestId = requestId }
+		end
+		if typeof(plateIdRaw) ~= "string" then
+			return { ok = false, error = "InvalidPlateId", requestId = requestId }
+		end
+		local res = PlateInventoryService.returnPlateFromCrateToRack(player, crateIndexRaw, plateIdRaw)
 		res.requestId = requestId
 		return res
 	end

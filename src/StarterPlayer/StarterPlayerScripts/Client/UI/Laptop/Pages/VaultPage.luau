@@ -31,6 +31,10 @@ type ProfileSnapshot = GameTypes.ProfileSnapshot
 type PlateRecord = GameTypes.PlateRecord
 type CrateRule = GameTypes.CrateRule
 
+export type VaultCallbacks = {
+	onReturnToRack: (crateIndex: number, plateId: string) -> (),
+}
+
 type VaultEntry = {
 	crateIndex: number,
 	crateRule: CrateRule?,
@@ -39,10 +43,13 @@ type VaultEntry = {
 
 local VaultPage = {}
 
+local callbacks: VaultCallbacks? = nil
 local mounted = false
 local activeCrateFilter = 0 -- 0 = Все ящики, 1..4 = конкретный ящик
 local selectedPlateId: string? = nil
 local cachedSnapshot: ProfileSnapshot? = nil
+local cachedBusy = false
+local cachedNearComputer = true
 local lastCatalogKey = ""
 local isPageVisible = false
 local isUpdatingSplit = false
@@ -67,6 +74,8 @@ local inspectorBody: Frame? = nil
 local preview3DHandle: PlatePreview3D.PlatePreviewHandle? = nil
 local inspectorMetaLabel: TextLabel? = nil
 local inspectorRuleBadgeLabel: TextLabel? = nil
+local returnToRackBtn: UiWidgets.ButtonHandle? = nil
+local farNoteLabel: TextLabel? = nil
 
 local function getCrate(snapshot: ProfileSnapshot, idx: number): GameTypes.BasementCrateData?
 	local crates = snapshot.basementCrates
@@ -147,6 +156,47 @@ local function refreshInspector(entries: { VaultEntry })
 
 	inspectorMetaLabel.Text = `{PlateFormatter.formatFull(plate.letters, plate.digits, plate.region)}\n{rarityName} · {traitsStr}`
 	inspectorRuleBadgeLabel.Text = `Ящик №{entry.crateIndex} ({badgeShort}) · {ruleDesc}\nТолько для коллекционирования (продажа отключена)`
+
+	if returnToRackBtn and farNoteLabel then
+		if not cachedNearComputer then
+			returnToRackBtn.button.Visible = false
+			farNoteLabel.Visible = true
+		else
+			farNoteLabel.Visible = false
+			returnToRackBtn.button.Visible = true
+			local rackCount = 0
+			if cachedSnapshot and cachedSnapshot.garageRackPlacements then
+				for _ in cachedSnapshot.garageRackPlacements do
+					rackCount += 1
+				end
+			end
+			if cachedBusy then
+				returnToRackBtn.setStyle(
+					"Выполнение...",
+					Theme.Colors.SurfaceElevated,
+					Theme.Colors.TextMuted,
+					Theme.Colors.Border,
+					false
+				)
+			elseif rackCount >= ProfileConfig.MAX_RACK_SLOTS then
+				returnToRackBtn.setStyle(
+					`Стеллаж заполнен ({rackCount}/{ProfileConfig.MAX_RACK_SLOTS})`,
+					Theme.Colors.LockedBg,
+					Theme.Colors.TextMuted,
+					Theme.Colors.Border,
+					false
+				)
+			else
+				returnToRackBtn.setStyle(
+					"Вернуть на стеллаж",
+					Theme.Colors.Primary,
+					Theme.Colors.TextPrimary,
+					Theme.Colors.PrimaryAccent,
+					true
+				)
+			end
+		end
+	end
 end
 
 local function updateResponsiveSplit(parentScroll: ScrollingFrame)
@@ -346,7 +396,8 @@ local function rebuildVaultCatalog()
 end
 
 --- Mounts the Vault ("Коллекция") page inside `parentScroll`.
-function VaultPage.mount(parentScroll: ScrollingFrame)
+function VaultPage.mount(parentScroll: ScrollingFrame, cb: VaultCallbacks?)
+	callbacks = cb
 	if mounted then
 		return
 	end
@@ -629,6 +680,45 @@ function VaultPage.mount(parentScroll: ScrollingFrame)
 	ruleBadgeLbl.Parent = ruleBox
 	inspectorRuleBadgeLabel = ruleBadgeLbl
 
+	local retBtn = UiWidgets.createButton({
+		name = "ReturnToRackBtn",
+		text = "Вернуть на стеллаж",
+		size = UDim2.new(1, 0, 0, 46),
+		bgColor = Theme.Colors.Primary,
+		textColor = Theme.Colors.TextPrimary,
+		borderColor = Theme.Colors.PrimaryAccent,
+		textSize = 14,
+		uiIconKey = "icon_garage_box",
+		iconSize = 26,
+		cornerRadius = Theme.Radii.Medium,
+		layoutOrder = 4,
+	})
+	retBtn.button.Parent = inspBody
+	retBtn.button.Activated:Connect(function()
+		if not callbacks or not cachedSnapshot or not selectedPlateId or not cachedNearComputer or cachedBusy then
+			return
+		end
+		local entries, _ = gatherVaultEntries(cachedSnapshot)
+		local entry = findEntryByPlateId(entries, selectedPlateId)
+		if entry then
+			callbacks.onReturnToRack(entry.crateIndex, entry.plate.id)
+		end
+	end)
+	returnToRackBtn = retBtn
+
+	local fNote = Instance.new("TextLabel")
+	fNote.Name = "VaultFarNote"
+	fNote.BackgroundTransparency = 1
+	fNote.Size = UDim2.new(1, 0, 0, 22)
+	fNote.Text = "Подойдите к компьютеру гаража"
+	fNote.TextColor3 = Theme.Colors.AccentAmber
+	fNote.Font = Theme.Fonts.SemiBold
+	fNote.TextSize = 12
+	fNote.Visible = false
+	fNote.LayoutOrder = 5
+	fNote.Parent = inspBody
+	farNoteLabel = fNote
+
 	parentScroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		updateResponsiveSplit(parentScroll)
 	end)
@@ -655,14 +745,16 @@ end
 function VaultPage.render(
 	snapshot: ProfileSnapshot,
 	_autoRollActive: boolean,
-	_isBusy: boolean,
-	_isNearComputer: boolean?,
+	isBusy: boolean,
+	isNearComputer: boolean?,
 	_garageNumber: string?
 )
 	if not mounted then
 		return
 	end
 	cachedSnapshot = snapshot
+	cachedBusy = isBusy
+	cachedNearComputer = if isNearComputer ~= nil then isNearComputer else true
 	rebuildVaultCatalog()
 end
 

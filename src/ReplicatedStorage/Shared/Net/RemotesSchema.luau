@@ -25,6 +25,7 @@ RemotesSchema.Functions = table.freeze({
 	PlacePlate = "PlacePlate",
 	MovePlate = "MovePlate",
 	RemovePlateFromGarage = "RemovePlateFromGarage",
+	ReturnPlateFromCrateToRack = "ReturnPlateFromCrateToRack",
 	SetPlateLocked = "SetPlateLocked",
 	PurchaseUpgrade = "PurchaseUpgrade",
 	UpdateAutomationSettings = "UpdateAutomationSettings",
