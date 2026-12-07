@@ -9,9 +9,11 @@
 	- Owner's personal 3D showcase car parked at their garage with their best 3D plate
 ]]
 
+local InsertService = game:GetService("InsertService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared", 10) :: Folder
@@ -32,6 +34,8 @@ type PlateRecord = GameTypes.PlateRecord
 local MREO_COOLDOWN_SECONDS = 300
 local MREO_BASE_REWARD = 6000
 local MREO_RARE_REWARD = 12000
+local OWNER_CAR_ASSET_ID = 109408061204264 -- 2024 BMW X3 M40i
+local TARGET_CAR_LENGTH = 11.6
 
 local RARITY_RANK: { [string]: number } = {
 	Common = 1,
@@ -49,6 +53,9 @@ local heartbeatConn: RBXScriptConnection? = nil
 local mreoLastClaim: { [number]: number } = {}
 local ownerCarsByGarage: { [Model]: Model } = {}
 local lastCarPlateKeyByGarage: { [Model]: string } = {}
+local bmwTemplate: Model? = nil
+local bmwLoadAttempted = false
+local bmwLoadSucceeded = false
 
 -- Leaderboard refs
 local leaderboardListLabel: TextLabel? = nil
@@ -457,28 +464,94 @@ local function buildHighwayDirectionSigns(parent: Instance)
 	end
 end
 
---- Spawns or updates the owner's personal 3D showcase car at their garage with their best 3D license plate.
-local function updateOwnerGarageCar(player: Player, garage: Model)
-	local anchor = garage:FindFirstChild("OwnerCarAnchor")
-	if not (anchor and anchor:IsA("BasePart")) then
-		return
+--- Sanitizes and normalizes a Creator Store car model so it is 100% static, script-free, and correctly scaled.
+local function sanitizeCarTemplate(rawModel: Model): Model
+	rawModel.Name = "BMW_X3_M40i_Template"
+
+	-- Strip all scripts, sounds, physics constraints, and seats so third-party chassis code cannot run or break physics
+	for _, desc in rawModel:GetDescendants() do
+		if
+			desc:IsA("LuaSourceContainer")
+			or desc:IsA("Sound")
+			or desc:IsA("ForceField")
+			or desc:IsA("Constraint")
+			or desc:IsA("BodyMover")
+			or desc:IsA("VehicleSeat")
+		then
+			desc:Destroy()
+		elseif desc:IsA("BasePart") then
+			desc.Anchored = true
+			desc.CanTouch = false
+		end
 	end
 
-	local snap = PlayerDataService.getProfileSnapshot(player)
-	local bestPlate: PlateRecord? = if snap and snap.plates then getBestPlate(snap.plates) else nil
-	local plateKey = if bestPlate then `{bestPlate.id}:{bestPlate.rarity}` else "DEFAULT"
-
-	if ownerCarsByGarage[garage] and lastCarPlateKeyByGarage[garage] == plateKey then
-		return
+	-- Normalize overall car length to TARGET_CAR_LENGTH so it fits cleanly beside every garage
+	local _, size = rawModel:GetBoundingBox()
+	local maxHoriz = math.max(size.X, size.Z)
+	if maxHoriz > 1 then
+		local scaleFactor = math.clamp(TARGET_CAR_LENGTH / maxHoriz, 0.25, 3.0)
+		if math.abs(scaleFactor - 1.0) > 0.05 then
+			pcall(function()
+				rawModel:ScaleTo(scaleFactor)
+			end)
+		end
 	end
 
-	if ownerCarsByGarage[garage] then
-		ownerCarsByGarage[garage]:Destroy()
-		ownerCarsByGarage[garage] = nil
-	end
-	lastCarPlateKeyByGarage[garage] = plateKey
+	return rawModel
+end
 
-	local rarity = if bestPlate then bestPlate.rarity else "Common"
+--- Loads and caches the 2024 BMW X3 M40i (assetId 109408061204264) once from local Assets or InsertService.
+local function ensureBmwTemplate(): Model?
+	if bmwTemplate then
+		return bmwTemplate
+	end
+	if bmwLoadAttempted then
+		return nil
+	end
+	bmwLoadAttempted = true
+
+	-- 1. Check local ServerStorage / ReplicatedStorage Assets first
+	local idStr = tostring(OWNER_CAR_ASSET_ID)
+	for _, container in { ServerStorage, ReplicatedStorage } do
+		local assets = container:FindFirstChild("Assets")
+		local root = assets or container
+		local found = root:FindFirstChild("BMW_X3_M40i") or root:FindFirstChild(idStr)
+		if found and found:IsA("Model") then
+			bmwTemplate = sanitizeCarTemplate(found:Clone())
+			bmwLoadSucceeded = true
+			return bmwTemplate
+		end
+	end
+
+	-- 2. Load from Creator Store via InsertService
+	local ok, container = pcall(function()
+		return InsertService:LoadAsset(OWNER_CAR_ASSET_ID)
+	end)
+	if not ok or not container then
+		warn(string.format("[LivingWorldService] Failed to load BMW X3 M40i (%d), using stylized fallback: %s", OWNER_CAR_ASSET_ID, tostring(container)))
+		return nil
+	end
+
+	local targetModel: Model
+	local children = container:GetChildren()
+	if #children == 1 and children[1]:IsA("Model") then
+		targetModel = children[1] :: Model
+	else
+		targetModel = Instance.new("Model")
+		for _, child in children do
+			child.Parent = targetModel
+		end
+	end
+	targetModel.Parent = nil
+	container:Destroy()
+
+	bmwTemplate = sanitizeCarTemplate(targetModel)
+	bmwLoadSucceeded = true
+	return bmwTemplate
+end
+
+--- Builds the stylized fallback car if the Creator Store BMW asset cannot be loaded.
+local function buildFallbackShowcaseCar(baseCF: CFrame, rarity: string): Model
 	local carColor = if rarity == "Legendary"
 		then Color3.fromRGB(28, 30, 36)
 		elseif rarity == "Epic" then Color3.fromRGB(74, 42, 124)
@@ -488,7 +561,6 @@ local function updateOwnerGarageCar(player: Player, garage: Model)
 
 	local carModel = Instance.new("Model")
 	carModel.Name = "OwnerShowcaseCar"
-	local baseCF = anchor.CFrame
 
 	local body = BuildUtils.createPart({
 		Name = "Body",
@@ -542,7 +614,69 @@ local function updateOwnerGarageCar(player: Player, garage: Model)
 		})
 	end
 
-	-- Mount the owner's best 3D GOST license plate on the front bumper facing out toward the street!
+	return carModel
+end
+
+--- Spawns or updates the owner's personal 3D BMW X3 M40i at their garage with their best 3D license plate.
+local function updateOwnerGarageCar(player: Player, garage: Model)
+	local anchor = garage:FindFirstChild("OwnerCarAnchor")
+	if not (anchor and anchor:IsA("BasePart")) then
+		return
+	end
+
+	local snap = PlayerDataService.getProfileSnapshot(player)
+	local bestPlate: PlateRecord? = if snap and snap.plates then getBestPlate(snap.plates) else nil
+	local templateTag = if bmwLoadSucceeded then "BMW" else "FALLBACK"
+	local plateKey = if bestPlate then `{templateTag}:{bestPlate.id}:{bestPlate.rarity}` else `{templateTag}:DEFAULT`
+
+	if ownerCarsByGarage[garage] and lastCarPlateKeyByGarage[garage] == plateKey then
+		return
+	end
+
+	if ownerCarsByGarage[garage] then
+		ownerCarsByGarage[garage]:Destroy()
+		ownerCarsByGarage[garage] = nil
+	end
+	lastCarPlateKeyByGarage[garage] = plateKey
+
+	local rarity = if bestPlate then bestPlate.rarity else "Common"
+	local baseCF = anchor.CFrame
+	local carModel: Model
+	local plateFrontCF: CFrame
+	local plateRearCF: CFrame? = nil
+
+	if bmwTemplate then
+		carModel = bmwTemplate:Clone()
+		carModel.Name = "OwnerShowcaseCar"
+		carModel.Parent = garage
+
+		-- Orient model so its longer axis aligns with anchor.CFrame.LookVector and rest wheels flush on floor
+		local rawCF, rawSize = carModel:GetBoundingBox()
+		local needs90 = rawSize.X > rawSize.Z
+		local targetOrient = if needs90 then baseCF * CFrame.Angles(0, math.pi / 2, 0) else baseCF
+		carModel:PivotTo(targetOrient)
+
+		local boxCF, boxSize = carModel:GetBoundingBox()
+		local currentBottomY = boxCF.Position.Y - boxSize.Y / 2
+		local deltaY = anchor.Position.Y - currentBottomY
+		carModel:PivotTo(carModel:GetPivot() + Vector3.new(0, deltaY, 0))
+
+		local finalCF, finalSize = carModel:GetBoundingBox()
+		local halfLen = (if needs90 then finalSize.X else finalSize.Z) / 2
+		local bumperY = anchor.Position.Y + finalSize.Y * 0.28
+		local flatForward = Vector3.new(baseCF.LookVector.X, 0, baseCF.LookVector.Z).Unit
+		local centerXZ = Vector3.new(finalCF.Position.X, bumperY, finalCF.Position.Z)
+
+		-- Mount plates cleanly on both front and rear bumpers facing outward
+		plateFrontCF = CFrame.lookAt(centerXZ + flatForward * (halfLen + 0.08), centerXZ + flatForward * (halfLen + 2.0))
+		plateRearCF = CFrame.lookAt(centerXZ - flatForward * (halfLen + 0.08), centerXZ - flatForward * (halfLen + 2.0))
+	else
+		carModel = buildFallbackShowcaseCar(baseCF, rarity)
+		carModel.Parent = garage
+		plateFrontCF = baseCF * CFrame.new(0, 1.02, 5.18) * CFrame.Angles(0, math.pi, 0)
+	end
+
+	-- Mount the owner's best 3D GOST license plate on the front (and rear) bumper!
 	local plateLetters = if bestPlate then bestPlate.letters else "ААА"
 	local plateDigits = if bestPlate then bestPlate.digits else "001"
 	local plateRegion = if bestPlate then bestPlate.region else "77"
@@ -553,18 +687,35 @@ local function updateOwnerGarageCar(player: Player, garage: Model)
 		letters = plateLetters,
 		digits = plateDigits,
 		region = plateRegion,
-		rarity = if bestPlate then bestPlate.rarity else "Common",
+		rarity = rarity,
 		plateType = plateType,
 		width = 1.65,
 		thickness = 0.045,
-		cframe = baseCF * CFrame.new(0, 1.02, 5.18) * CFrame.Angles(0, math.pi, 0),
+		cframe = plateFrontCF,
 		includeBolts = true,
 		highDetail = false,
 		emitPointLight = (rarity == "Legendary" or rarity == "Epic"),
 		parent = carModel,
 	})
 
-	carModel.Parent = garage
+	if plateRearCF then
+		PlateModelBuilder.build({
+			name = "OwnerCarRearPlate",
+			letters = plateLetters,
+			digits = plateDigits,
+			region = plateRegion,
+			rarity = rarity,
+			plateType = plateType,
+			width = 1.65,
+			thickness = 0.045,
+			cframe = plateRearCF,
+			includeBolts = true,
+			highDetail = false,
+			emitPointLight = false,
+			parent = carModel,
+		})
+	end
+
 	ownerCarsByGarage[garage] = carModel
 end
 
@@ -738,6 +889,18 @@ function LivingWorldService.start()
 			end
 		end
 	end
+
+	-- Preload 2024 BMW X3 M40i template asynchronously, then upgrade any already-spawned owner cars
+	task.spawn(function()
+		if ensureBmwTemplate() then
+			for _, player in Players:GetPlayers() do
+				local garage = GarageOwnershipService.getPlayerGarage(player)
+				if garage then
+					updateOwnerGarageCar(player, garage)
+				end
+			end
+		end
+	end)
 
 	-- Wire owner showcase cars with their best 3D plate
 	GarageOwnershipService.onGarageAssigned(function(player: Player, garage: Model)
