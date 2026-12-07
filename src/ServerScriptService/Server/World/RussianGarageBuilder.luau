@@ -1415,10 +1415,10 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 	local slotsPerTier = 5
 	local rackHeight = 7.45
 
-	-- 5 crisp GOST plates per shelf bay (width = 1.36, 25 plates per section, zero overlap)
+	-- 5 crisp GOST plates per shelf bay (width = 1.20, step = 1.42 -> 0.22-stud clear spacing, 25 plates per section)
 	local plateWidth = PlateStyles.RACK_PLATE_WIDTH
 	local plateHeight = plateWidth / PlateStyles.ASPECT_RATIO
-	local slotOffsets = { -2.83, -1.415, 0, 1.415, 2.83 }
+	local slotOffsets = { -2.84, -1.42, 0, 1.42, 2.84 }
 
 	local samplePlates = {
 		{ Letters = "ААА", Digits = "777", Region = "77", Rarity = "Legendary" },
