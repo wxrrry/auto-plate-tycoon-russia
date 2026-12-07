@@ -214,9 +214,438 @@ function CityAndNatureBuilder.buildNature(parent: Instance)
 	end
 end
 
+--- Builds the vibrant west roadside boulevard across from all 3 cooperatives:
+--- 1) Bright "АЗС ГАРАЖ-НЕФТЬ 24" gas station + glowing price pylon opposite ГСК «КРАСНЫЙ МОТОР»
+--- 2) Festive "ЗИМНИЙ ДВОРИК" winter fair with ice rink, pancake/tea kiosks & New Year arch
+--- 3) Sleek glass "АВТО-ПРЕМИУМ" detailing showroom with illuminated showcase car opposite ГСК «ПОЛЯРНЫЙ»
+--- 4) Overhead festive light garlands & extra crosswalks across the connecting avenue itself.
+local function buildWestRoadsideBoulevard(bgFolder: Folder)
+	local blvd = BuildUtils.getOrCreateFolder(bgFolder, "WestRoadsideBoulevard")
+
+	-- Paved illuminated west promenade sidewalk running along the road (X = -119.5)
+	BuildUtils.createPart({
+		Name = "WestPromenadeWalk",
+		Size = Vector3.new(7.0, 0.14, 430),
+		Position = Vector3.new(-119.2, 0.08, 0),
+		Color = Color3.fromRGB(122, 128, 138),
+		Material = Enum.Material.Concrete,
+		Parent = blvd,
+	})
+
+	-- Festive overhead light garlands strung across the connecting highway between lamp pairs
+	local garlandPalette = {
+		Color3.fromRGB(255, 214, 96),
+		Color3.fromRGB(96, 206, 255),
+		Color3.fromRGB(255, 92, 82),
+		Color3.fromRGB(118, 242, 174),
+	}
+	for gIdx, zGarland in { -168, -96, -36, 36, 96, 168 } do
+		local bulbCount = 9
+		for b = 1, bulbCount do
+			local frac = b / (bulbCount + 1)
+			local xBulb = -115.5 + frac * 27.0
+			local sag = math.sin(frac * math.pi) * 1.45
+			BuildUtils.createBall({
+				Name = string.format("HighwayGarlandBulb_%d_%d", gIdx, b),
+				Size = Vector3.new(0.46, 0.46, 0.46),
+				Position = Vector3.new(xBulb, 16.4 - sag, zGarland),
+				Color = garlandPalette[((b + gIdx) % #garlandPalette) + 1],
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CastShadow = false,
+				Parent = blvd,
+			})
+		end
+	end
+
+	-- Extra pedestrian crosswalks near ГСК №2 (Z=-152) and ГСК №3 (Z=+152)
+	for _, zCross in { -152, 152 } do
+		for xStripe = -112, -92, 4 do
+			BuildUtils.createPart({
+				Name = "HighwayCrosswalkStripe",
+				Size = Vector3.new(2.2, 0.02, 5.2),
+				Position = Vector3.new(xStripe, 0.14, zCross),
+				Color = Color3.fromRGB(228, 232, 238),
+				Material = Enum.Material.Concrete,
+				CanCollide = false,
+				CastShadow = false,
+				Parent = blvd,
+			})
+		end
+	end
+
+	-- 1. Bright Russian Gas Station: АЗС «ГАРАЖ-НЕФТЬ 24» (opposite ГСК №2 «КРАСНЫЙ МОТОР», Z = -126)
+	local azsPos = Vector3.new(-142, 0.12, -126)
+	BuildUtils.createPart({
+		Name = "AzsAsphaltPad",
+		Size = Vector3.new(26, 0.16, 34),
+		Position = azsPos,
+		Color = Color3.fromRGB(58, 62, 68),
+		Material = Enum.Material.Asphalt,
+		Parent = blvd,
+	})
+	-- Overhead glowing red-and-white canopy
+	local canopy = BuildUtils.createPart({
+		Name = "AzsCanopy",
+		Size = Vector3.new(16, 1.4, 24),
+		Position = azsPos + Vector3.new(2.5, 9.2, 0),
+		Color = Color3.fromRGB(238, 242, 248),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = blvd,
+	})
+	BuildUtils.createPart({
+		Name = "AzsCanopyNeonTrim",
+		Size = Vector3.new(16.3, 0.48, 24.3),
+		Position = azsPos + Vector3.new(2.5, 9.45, 0),
+		Color = Color3.fromRGB(224, 48, 44),
+		Material = Enum.Material.Neon,
+		CastShadow = false,
+		Parent = blvd,
+	})
+	local azsLight = Instance.new("PointLight")
+	azsLight.Color = Color3.fromRGB(255, 242, 218)
+	azsLight.Brightness = 2.6
+	azsLight.Range = 46
+	azsLight.Shadows = false
+	azsLight.Parent = canopy
+
+	for _, xCol in { -2.5, 7.5 } do
+		for _, zCol in { -7.5, 7.5 } do
+			BuildUtils.createPart({
+				Name = "AzsPillar",
+				Size = Vector3.new(1.1, 8.6, 1.1),
+				Position = azsPos + Vector3.new(xCol, 4.3, zCol),
+				Color = Color3.fromRGB(218, 222, 228),
+				Material = Enum.Material.Metal,
+				Parent = blvd,
+			})
+		end
+	end
+	-- 2 fuel pump islands
+	for _, zPump in { -5.0, 5.0 } do
+		BuildUtils.createPart({
+			Name = "AzsPumpBody",
+			Size = Vector3.new(1.6, 3.4, 2.2),
+			Position = azsPos + Vector3.new(2.5, 1.8, zPump),
+			Color = Color3.fromRGB(212, 46, 42),
+			Material = Enum.Material.Metal,
+			Parent = blvd,
+		})
+		BuildUtils.createPart({
+			Name = "AzsPumpScreen",
+			Size = Vector3.new(1.7, 0.8, 1.4),
+			Position = azsPos + Vector3.new(2.5, 2.5, zPump),
+			Color = Color3.fromRGB(168, 232, 255),
+			Material = Enum.Material.Neon,
+			CastShadow = false,
+			Parent = blvd,
+		})
+	end
+	-- Operator shop building behind the pumps
+	BuildUtils.createPart({
+		Name = "AzsShopBody",
+		Size = Vector3.new(7.5, 6.2, 18),
+		Position = azsPos + Vector3.new(-8.5, 3.1, 0),
+		Color = Color3.fromRGB(228, 232, 238),
+		Material = Enum.Material.Concrete,
+		Parent = blvd,
+	})
+	BuildUtils.createPart({
+		Name = "AzsShopWindow",
+		Size = Vector3.new(0.2, 2.6, 11.5),
+		Position = azsPos + Vector3.new(-4.72, 2.8, 0),
+		Color = Color3.fromRGB(255, 228, 168),
+		Material = Enum.Material.Neon,
+		CastShadow = false,
+		Parent = blvd,
+	})
+	local azsSign = BuildUtils.createPart({
+		Name = "AzsCanopySign",
+		Size = Vector3.new(0.25, 1.35, 18.0),
+		Position = azsPos + Vector3.new(10.65, 9.2, 0),
+		Color = Color3.fromRGB(186, 34, 34),
+		Material = Enum.Material.Metal,
+		Parent = blvd,
+	})
+	BuildUtils.attachSignGui(
+		azsSign,
+		Enum.NormalId.Right,
+		"АЗС «ГАРАЖ-НЕФТЬ 24»  ·  КОФЕ И МАСЛА",
+		Color3.fromRGB(186, 34, 34),
+		Color3.fromRGB(255, 248, 236),
+		Color3.fromRGB(245, 190, 48),
+		Vector2.new(640, 80)
+	)
+	-- Glowing roadside price pylon right beside the highway
+	local pylonPos = Vector3.new(-121.5, 0.15, -104)
+	local pylon = BuildUtils.createPart({
+		Name = "AzsPricePylon",
+		Size = Vector3.new(1.2, 11.5, 4.2),
+		Position = pylonPos + Vector3.new(0, 5.75, 0),
+		Color = Color3.fromRGB(24, 32, 46),
+		Material = Enum.Material.Metal,
+		Parent = blvd,
+	})
+	BuildUtils.attachSignGui(
+		pylon,
+		Enum.NormalId.Right,
+		"ГАРАЖ-НЕФТЬ\nАИ-95:  58.90 ₽\nАИ-98:  69.50 ₽\nДТ:     64.20 ₽",
+		Color3.fromRGB(20, 28, 42),
+		Color3.fromRGB(255, 212, 74),
+		Color3.fromRGB(224, 48, 44),
+		Vector2.new(260, 460)
+	)
+
+	-- 2. Festive Winter Fair & Ice Rink: «ЗИМНИЙ ДВОРИК» (opposite Z = +54)
+	local fairPos = Vector3.new(-142, 0.12, 54)
+	-- Illuminated Ice Rink with wooden perimeter boards
+	BuildUtils.createPart({
+		Name = "WinterIceRink",
+		Size = Vector3.new(18, 0.18, 26),
+		Position = fairPos + Vector3.new(3.0, 0.06, 0),
+		Color = Color3.fromRGB(178, 224, 248),
+		Material = Enum.Material.Ice,
+		Reflectance = 0.25,
+		Parent = blvd,
+	})
+	for _, zBoard in { -13.2, 13.2 } do
+		BuildUtils.createPart({
+			Name = "RinkBoardNS",
+			Size = Vector3.new(18.6, 1.3, 0.45),
+			Position = fairPos + Vector3.new(3.0, 0.75, zBoard),
+			Color = Color3.fromRGB(142, 92, 54),
+			Material = Enum.Material.Wood,
+			Parent = blvd,
+		})
+	end
+	for _, xBoard in { -6.2, 12.2 } do
+		BuildUtils.createPart({
+			Name = "RinkBoardEW",
+			Size = Vector3.new(0.45, 1.3, 26.4),
+			Position = fairPos + Vector3.new(xBoard, 0.75, 0),
+			Color = Color3.fromRGB(142, 92, 54),
+			Material = Enum.Material.Wood,
+			Parent = blvd,
+		})
+	end
+	-- Two cozy illuminated wooden winter fair kiosks behind the rink
+	local fairKiosks = {
+		{ Z = -6.5, Title = "БЛИНЫ  ·  ГЛИНТВЕЙН", Accent = Color3.fromRGB(196, 54, 46) },
+		{ Z = 6.5, Title = "ШАУРМА  ·  ЧАЙ 24", Accent = Color3.fromRGB(42, 118, 76) },
+	}
+	for idx, k in fairKiosks do
+		local kPos = fairPos + Vector3.new(-10.5, 0, k.Z)
+		BuildUtils.createPart({
+			Name = `FairKioskBody_{idx}`,
+			Size = Vector3.new(6.2, 5.0, 8.8),
+			Position = kPos + Vector3.new(0, 2.5, 0),
+			Color = Color3.fromRGB(122, 82, 52),
+			Material = Enum.Material.Wood,
+			Parent = blvd,
+		})
+		BuildUtils.createPart({
+			Name = `FairKioskRoof_{idx}`,
+			Size = Vector3.new(7.4, 0.55, 9.8),
+			Position = kPos + Vector3.new(0, 5.25, 0),
+			Color = Color3.fromRGB(218, 228, 242),
+			Material = Enum.Material.Snow,
+			Parent = blvd,
+		})
+		local win = BuildUtils.createPart({
+			Name = `FairKioskWindow_{idx}`,
+			Size = Vector3.new(0.2, 2.2, 5.2),
+			Position = kPos + Vector3.new(3.12, 2.7, 0),
+			Color = Color3.fromRGB(255, 224, 148),
+			Material = Enum.Material.Neon,
+			CastShadow = false,
+			Parent = blvd,
+		})
+		if idx == 1 then
+			local fairLight = Instance.new("PointLight")
+			fairLight.Color = Color3.fromRGB(255, 218, 152)
+			fairLight.Brightness = 2.2
+			fairLight.Range = 42
+			fairLight.Shadows = false
+			fairLight.Parent = win
+		end
+		local sign = BuildUtils.createPart({
+			Name = `FairKioskSign_{idx}`,
+			Size = Vector3.new(0.24, 1.05, 7.6),
+			Position = kPos + Vector3.new(3.18, 4.55, 0),
+			Color = k.Accent,
+			Material = Enum.Material.Metal,
+			Parent = blvd,
+		})
+		BuildUtils.attachSignGui(
+			sign,
+			Enum.NormalId.Right,
+			k.Title,
+			k.Accent,
+			Color3.fromRGB(255, 248, 236),
+			Color3.fromRGB(245, 190, 48),
+			Vector2.new(420, 68)
+		)
+	end
+	-- Festive glowing "С НОВЫМ ГОДОМ!" arch at the roadside entrance of the winter fair
+	for _, zA in { -5.5, 5.5 } do
+		BuildUtils.createVerticalCylinder(
+			"FairArchPole",
+			0.32,
+			8.4,
+			fairPos + Vector3.new(16.5, 4.2, zA),
+			Color3.fromRGB(214, 162, 42),
+			Enum.Material.Metal,
+			blvd
+		)
+	end
+	local archSign = BuildUtils.createPart({
+		Name = "FairArchSign",
+		Size = Vector3.new(0.4, 1.8, 12.2),
+		Position = fairPos + Vector3.new(16.5, 8.2, 0),
+		Color = Color3.fromRGB(32, 68, 128),
+		Material = Enum.Material.Neon,
+		CastShadow = false,
+		Parent = blvd,
+	})
+	BuildUtils.attachSignGui(
+		archSign,
+		Enum.NormalId.Right,
+		"ЗИМНИЙ ДВОРИК  ·  КАТОК И ЯРМАРКА",
+		Color3.fromRGB(24, 58, 114),
+		Color3.fromRGB(255, 224, 102),
+		Color3.fromRGB(255, 224, 102),
+		Vector2.new(540, 84)
+	)
+
+	-- 3. Sleek Glass Detailing & Auto Showroom: «АВТО-ПРЕМИУМ» (opposite ГСК №3 «ПОЛЯРНЫЙ», Z = +128)
+	local showPos = Vector3.new(-144, 0.12, 128)
+	BuildUtils.createPart({
+		Name = "ShowroomFloor",
+		Size = Vector3.new(22, 0.25, 30),
+		Position = showPos,
+		Color = Color3.fromRGB(46, 52, 62),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = blvd,
+	})
+	BuildUtils.createPart({
+		Name = "ShowroomBackWall",
+		Size = Vector3.new(12, 8.6, 26),
+		Position = showPos + Vector3.new(-4.5, 4.3, 0),
+		Color = Color3.fromRGB(30, 38, 52),
+		Material = Enum.Material.Metal,
+		Parent = blvd,
+	})
+	-- Panoramic glowing glass facade facing the road (+X)
+	local glassWall = BuildUtils.createPart({
+		Name = "ShowroomGlassFacade",
+		Size = Vector3.new(0.3, 7.6, 24),
+		Position = showPos + Vector3.new(5.5, 3.9, 0),
+		Color = Color3.fromRGB(142, 212, 252),
+		Material = Enum.Material.Glass,
+		Transparency = 0.35,
+		CastShadow = false,
+		Parent = blvd,
+	})
+	BuildUtils.createPart({
+		Name = "ShowroomRoof",
+		Size = Vector3.new(22.4, 1.1, 28.4),
+		Position = showPos + Vector3.new(0.5, 8.8, 0),
+		Color = Color3.fromRGB(24, 32, 46),
+		Material = Enum.Material.Metal,
+		Parent = blvd,
+	})
+	local roofNeon = BuildUtils.createPart({
+		Name = "ShowroomNeonBand",
+		Size = Vector3.new(22.8, 0.36, 28.8),
+		Position = showPos + Vector3.new(0.5, 9.15, 0),
+		Color = Color3.fromRGB(68, 196, 255),
+		Material = Enum.Material.Neon,
+		CastShadow = false,
+		Parent = blvd,
+	})
+	local showLight = Instance.new("PointLight")
+	showLight.Color = Color3.fromRGB(186, 230, 255)
+	showLight.Brightness = 2.3
+	showLight.Range = 46
+	showLight.Shadows = false
+	showLight.Parent = glassWall
+
+	local showSign = BuildUtils.createPart({
+		Name = "ShowroomSign",
+		Size = Vector3.new(0.28, 1.75, 22.0),
+		Position = showPos + Vector3.new(11.8, 8.85, 0),
+		Color = Color3.fromRGB(20, 44, 78),
+		Material = Enum.Material.Metal,
+		Parent = blvd,
+	})
+	BuildUtils.attachSignGui(
+		showSign,
+		Enum.NormalId.Right,
+		"АВТО-ПРЕМИУМ  ·  ДЕТЕЙЛИНГ & ТЮНИНГ",
+		Color3.fromRGB(18, 42, 76),
+		Color3.fromRGB(240, 248, 255),
+		Color3.fromRGB(68, 196, 255),
+		Vector2.new(660, 88)
+	)
+	-- Outdoor illuminated car showcase podium right in front of the glass showroom
+	local podPos = showPos + Vector3.new(13.5, 0.35, 0)
+	BuildUtils.createVerticalCylinder(
+		"ShowroomPodium",
+		6.2,
+		0.65,
+		podPos,
+		Color3.fromRGB(36, 44, 58),
+		Enum.Material.Metal,
+		blvd
+	)
+	BuildUtils.createVerticalCylinder(
+		"ShowroomPodiumGlow",
+		6.4,
+		0.14,
+		podPos + Vector3.new(0, 0.32, 0),
+		Color3.fromRGB(68, 196, 255),
+		Enum.Material.Neon,
+		blvd,
+		false,
+		false
+	)
+	-- Stylized obsidian-gold prestige car on the podium
+	local carP = podPos + Vector3.new(0, 0.4, 0)
+	local carCF = CFrame.new(carP) * CFrame.Angles(0, math.rad(28), 0)
+	BuildUtils.createPart({
+		Name = "ShowroomCarBody",
+		Size = Vector3.new(4.8, 1.65, 10.0),
+		CFrame = carCF * CFrame.new(0, 1.25, 0),
+		Color = Color3.fromRGB(22, 26, 34),
+		Material = Enum.Material.SmoothPlastic,
+		Reflectance = 0.25,
+		Parent = blvd,
+	})
+	BuildUtils.createPart({
+		Name = "ShowroomCarCabin",
+		Size = Vector3.new(4.1, 1.3, 5.0),
+		CFrame = carCF * CFrame.new(0, 2.7, -0.3),
+		Color = Color3.fromRGB(22, 26, 34),
+		Material = Enum.Material.SmoothPlastic,
+		Reflectance = 0.25,
+		Parent = blvd,
+	})
+	BuildUtils.createPart({
+		Name = "ShowroomCarStripe",
+		Size = Vector3.new(4.92, 0.22, 10.1),
+		CFrame = carCF * CFrame.new(0, 1.1, 0),
+		Color = Color3.fromRGB(245, 190, 48),
+		Material = Enum.Material.Neon,
+		CastShadow = false,
+		Parent = blvd,
+	})
+	local _ = roofNeon
+end
+
 --- Builds the outer city highway, curbs, bus stop, billboard, detailed panel apartments, and industrial landmark.
 function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 	local bgFolder = BuildUtils.getOrCreateFolder(parent, "BackgroundBuildings")
+	buildWestRoadsideBoulevard(bgFolder)
 
 	-- Outer asphalt connecting road running past all 3 ГСК entrances (Z = -245..+245)
 	BuildUtils.createPart({
