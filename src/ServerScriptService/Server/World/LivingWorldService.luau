@@ -77,10 +77,10 @@ local function formatRubles(n: number): string
 	return `{formatted} ₽`
 end
 
---- Builds the 3D Server Leaderboard stand ("ТОП КОЛЛЕКЦИОНЕРОВ ГСК") near Central KPP.
+--- Builds the 3D Server Leaderboard stand ("ТОП КОЛЛЕКЦИОНЕРОВ ГСК") on the clear central north sidewalk.
 local function buildLeaderboardStand(parent: Instance)
 	local folder = BuildUtils.getOrCreateFolder(parent, "ServerLeaderboardStand")
-	local basePos = Vector3.new(-65.5, 0.15, -13.2)
+	local basePos = Vector3.new(0, 0.15, -16.8)
 
 	-- Steel support legs
 	for _, xOff in { -4.4, 4.4 } do
@@ -165,10 +165,10 @@ local function buildLeaderboardStand(parent: Instance)
 	leaderboardListLabel = body
 end
 
---- Builds the humorous Russian ГСК community notice board opposite the leaderboard.
+--- Builds the humorous Russian ГСК community notice board on the clear central south sidewalk.
 local function buildCommunityNoticeBoard(parent: Instance)
 	local folder = BuildUtils.getOrCreateFolder(parent, "CommunityNoticeBoard")
-	local basePos = Vector3.new(-65.5, 0.15, 13.2)
+	local basePos = Vector3.new(0, 0.15, 16.8)
 
 	for _, xOff in { -3.6, 3.6 } do
 		BuildUtils.createVerticalCylinder(
@@ -408,27 +408,38 @@ local function buildGarageOverpass(parent: Instance, centerPos: Vector3, tag: st
 	end
 end
 
---- Builds roadside directional signs along the connecting highway pointing to all 3 cooperatives.
+--- Builds roadside directional signs along the connecting highway (clear of lamp poles at Z = ±66 and ±36).
 local function buildHighwayDirectionSigns(parent: Instance)
 	local folder = BuildUtils.getOrCreateFolder(parent, "HighwayDirectionSigns")
 	local specs = {
-		{ Pos = Vector3.new(-87.2, 0.15, -66), Text = "ГСК «КРАСНЫЙ МОТОР» (53–60)  |  ГСК «АВТОЛЮБИТЕЛЬ» (45–52)" },
-		{ Pos = Vector3.new(-87.2, 0.15, 66), Text = "ГСК «АВТОЛЮБИТЕЛЬ» (45–52)  |  ГСК «ПОЛЯРНЫЙ» (61–68)" },
+		{ Pos = Vector3.new(-86.4, 0.15, -52), Text = "ГСК «КРАСНЫЙ МОТОР» (53–60)  |  ГСК «АВТОЛЮБИТЕЛЬ» (45–52)" },
+		{ Pos = Vector3.new(-86.4, 0.15, 52), Text = "ГСК «АВТОЛЮБИТЕЛЬ» (45–52)  |  ГСК «ПОЛЯРНЫЙ» (61–68)" },
 	}
 	for idx, spec in specs do
+		-- Support post behind the board (X = -86.4, radius = 0.20 -> [-86.60 .. -86.20])
 		BuildUtils.createVerticalCylinder(
 			`HighwaySignPost_{idx}`,
-			0.22,
+			0.20,
 			7.4,
-			spec.Pos + Vector3.new(0.35, 3.7, 0),
+			spec.Pos + Vector3.new(0, 3.7, 0),
 			Color3.fromRGB(54, 58, 64),
 			Enum.Material.Metal,
 			folder
 		)
+		-- Horizontal bracket connecting post to the back of the signboard
+		BuildUtils.createPart({
+			Name = `HighwaySignBracket_{idx}`,
+			Size = Vector3.new(0.75, 0.22, 0.22),
+			Position = spec.Pos + Vector3.new(-0.45, 6.2, 0),
+			Color = Color3.fromRGB(54, 58, 64),
+			Material = Enum.Material.Metal,
+			Parent = folder,
+		})
+		-- Signboard mounted cleanly in front of the post (X = -87.30, thickness = 0.24 -> [-87.42 .. -87.18])
 		local board = BuildUtils.createPart({
 			Name = `HighwaySignBoard_{idx}`,
 			Size = Vector3.new(0.24, 1.7, 9.6),
-			Position = spec.Pos + Vector3.new(-0.08, 6.2, 0),
+			Position = spec.Pos + Vector3.new(-0.90, 6.2, 0),
 			Color = Color3.fromRGB(24, 72, 148),
 			Material = Enum.Material.Metal,
 			Parent = folder,
