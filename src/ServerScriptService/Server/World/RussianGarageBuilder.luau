@@ -1469,7 +1469,7 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 			Parent = rackFolder,
 		})
 
-		-- Top cornice plate & section number label facing into the garage (-Z in sectionCF)
+		-- Top cornice plate & crisp 1:1-aspect section label facing into the garage (-Z in sectionCF)
 		local rackHeader = BuildUtils.createPart({
 			Name = string.format("RackHeader_%d", section),
 			Size = Vector3.new(sectionWidth, 0.45, 0.12),
@@ -1478,15 +1478,25 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 			Material = Enum.Material.Metal,
 			Parent = rackFolder,
 		})
-		BuildUtils.attachSignGui(
-			rackHeader,
-			Enum.NormalId.Front,
-			string.format("СЕКЦИЯ %d  ·  25 МЕСТ", section),
-			Color3.fromRGB(38, 64, 104),
-			Color3.fromRGB(240, 244, 250),
-			nil,
-			Vector2.new(360, 48)
-		)
+		local headerGui = Instance.new("SurfaceGui")
+		headerGui.Name = "SectionHeaderGui"
+		headerGui.Adornee = rackHeader
+		headerGui.Face = Enum.NormalId.Front
+		headerGui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+		headerGui.CanvasSize = Vector2.new(745, 45)
+		headerGui.LightInfluence = 0.2
+		headerGui.Parent = rackHeader
+
+		local headerLabel = Instance.new("TextLabel")
+		headerLabel.Size = UDim2.fromScale(1, 1)
+		headerLabel.BackgroundColor3 = Color3.fromRGB(34, 58, 96)
+		headerLabel.BorderSizePixel = 0
+		headerLabel.Font = Enum.Font.GothamBold
+		headerLabel.Text = string.format("СЕКЦИЯ %d", section)
+		headerLabel.TextColor3 = Color3.fromRGB(240, 244, 250)
+		headerLabel.TextSize = 28
+		headerLabel.TextScaled = false
+		headerLabel.Parent = headerGui
 
 		-- Warm showcase LED strip under the top cornice (visual Neon accent, zero extra PointLight cost)
 		BuildUtils.createPart({
