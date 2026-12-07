@@ -1401,7 +1401,7 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 	posterText.Parent = posterGui
 end
 
---- Builds 5 sections x 5 tiers x 2 front-facing slots = 50 large license plate storage slots
+--- Builds 5 sections x 5 tiers x 5 front-facing slots = 125 license plate storage slots (25 per section)
 --- (Sections 1-4 along the right wall, Section 5 around the corner on the back wall).
 local function buildPlateRacks(model: Model, origin: Vector3)
 	local rackFolder = BuildUtils.getOrCreateFolder(model, "PlateStorageRacks")
@@ -1411,14 +1411,14 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 	local sectionWidth = 7.45
 	local sectionStepZ = 7.50
 	local rightSectionStartZ = -11.45 -- 4 sections span Z = [-15.18 .. +14.78], clear of back wall & extinguisher
-	local tierLevels = { 1.15, 2.60, 4.05, 5.50, 6.95 }
-	local slotsPerTier = 2
-	local rackHeight = 8.15
+	local tierLevels = { 1.15, 2.40, 3.65, 4.90, 6.15 }
+	local slotsPerTier = 5
+	local rackHeight = 7.45
 
-	-- 2 large GOST plates per shelf bay (width = 3.45, >2x larger surface area than before)
+	-- 5 crisp GOST plates per shelf bay (width = 1.36, 25 plates per section, zero overlap)
 	local plateWidth = PlateStyles.RACK_PLATE_WIDTH
 	local plateHeight = plateWidth / PlateStyles.ASPECT_RATIO
-	local slotOffsets = { -1.80, 1.80 }
+	local slotOffsets = { -2.83, -1.415, 0, 1.415, 2.83 }
 
 	local samplePlates = {
 		{ Letters = "ААА", Digits = "777", Region = "77", Rarity = "Legendary" },
@@ -1444,7 +1444,7 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 			)
 
 		-- In sectionCF local coordinates: -Z points forward into the garage, +X points right along the bay
-		-- Vertical steel posts + header label for each rack section
+		-- Vertical steel posts for each rack section
 		for _, zOff in { -rackDepth / 2 + 0.08, rackDepth / 2 - 0.08 } do
 			for _, xOff in { -sectionWidth / 2 + 0.08, sectionWidth / 2 - 0.08 } do
 				BuildUtils.createPart({
@@ -1458,6 +1458,17 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 			end
 		end
 
+		-- Dark graphite back panel behind the section so white GOST plates pop with high contrast
+		BuildUtils.createPart({
+			Name = string.format("RackBackPanel_%d", section),
+			Size = Vector3.new(sectionWidth - 0.16, rackHeight - 0.65, 0.06),
+			CFrame = sectionCF * CFrame.new(0, SLAB_TOP_Y + (rackHeight - 0.45) / 2 + 0.2, rackDepth / 2 - 0.05),
+			Color = Color3.fromRGB(32, 36, 44),
+			Material = Enum.Material.Metal,
+			CastShadow = false,
+			Parent = rackFolder,
+		})
+
 		-- Top cornice plate & section number label facing into the garage (-Z in sectionCF)
 		local rackHeader = BuildUtils.createPart({
 			Name = string.format("RackHeader_%d", section),
@@ -1470,12 +1481,24 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 		BuildUtils.attachSignGui(
 			rackHeader,
 			Enum.NormalId.Front,
-			string.format("СЕКЦИЯ %d", section),
+			string.format("СЕКЦИЯ %d  ·  25 МЕСТ", section),
 			Color3.fromRGB(38, 64, 104),
 			Color3.fromRGB(240, 244, 250),
 			nil,
-			Vector2.new(320, 48)
+			Vector2.new(360, 48)
 		)
+
+		-- Warm showcase LED strip under the top cornice (visual Neon accent, zero extra PointLight cost)
+		BuildUtils.createPart({
+			Name = string.format("RackLedStrip_%d", section),
+			Size = Vector3.new(sectionWidth - 0.36, 0.05, 0.08),
+			CFrame = sectionCF * CFrame.new(0, SLAB_TOP_Y + rackHeight - 0.40, -rackDepth / 2 + 0.14),
+			Color = Color3.fromRGB(255, 240, 206),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = rackFolder,
+		})
 
 		for tierIdx, levelY in tierLevels do
 			BuildUtils.createPart({
@@ -1489,26 +1512,26 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 
 			local shelfTopY = SLAB_TOP_Y + levelY + 0.05
 			local slotY = shelfTopY + 0.044 + plateHeight / 2
-			local slotFrontZ = -0.42
+			local slotFrontZ = -0.44
 
-			-- 2 front-facing plate slots per shelf bay
+			-- Unified full-width metal display rail slightly behind the plates (replaces per-slot stands)
+			BuildUtils.createPart({
+				Name = string.format("ShelfRail_%d_%d", section, tierIdx),
+				Size = Vector3.new(sectionWidth - 0.30, 0.045, 0.14),
+				CFrame = sectionCF * CFrame.new(0, shelfTopY + 0.022, slotFrontZ + 0.07),
+				Color = Color3.fromRGB(54, 58, 66),
+				Material = Enum.Material.Metal,
+				CastShadow = false,
+				Parent = rackFolder,
+			})
+
+			-- 5 front-facing plate slots per shelf bay (25 per section, Slot_001 .. Slot_125)
 			for slotInTier = 1, slotsPerTier do
 				slotIndex += 1
 				local slotXOffset = slotOffsets[slotInTier]
 				local slotCF = sectionCF * CFrame.new(slotXOffset, slotY, slotFrontZ)
 
-				-- Small metal display base rail slightly behind the plate so it never clips the front rim
-				BuildUtils.createPart({
-					Name = string.format("SlotStand_%03d", slotIndex),
-					Size = Vector3.new(3.25, 0.04, 0.14),
-					CFrame = sectionCF * CFrame.new(slotXOffset, shelfTopY + 0.02, slotFrontZ + 0.07),
-					Color = Color3.fromRGB(58, 62, 68),
-					Material = Enum.Material.Metal,
-					CastShadow = false,
-					Parent = rackFolder,
-				})
-
-				-- Slot anchor marker for plate placement system (Slot_001 .. Slot_050)
+				-- Slot anchor marker for plate placement system (Slot_001 .. Slot_125)
 				local slotMarker = BuildUtils.createPart({
 					Name = string.format("Slot_%03d", slotIndex),
 					Size = Vector3.new(plateWidth, plateHeight, 0.06),

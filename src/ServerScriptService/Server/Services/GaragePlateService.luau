@@ -101,10 +101,10 @@ local function renderSingleSlot(garage: Model, slotKind: SlotKind, slotIndex: nu
 			rarity = plate.rarity,
 			plateType = plate.plateType,
 			width = PlateStyles.RACK_PLATE_WIDTH,
-			thickness = 0.065,
+			thickness = 0.045,
 			cframe = slotPart.CFrame,
 			includeBolts = true,
-			highDetail = true,
+			highDetail = false,
 			emitPointLight = false,
 			parent = mountedFolder,
 		})

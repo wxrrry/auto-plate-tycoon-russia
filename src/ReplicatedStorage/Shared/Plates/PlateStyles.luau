@@ -124,7 +124,7 @@ PlateStyles.DIVIDER_X_RATIO = 0.735 -- Main compartment (~73.5%) vs Region compa
 PlateStyles.BOLT_LEFT_X_RATIO = 0.048 -- Left mounting hole inside white margin
 PlateStyles.BOLT_RIGHT_X_RATIO = 0.955 -- Right mounting hole inside white margin
 PlateStyles.BOLT_OFFSET_X_RATIO = 0.452 -- Symmetric fallback offset from center for 3D bolts
-PlateStyles.RACK_PLATE_WIDTH = 3.45 -- Stud width of 3D plates displayed on garage storage racks
+PlateStyles.RACK_PLATE_WIDTH = 1.36 -- Stud width of 3D plates displayed on garage storage racks (5 per shelf, 25 per section)
 PlateStyles.WALL_PLATE_WIDTH = 4.35 -- Stud width of 3D plates showcased on the Wall of Fame
 
 --- Returns the PlateStyleSpec for `plateType`, falling back to Civilian Type 1.

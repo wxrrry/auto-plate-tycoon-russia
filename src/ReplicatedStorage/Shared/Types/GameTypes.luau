@@ -97,7 +97,7 @@ export type PlayerProfile = {
 	level: number,
 	nextPlateSeq: number,
 	plates: { PlateRecord },
-	-- String keys ("1".."50" and "1".."6") prevent DataStore sparse-array errors.
+	-- String keys ("1".."125" and "1".."6") prevent DataStore sparse-array errors.
 	garageRackPlacements: { [string]: string },
 	wallPlacements: { [string]: string },
 	upgrades: UpgradeLevels,
