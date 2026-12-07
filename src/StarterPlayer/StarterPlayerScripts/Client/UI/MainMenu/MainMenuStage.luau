@@ -11,6 +11,7 @@
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared", 10) :: Folder
@@ -165,13 +166,13 @@ local function buildNeonGarageStudio(parent: Instance)
 		parent = parent,
 	})
 
-	-- Silhouetted dark BMW-style SUV / coupe parked diagonally behind the avatar with glowing LED headlights!
-	local carCF = origin * CFrame.new(4.9, 0.05, -2.55) * CFrame.Angles(0, math.rad(-26), 0)
+	-- Silhouetted dark BMW-style coupe parked cleanly behind & right of the avatar (4+ studs clear of hero!)
+	local carCF = origin * CFrame.new(7.4, 0.05, -3.5) * CFrame.Angles(0, math.rad(-34), 0)
 	local carColor = Color3.fromRGB(22, 26, 34)
 	makePart({
 		name = "BgCarBody",
-		size = Vector3.new(4.8, 1.7, 9.6),
-		cframe = carCF * CFrame.new(0, 1.35, 0),
+		size = Vector3.new(4.2, 1.55, 8.0),
+		cframe = carCF * CFrame.new(0, 1.25, 0),
 		color = carColor,
 		material = Enum.Material.SmoothPlastic,
 		reflectance = 0.25,
@@ -179,8 +180,8 @@ local function buildNeonGarageStudio(parent: Instance)
 	})
 	makePart({
 		name = "BgCarCabin",
-		size = Vector3.new(4.2, 1.45, 5.2),
-		cframe = carCF * CFrame.new(0, 2.85, -0.5),
+		size = Vector3.new(3.7, 1.3, 4.4),
+		cframe = carCF * CFrame.new(0, 2.6, -0.4),
 		color = carColor,
 		material = Enum.Material.SmoothPlastic,
 		reflectance = 0.25,
@@ -188,30 +189,30 @@ local function buildNeonGarageStudio(parent: Instance)
 	})
 	makePart({
 		name = "BgCarWindshield",
-		size = Vector3.new(3.9, 1.15, 0.14),
-		cframe = carCF * CFrame.new(0, 2.8, 2.15) * CFrame.Angles(math.rad(-24), 0, 0),
+		size = Vector3.new(3.4, 1.05, 0.14),
+		cframe = carCF * CFrame.new(0, 2.55, 1.82) * CFrame.Angles(math.rad(-24), 0, 0),
 		color = Color3.fromRGB(98, 152, 206),
 		material = Enum.Material.Glass,
 		transparency = 0.3,
 		parent = parent,
 	})
 	-- Glowing BMW-style twin LED angel-eye headlights facing forward toward the camera
-	for _, xEye in { -1.65, 1.65 } do
+	for _, xEye in { -1.45, 1.45 } do
 		makePart({
 			name = "BgCarHeadlight",
-			size = Vector3.new(0.95, 0.34, 0.14),
-			cframe = carCF * CFrame.new(xEye, 1.55, 4.82),
+			size = Vector3.new(0.85, 0.30, 0.14),
+			cframe = carCF * CFrame.new(xEye, 1.42, 4.02),
 			color = Color3.fromRGB(218, 238, 255),
 			material = Enum.Material.Neon,
 			parent = parent,
 		})
 	end
-	for _, xW in { -2.2, 2.2 } do
-		for _, zW in { -2.9, 2.9 } do
+	for _, xW in { -1.95, 1.95 } do
+		for _, zW in { -2.45, 2.45 } do
 			makePart({
 				name = "BgCarWheel",
-				size = Vector3.new(0.65, 1.7, 1.7),
-				cframe = carCF * CFrame.new(xW, 0.85, zW) * CFrame.Angles(0, 0, math.pi / 2),
+				size = Vector3.new(0.55, 1.55, 1.55),
+				cframe = carCF * CFrame.new(xW, 0.78, zW) * CFrame.Angles(0, 0, math.pi / 2),
 				color = Color3.fromRGB(24, 26, 30),
 				material = Enum.Material.Rubber,
 				shape = Enum.PartType.Cylinder,
@@ -357,11 +358,13 @@ local function spawnPlayerAvatar(parent: Instance): Model
 
 	avatar.Name = "MenuHeroAvatar"
 
+	-- Leave body/head/legs/accessories unanchored so Roblox's native Motor6D solver keeps the head & body
+	-- 100% aligned; only HumanoidRootPart is anchored (arms are anchored individually after rig assembly).
 	for _, desc in avatar:GetDescendants() do
 		if desc:IsA("LuaSourceContainer") or desc:IsA("Sound") or desc:IsA("ForceField") or desc:IsA("Animator") then
 			desc:Destroy()
 		elseif desc:IsA("BasePart") then
-			desc.Anchored = true
+			desc.Anchored = false
 			desc.CanCollide = false
 			desc.CanTouch = false
 			desc.CanQuery = false
@@ -377,6 +380,7 @@ local function spawnPlayerAvatar(parent: Instance): Model
 	local hrp = avatar:FindFirstChild("HumanoidRootPart")
 	if hrp and hrp:IsA("BasePart") then
 		avatar.PrimaryPart = hrp
+		hrp.Anchored = true
 	end
 
 	avatar.Parent = parent
@@ -385,6 +389,9 @@ local function spawnPlayerAvatar(parent: Instance): Model
 			humanoid:BuildRigFromAttachments()
 		end)
 	end
+
+	-- Wait 1 physics frame so Roblox settles Head, Torso, Legs, and Accessories cleanly before arm FK
+	RunService.Heartbeat:Wait()
 
 	return avatar
 end
@@ -409,6 +416,8 @@ local function captureArmJoint(motor: Motor6D?): ArmJointSpec?
 	if not motor or not motor.Part0 or not motor.Part1 then
 		return nil
 	end
+	-- Anchor ONLY the animated arm part so our deterministic arm FK drives it without affecting head/torso
+	motor.Part1.Anchored = true
 	return {
 		part0 = motor.Part0,
 		part1 = motor.Part1,
