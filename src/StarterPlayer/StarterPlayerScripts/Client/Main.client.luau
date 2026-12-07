@@ -23,6 +23,7 @@ local LaptopController = require(ControllersFolder:WaitForChild("LaptopControlle
 local BasementController = require(ControllersFolder:WaitForChild("BasementController") :: ModuleScript)
 local StateController = require(ControllersFolder:WaitForChild("StateController") :: ModuleScript)
 local MainMenuController = require(ControllersFolder:WaitForChild("MainMenuController") :: ModuleScript)
+local AudioController = require(ControllersFolder:WaitForChild("AudioController") :: ModuleScript)
 
 local function safeInit(name: string, fn: () -> ())
 	local ok, err = xpcall(fn, debug.traceback)
@@ -37,4 +38,5 @@ safeInit("HudController", HudController.init)
 safeInit("LaptopController", LaptopController.init)
 safeInit("BasementController", BasementController.init)
 safeInit("StateController", StateController.init)
+safeInit("AudioController", AudioController.init)
 safeInit("MainMenuController", MainMenuController.init)

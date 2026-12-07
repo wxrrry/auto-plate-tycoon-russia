@@ -5,7 +5,7 @@
     "Lighting": {
       "$className": "Lighting",
       "$properties": {
-        "Technology": "Future",
+        "Technology": "ShadowMap",
         "GlobalShadows": true,
         "Brightness": 1.15,
         "ClockTime": 21.8,
