@@ -551,6 +551,7 @@ function RollPage.showServerRollResult(result: { [string]: any })
 		if isSingleHero then
 			cardFrame.AnchorPoint = Vector2.new(0.5, 0.5)
 			cardFrame.Position = UDim2.fromScale(0.5, 0.5)
+			cardFrame.Size = UDim2.fromScale(1, 1)
 			cardFrame.Parent = singleHeroStage
 		else
 			cardFrame.Parent = resultsGrid

@@ -119,8 +119,11 @@ local STYLES: { [string]: PlateStyleSpec } = {
 
 PlateStyles.DEFAULT_TYPE = "Civilian" :: PlateTypeId
 PlateStyles.ASPECT_RATIO = 520 / 112 -- Official GOST R 50577 Type 1 ratio (~4.6429)
-PlateStyles.CORNER_RADIUS_RATIO = 14 / 112 -- 14mm corner radius on 112mm plate height
-PlateStyles.BOLT_OFFSET_X_RATIO = 244 / 520 -- Mounting holes tucked cleanly near outer rim away from glyphs
+PlateStyles.CORNER_RADIUS_RATIO = 12 / 112 -- ~10.7% corner radius matching auto-nomera.ru GOST plate
+PlateStyles.DIVIDER_X_RATIO = 0.735 -- Main compartment (~73.5%) vs Region compartment (~26.5%)
+PlateStyles.BOLT_LEFT_X_RATIO = 0.048 -- Left mounting hole inside white margin
+PlateStyles.BOLT_RIGHT_X_RATIO = 0.955 -- Right mounting hole inside white margin
+PlateStyles.BOLT_OFFSET_X_RATIO = 0.452 -- Symmetric fallback offset from center for 3D bolts
 PlateStyles.RACK_PLATE_WIDTH = 3.45 -- Stud width of 3D plates displayed on garage storage racks
 PlateStyles.WALL_PLATE_WIDTH = 4.35 -- Stud width of 3D plates showcased on the Wall of Fame
 

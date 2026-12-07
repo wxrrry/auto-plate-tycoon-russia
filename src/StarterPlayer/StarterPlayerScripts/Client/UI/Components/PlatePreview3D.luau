@@ -649,11 +649,11 @@ function PlatePreview3D.create(options: {
 
 		-- 3D colored region box (e.g. Transit yellow box)
 		if style.regionBoxColor then
-			local regCenterX = -(plateWidth * 0.992 * (0.853 - 0.5))
+			local regCenterX = -(plateWidth * 0.992 * (0.864 - 0.5))
 			local regZ = -(plateThickness / 2 + 0.0042)
 			createShowcasePart(
 				"ViewportRegionBox",
-				Vector3.new(plateWidth * 0.278, plateHeight * 0.90, 0.003),
+				Vector3.new(plateWidth * 0.252, plateHeight * 0.90, 0.003),
 				CFrame.new(regCenterX, 0, regZ),
 				style.regionBoxColor,
 				model
@@ -706,7 +706,7 @@ function PlatePreview3D.create(options: {
 			plateType = plate.plateType,
 			renderMode = "Full",
 			glyphStrokeThickness = 0,
-			showBoltHoles = true,
+			showBoltHoles = false,
 			showHolograms = true,
 			borderThicknessScale = 3.0,
 		})

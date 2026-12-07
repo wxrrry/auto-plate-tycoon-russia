@@ -86,7 +86,7 @@ function PlateCard.createGostPlateStrip(
 		plateType = plateType,
 		renderMode = "Full",
 		glyphStrokeThickness = 0,
-		showBoltHoles = true,
+		showBoltHoles = false,
 		showHolograms = not isCompact,
 		borderThicknessScale = if isLarge then 2.2 elseif isCompact then 1.8 else 2.0,
 	})
@@ -131,7 +131,6 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 		else Theme.Colors.Surface
 	local neonColor = if options.selected
 		then Theme.Colors.AccentAmber
-		elseif plate.rarity == "Rare" then Color3.fromRGB(192, 82, 245)
 		else rarityColor
 
 	local card = Instance.new("CanvasGroup")
@@ -156,9 +155,9 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 	-- Soft sunburst glow behind GostPlate
 	local sunburstObj: GuiObject? = nil
 	if showBurst then
-		local burst = UiIcons.create("fx_sunburst", if isHero then 220 else 140, neonColor)
+		local burst = UiIcons.create("fx_sunburst", if isHero then 340 else 140, neonColor)
 		burst.AnchorPoint = Vector2.new(0.5, 0.5)
-		burst.Position = UDim2.new(0.5, 0, 0.44, 0)
+		burst.Position = UDim2.new(0.5, 0, 0.50, 0)
 		burst.ZIndex = 1
 		if burst:IsA("ImageLabel") then
 			burst.ImageTransparency = 0.82
@@ -171,6 +170,44 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 		end
 		burst.Parent = card
 		sunburstObj = burst
+	end
+
+	-- Floating 2D sparkle particles for all non-Common plates
+	if plate.rarity ~= "Common" then
+		local sparkCount = if plate.rarity == "Legendary"
+			then 22
+			elseif plate.rarity == "Epic" then 16
+			elseif plate.rarity == "Rare" then 12
+			else 8
+		if not isHero then
+			sparkCount = math.max(6, math.floor(sparkCount * 0.65))
+		end
+		local sparkColor = neonColor:Lerp(Color3.fromRGB(255, 255, 255), 0.30)
+		for sIdx = 1, sparkCount do
+			local dotSize = if isHero then (8 + (sIdx % 4) * 2) else (6 + (sIdx % 3) * 2)
+			local startX = 0.06 + ((sIdx * 0.137) % 0.88)
+			local startY = 0.14 + ((sIdx * 0.211) % 0.72)
+			local spark = Instance.new("Frame")
+			spark.Name = `RarityParticle_{sIdx}`
+			spark.BackgroundColor3 = sparkColor
+			spark.BackgroundTransparency = 0.12
+			spark.BorderSizePixel = 0
+			spark.AnchorPoint = Vector2.new(0.5, 0.5)
+			spark.Position = UDim2.fromScale(startX, startY)
+			spark.Size = UDim2.fromOffset(dotSize, dotSize)
+			spark.ZIndex = 6
+			Theme.addCorner(spark, UDim.new(1, 0))
+			spark.Parent = card
+
+			local driftY = -0.09 - (sIdx % 3) * 0.03
+			local driftX = if sIdx % 2 == 0 then 0.035 else -0.035
+			local dur = 1.2 + (sIdx % 4) * 0.3
+			local floatInfo = TweenInfo.new(dur, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true, (sIdx - 1) * 0.15)
+			TweenService:Create(spark, floatInfo, {
+				Position = UDim2.fromScale(startX + driftX, startY + driftY),
+				BackgroundTransparency = 0.75,
+			}):Play()
+		end
 	end
 
 	-- Top row: Rarity pill ("* РЕДКИЙ") + lock icon
@@ -221,20 +258,20 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 	rarityLbl.Text = string.upper(rarityName)
 	rarityLbl.TextColor3 = badgeTextCol
 	rarityLbl.Font = Theme.Fonts.Bold
-	rarityLbl.TextSize = if isHero then 16 else 12
+	rarityLbl.TextSize = if isHero then 18 else 12
 	rarityLbl.LayoutOrder = 2
 	rarityLbl.ZIndex = 4
 	rarityLbl.Parent = rarityPill
 
 	if plate.locked == true then
-		local lockIcon = UiIcons.create("icon_lock", if isHero then 22 else 18, Theme.Colors.AccentAmber)
+		local lockIcon = UiIcons.create("icon_lock", if isHero then 24 else 18, Theme.Colors.AccentAmber)
 		lockIcon.AnchorPoint = Vector2.new(1, 0.5)
 		lockIcon.Position = UDim2.new(1, 0, 0.5, 0)
 		lockIcon.ZIndex = 3
 		lockIcon.Parent = topRow
 	end
 
-	-- Realistic stretched GOST plate strip
+	-- Uniform rarity border + soft neon glow halo wrapping the exact 520:112 GOST plate strip
 	local strip = PlateCard.createGostPlateStrip(
 		plate.letters,
 		plate.digits,
@@ -243,11 +280,65 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 		if isHero then true else plate.plateType,
 		if isHero then plate.plateType else nil
 	)
-	strip.AnchorPoint = Vector2.new(0.5, 0)
-	strip.Position = UDim2.new(0.5, 0, 0, topH + (if isHero then 12 else 6))
-	strip.Size = UDim2.new(1, 0, 0, if isHero then 116 else if isCompact then 54 else 64)
-	strip.ZIndex = 2
+	if isHero then
+		strip.AnchorPoint = Vector2.new(0.5, 0.5)
+		strip.Position = UDim2.fromScale(0.5, 0.5)
+		strip.Size = UDim2.new(1, -16, 1, -112)
+	else
+		strip.AnchorPoint = Vector2.new(0.5, 0)
+		strip.Position = UDim2.new(0.5, 0, 0, topH + 6)
+		strip.Size = UDim2.new(1, -8, 0, if isCompact then 54 else 64)
+	end
+	strip.ZIndex = 3
 	strip.Parent = card
+
+	local face = strip:FindFirstChild("GostPlateFace")
+	if face and face:IsA("GuiObject") then
+		local baseStroke = Theme.addStroke(face, rarityColor, if isHero then 4.5 else 2.6, 0.05)
+		baseStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+		-- Soft layered outer glow halo placed inside `strip` (ClipsDescendants = false) behind `face`
+		local haloSpecs = if isHero
+			then {
+				{ thick = 10, trans = 0.52 },
+				{ thick = 20, trans = 0.74 },
+				{ thick = 32, trans = 0.88 },
+			}
+			else {
+				{ thick = 6, trans = 0.55 },
+				{ thick = 13, trans = 0.80 },
+			}
+		for hIdx, spec in haloSpecs do
+			local halo = Instance.new("Frame")
+			halo.Name = `PlateGlowHalo_{hIdx}`
+			halo.BackgroundTransparency = 1
+			halo.BorderSizePixel = 0
+			halo.AnchorPoint = Vector2.new(0.5, 0.5)
+			halo.Position = UDim2.fromScale(0.5, 0.5)
+			halo.Size = UDim2.fromScale(1, 1)
+			halo.ZIndex = 1
+			halo.Parent = strip
+
+			local hAspect = Instance.new("UIAspectRatioConstraint")
+			hAspect.AspectRatio = PlateStyles.ASPECT_RATIO
+			hAspect.AspectType = Enum.AspectType.FitWithinMaxSize
+			hAspect.Parent = halo
+
+			local hCorner = Instance.new("UICorner")
+			hCorner.CornerRadius = UDim.new(PlateStyles.CORNER_RADIUS_RATIO, 0)
+			hCorner.Parent = halo
+
+			local hStroke = Theme.addStroke(halo, rarityColor, spec.thick, spec.trans)
+			hStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+			if highRarity and hIdx == 1 then
+				TweenService:Create(hStroke, HIGH_RARITY_GLOW_INFO, {
+					Transparency = 0.22,
+					Thickness = spec.thick + (if isHero then 5 else 2.5),
+				}):Play()
+			end
+		end
+	end
 
 	local statusText = options.statusText
 	if not statusText then
@@ -266,7 +357,7 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 	tagsRow.BackgroundTransparency = 1
 	tagsRow.AnchorPoint = Vector2.new(0.5, 1)
 	tagsRow.Position = UDim2.new(0.5, 0, 1, 0)
-	tagsRow.Size = UDim2.new(1, 0, 0, if isHero then 34 else 26)
+	tagsRow.Size = UDim2.new(1, 0, 0, if isHero then 42 else 26)
 	tagsRow.ZIndex = 3
 	tagsRow.Parent = card
 
@@ -275,7 +366,7 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 	tagsLayout.HorizontalAlignment = if isHero then Enum.HorizontalAlignment.Center else Enum.HorizontalAlignment.Left
 	tagsLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 	tagsLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	tagsLayout.Padding = UDim.new(0, if isHero then 8 else 5)
+	tagsLayout.Padding = UDim.new(0, if isHero then 10 else 5)
 	tagsLayout.Parent = tagsRow
 
 	local function makeBottomTag(name: string, text: string, bg: Color3, fg: Color3, border: Color3?, order: number)
@@ -284,14 +375,14 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 		chip.BackgroundColor3 = bg
 		chip.BorderSizePixel = 0
 		chip.AutomaticSize = Enum.AutomaticSize.X
-		chip.Size = UDim2.fromOffset(0, if isHero then 30 else 24)
+		chip.Size = UDim2.fromOffset(0, if isHero then 36 else 24)
 		chip.LayoutOrder = order
 		chip.ZIndex = 3
 		Theme.addCorner(chip, Theme.Radii.Small)
 		if border then
 			Theme.addStroke(chip, border, 1, 0.25)
 		end
-		Theme.addPadding(chip, 2, if isHero then 10 else 7)
+		Theme.addPadding(chip, 2, if isHero then 12 else 7)
 		chip.Parent = tagsRow
 
 		local lbl = Instance.new("TextLabel")
@@ -301,7 +392,7 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 		lbl.Text = text
 		lbl.TextColor3 = fg
 		lbl.Font = Theme.Fonts.Bold
-		lbl.TextSize = if isHero then 14 else 11
+		lbl.TextSize = if isHero then 16 else 11
 		lbl.ZIndex = 4
 		lbl.Parent = chip
 	end

@@ -224,7 +224,7 @@ local function buildStampedBorderRim(
 
 	-- Raised vertical divider connecting top & bottom rails.
 	-- On NormalId.Front (-Z), local +X maps to GUI left (u=0) and local -X maps to GUI right (u=1).
-	local dividerLocalX = -(width * 0.992 * (0.709 - 0.5))
+	local dividerLocalX = -(width * 0.992 * (PlateStyles.DIVIDER_X_RATIO - 0.5))
 	createPlatePart(
 		"Rim_Divider",
 		Vector3.new(rimBarWidth * 0.92, rimOuterH - rimBarWidth, rimDepth),
@@ -269,21 +269,20 @@ function PlateModelBuilder.build(spec: PlateModelSpec): Model
 	-- Deeper 3D stamped protrusion for rim, divider, and black characters
 	local rimDepth = math.clamp(height * 0.072, 0.024, 0.060)
 	local isHighDetail = spec.highDetail == true
-	-- Keep CanvasSize at 390x84 (exact 520:112 GOST aspect) so Roblox's 100px TextSize cap
-	-- never shrinks 1.08x digit TextLabels down, allowing full GOST height relative to the plate rim.
-	local canvasSize = Vector2.new(390, 84)
+	-- High-res 780x168 SurfaceGui canvas (exact 520:112 GOST aspect) for crisp RoadNumbers atlas rendering.
+	local canvasSize = Vector2.new(780, 168)
 	local strokeScale = 0.25
 	local baseCF = spec.cframe
 
 	local model = Instance.new("Model")
 	model.Name = spec.name or "RussianPlateModel"
 
-	-- 1. Optional colored Neon glow border strictly outside the outer metal edge
+	-- 1. Optional colored Neon glow border strictly outside the outer metal edge (bold shelf frame)
 	local rarityColor = if spec.rarity then PlateConfig.RARITY_COLORS[spec.rarity] else nil
 	if rarityColor then
-		local glowMargin = math.clamp(height * 0.038, 0.013, 0.036)
-		local glowThickness = thickness * 0.52
-		local glowOrigin = baseCF * CFrame.new(0, 0, thickness * 0.24)
+		local glowMargin = math.clamp(height * 0.115, 0.040, 0.120)
+		local glowThickness = thickness * 0.85
+		local glowOrigin = baseCF * CFrame.new(0, 0, thickness * 0.14)
 		buildRoundedSlab(
 			model,
 			"RarityGlow",
@@ -336,7 +335,7 @@ function PlateModelBuilder.build(spec: PlateModelSpec): Model
 		region = spec.region,
 		plateType = spec.plateType,
 		renderMode = "BaseOnly",
-		showBoltHoles = true,
+		showBoltHoles = false,
 		showHolograms = isHighDetail,
 		borderThicknessScale = if isHighDetail then 7 else 3.5,
 	})
@@ -387,21 +386,24 @@ function PlateModelBuilder.build(spec: PlateModelSpec): Model
 		})
 	end
 
-	-- 6. Detailed 3D metallic mounting bolts with washers
-	if spec.includeBolts ~= false then
+	-- 6. Mounting bolts omitted to keep clean GOST face matching shelf & UI reference
+	if false and spec.includeBolts ~= false then
 		local washerDiam = math.max(0.022, height * 0.068)
 		local washerLen = 0.003
 		local boltDiam = math.max(0.016, height * 0.048)
 		local boltLen = math.max(0.010, rimDepth * 0.72)
-		local boltX = width * 0.992 * PlateStyles.BOLT_OFFSET_X_RATIO
 		local cylOrient = CFrame.Angles(0, math.pi / 2, 0)
 
-		for _, sx in { -1, 1 } do
+		local boltPositions = {
+			{ name = "Left", x = width * (0.5 - PlateStyles.BOLT_LEFT_X_RATIO) },
+			{ name = "Right", x = -width * (PlateStyles.BOLT_RIGHT_X_RATIO - 0.5) },
+		}
+		for _, bp in boltPositions do
 			-- Dark recessed washer
 			createPlatePart(
-				if sx < 0 then "WasherLeft" else "WasherRight",
+				`Washer{bp.name}`,
 				Vector3.new(washerLen, washerDiam, washerDiam),
-				baseCF * CFrame.new(sx * boltX, 0, baseFrontZ - washerLen * 0.4) * cylOrient,
+				baseCF * CFrame.new(bp.x, 0, baseFrontZ - washerLen * 0.4) * cylOrient,
 				Color3.fromRGB(68, 72, 80),
 				Enum.Material.Metal,
 				Enum.PartType.Cylinder,
@@ -412,9 +414,9 @@ function PlateModelBuilder.build(spec: PlateModelSpec): Model
 			)
 			-- Metallic hex/round bolt head
 			createPlatePart(
-				if sx < 0 then "BoltLeft" else "BoltRight",
+				`Bolt{bp.name}`,
 				Vector3.new(boltLen, boltDiam, boltDiam),
-				baseCF * CFrame.new(sx * boltX, 0, baseFrontZ - washerLen - boltLen * 0.4) * cylOrient,
+				baseCF * CFrame.new(bp.x, 0, baseFrontZ - washerLen - boltLen * 0.4) * cylOrient,
 				Color3.fromRGB(212, 218, 226),
 				Enum.Material.Metal,
 				Enum.PartType.Cylinder,
@@ -434,6 +436,36 @@ function PlateModelBuilder.build(spec: PlateModelSpec): Model
 		light.Range = 5.5
 		light.Shadows = false
 		light.Parent = facePart
+	end
+
+	-- 8. Gentle floating sparkle particles around all non-Common plates
+	if rarityColor and spec.rarity ~= "Common" then
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Name = "RaritySparkles"
+		emitter.Color = ColorSequence.new(rarityColor:Lerp(Color3.fromRGB(255, 255, 255), 0.35))
+		emitter.LightEmission = 0.85
+		emitter.LightInfluence = 0.2
+		emitter.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.22, math.clamp(height * 0.24, 0.14, 0.30)),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		emitter.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.08),
+			NumberSequenceKeypoint.new(0.7, 0.25),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		emitter.Lifetime = NumberRange.new(1.3, 2.3)
+		emitter.Rate = if spec.rarity == "Legendary"
+			then 42
+			elseif spec.rarity == "Epic" then 30
+			elseif spec.rarity == "Rare" then 20
+			else 12
+		emitter.Speed = NumberRange.new(0.28, 0.75)
+		emitter.SpreadAngle = Vector2.new(180, 180)
+		emitter.Acceleration = Vector3.new(0, 0.22, 0)
+		emitter.EmissionDirection = Enum.NormalId.Front
+		emitter.Parent = facePart
 	end
 
 	if spec.parent then
