@@ -1,9 +1,9 @@
 --!strict
 --[[
-	MainMenuView: Full-screen "ГСК-Тюнинг" Main Menu overlay paired with the live 3D
-	garage stage. Features a left-aligned dark gradient panel, animated staggered
-	entrance, legendary А 777 АА 77 showcase badge, tactile "НАЧАТЬ ИГРУ" CTA button,
-	and a full-screen cinematic fade curtain for transitioning onto the map.
+	MainMenuView: Modern glassmorphic "ГСК-Тюнинг" Main Menu overlay paired with the
+	live 3D neon garage studio. Features a left glass card with vertical cobalt-to-amber
+	accent strip, personalized player greeting, compact feature pills, tactile "НАЧАТЬ ИГРУ"
+	CTA button with smooth border pulse, and cinematic fade curtain.
 ]]
 
 local Players = game:GetService("Players")
@@ -53,6 +53,35 @@ local function createTextLabel(props: {
 	return lbl
 end
 
+local function createFeaturePill(parent: Instance, text: string, order: number)
+	local pill = Instance.new("Frame")
+	pill.Name = `FeaturePill_{order}`
+	pill.AutomaticSize = Enum.AutomaticSize.X
+	pill.Size = UDim2.fromOffset(0, 28)
+	pill.BackgroundColor3 = Color3.fromRGB(28, 38, 54)
+	pill.BackgroundTransparency = 0.15
+	pill.BorderSizePixel = 0
+	pill.LayoutOrder = order
+	Theme.addCorner(pill, Theme.Radii.Small)
+	Theme.addStroke(pill, Theme.Colors.BorderLight, 1, 0.35)
+	pill.Parent = parent
+
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 10)
+	pad.PaddingRight = UDim.new(0, 10)
+	pad.Parent = pill
+
+	local lbl = Instance.new("TextLabel")
+	lbl.AutomaticSize = Enum.AutomaticSize.X
+	lbl.Size = UDim2.new(0, 0, 1, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Font = Theme.Fonts.SemiBold
+	lbl.Text = text
+	lbl.TextSize = 12
+	lbl.TextColor3 = Theme.Colors.TextSecondary
+	lbl.Parent = pill
+end
+
 --- Mounts the Main Menu ScreenGui into PlayerGui and wires `onPlayClicked`.
 function MainMenuView.mount(onPlayClicked: () -> ()): MenuViewHandle
 	local localPlayer = Players.LocalPlayer
@@ -70,13 +99,12 @@ function MainMenuView.mount(onPlayClicked: () -> ()): MenuViewHandle
 	screenGui.DisplayOrder = 100
 	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-	-- Left-side cinematic dark gradient vignette (keeps right-side 3D character completely clear)
+	-- Subtle left cinematic vignette keeping the right-center 3D hero & BMW completely crisp
 	local vignette = Instance.new("Frame")
 	vignette.Name = "LeftVignette"
-	vignette.Size = UDim2.fromScale(0.68, 1)
+	vignette.Size = UDim2.fromScale(0.62, 1)
 	vignette.Position = UDim2.fromScale(0, 0)
-	vignette.BackgroundColor3 = Color3.fromRGB(10, 14, 22)
-	vignette.BackgroundTransparency = 0
+	vignette.BackgroundColor3 = Color3.fromRGB(8, 12, 20)
 	vignette.BorderSizePixel = 0
 	vignette.ZIndex = 1
 	vignette.Parent = screenGui
@@ -84,80 +112,98 @@ function MainMenuView.mount(onPlayClicked: () -> ()): MenuViewHandle
 	local vignetteGrad = Instance.new("UIGradient")
 	vignetteGrad.Rotation = 0
 	vignetteGrad.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.08),
-		NumberSequenceKeypoint.new(0.45, 0.24),
-		NumberSequenceKeypoint.new(0.75, 0.65),
+		NumberSequenceKeypoint.new(0, 0.14),
+		NumberSequenceKeypoint.new(0.48, 0.36),
+		NumberSequenceKeypoint.new(0.80, 0.78),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	vignetteGrad.Parent = vignette
 
-	-- Subtle bottom cinematic bar for depth
-	local bottomFade = Instance.new("Frame")
-	bottomFade.Name = "BottomVignette"
-	bottomFade.AnchorPoint = Vector2.new(0, 1)
-	bottomFade.Position = UDim2.fromScale(0, 1)
-	bottomFade.Size = UDim2.new(1, 0, 0.22, 0)
-	bottomFade.BackgroundColor3 = Color3.fromRGB(10, 14, 22)
-	bottomFade.BorderSizePixel = 0
-	bottomFade.ZIndex = 1
-	bottomFade.Parent = screenGui
+	-- Sleek glassmorphic left hero card
+	local card = Instance.new("Frame")
+	card.Name = "HeroGlassCard"
+	card.AnchorPoint = Vector2.new(0, 0.5)
+	card.Position = UDim2.new(0, 52, 0.5, 0)
+	card.Size = UDim2.fromOffset(448, 438)
+	card.BackgroundColor3 = Color3.fromRGB(14, 20, 30)
+	card.BackgroundTransparency = 0.24
+	card.BorderSizePixel = 0
+	card.ZIndex = 5
+	Theme.addCorner(card, Theme.Radii.Large)
+	Theme.addStroke(card, Theme.Colors.BorderLight, 1.2, 0.45)
+	card.Parent = screenGui
 
-	local bottomGrad = Instance.new("UIGradient")
-	bottomGrad.Rotation = 270
-	bottomGrad.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.28),
-		NumberSequenceKeypoint.new(1, 1),
+	local cardScale = Instance.new("UIScale")
+	cardScale.Scale = 1
+	cardScale.Parent = card
+
+	-- Left vertical cobalt-to-amber neon accent bar inside card
+	local accentBar = Instance.new("Frame")
+	accentBar.Name = "AccentBar"
+	accentBar.Position = UDim2.fromOffset(0, 18)
+	accentBar.Size = UDim2.new(0, 4, 1, -36)
+	accentBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	accentBar.BorderSizePixel = 0
+	accentBar.ZIndex = 6
+	Theme.addCorner(accentBar, Theme.Radii.Pill)
+	local barGrad = Instance.new("UIGradient")
+	barGrad.Rotation = 90
+	barGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Theme.Colors.PrimaryAccent),
+		ColorSequenceKeypoint.new(1, Theme.Colors.AccentAmber),
 	})
-	bottomGrad.Parent = bottomFade
+	barGrad.Parent = accentBar
+	accentBar.Parent = card
 
-	-- Left hero content container (animated slide-in)
 	local contentPanel = Instance.new("Frame")
 	contentPanel.Name = "HeroContent"
-	contentPanel.AnchorPoint = Vector2.new(0, 0.5)
-	contentPanel.Position = UDim2.new(0, 64, 0.5, 0)
-	contentPanel.Size = UDim2.fromOffset(440, 430)
+	contentPanel.Position = UDim2.fromOffset(28, 24)
+	contentPanel.Size = UDim2.new(1, -52, 1, -48)
 	contentPanel.BackgroundTransparency = 1
-	contentPanel.ZIndex = 5
-	contentPanel.Parent = screenGui
-
-	local contentScale = Instance.new("UIScale")
-	contentScale.Scale = 1
-	contentScale.Parent = contentPanel
+	contentPanel.ZIndex = 6
+	contentPanel.Parent = card
 
 	local contentLayout = Instance.new("UIListLayout")
 	contentLayout.FillDirection = Enum.FillDirection.Vertical
 	contentLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
 	contentLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	contentLayout.Padding = UDim.new(0, 14)
+	contentLayout.Padding = UDim.new(0, 13)
 	contentLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	contentLayout.Parent = contentPanel
 
-	-- Top pill badge: "ГСК «УДАЧА»  ·  МОСКВА"
-	local badgeFrame = Instance.new("Frame")
-	badgeFrame.Name = "CoopBadge"
-	badgeFrame.Size = UDim2.fromOffset(244, 30)
-	badgeFrame.BackgroundColor3 = Color3.fromRGB(34, 42, 58)
-	badgeFrame.BackgroundTransparency = 0.15
-	badgeFrame.BorderSizePixel = 0
-	badgeFrame.LayoutOrder = 1
-	Theme.addCorner(badgeFrame, Theme.Radii.Pill)
-	Theme.addStroke(badgeFrame, Theme.Colors.AccentAmber, 1.2, 0.25)
-	badgeFrame.Parent = contentPanel
+	-- Personalized welcome pill
+	local welcomePill = Instance.new("Frame")
+	welcomePill.Name = "WelcomeBadge"
+	welcomePill.AutomaticSize = Enum.AutomaticSize.X
+	welcomePill.Size = UDim2.fromOffset(0, 28)
+	welcomePill.BackgroundColor3 = Color3.fromRGB(26, 36, 52)
+	welcomePill.BackgroundTransparency = 0.1
+	welcomePill.BorderSizePixel = 0
+	welcomePill.LayoutOrder = 1
+	Theme.addCorner(welcomePill, Theme.Radii.Pill)
+	Theme.addStroke(welcomePill, Theme.Colors.AccentAmber, 1.1, 0.3)
+	welcomePill.Parent = contentPanel
 
-	local badgeLabel = Instance.new("TextLabel")
-	badgeLabel.Name = "Label"
-	badgeLabel.Size = UDim2.fromScale(1, 1)
-	badgeLabel.BackgroundTransparency = 1
-	badgeLabel.Font = Theme.Fonts.Bold
-	badgeLabel.Text = "ГСК «УДАЧА»  ·  МОСКВА"
-	badgeLabel.TextSize = 13
-	badgeLabel.TextColor3 = Theme.Colors.AccentAmber
-	badgeLabel.Parent = badgeFrame
+	local welcomePad = Instance.new("UIPadding")
+	welcomePad.PaddingLeft = UDim.new(0, 12)
+	welcomePad.PaddingRight = UDim.new(0, 12)
+	welcomePad.Parent = welcomePill
+
+	local playerName = if localPlayer then localPlayer.DisplayName else "Игрок"
+	local welcomeLabel = Instance.new("TextLabel")
+	welcomeLabel.AutomaticSize = Enum.AutomaticSize.X
+	welcomeLabel.Size = UDim2.new(0, 0, 1, 0)
+	welcomeLabel.BackgroundTransparency = 1
+	welcomeLabel.Font = Theme.Fonts.Bold
+	welcomeLabel.Text = `ПРИВЕТ, {string.upper(playerName)}  ·  МОСКВА`
+	welcomeLabel.TextSize = 12
+	welcomeLabel.TextColor3 = Theme.Colors.AccentAmber
+	welcomeLabel.Parent = welcomePill
 
 	-- Russian tricolor micro-bar
 	local tricolorRow = Instance.new("Frame")
 	tricolorRow.Name = "TricolorBar"
-	tricolorRow.Size = UDim2.fromOffset(114, 4)
+	tricolorRow.Size = UDim2.fromOffset(120, 4)
 	tricolorRow.BackgroundTransparency = 1
 	tricolorRow.LayoutOrder = 2
 	tricolorRow.Parent = contentPanel
@@ -168,15 +214,14 @@ function MainMenuView.mount(onPlayClicked: () -> ()): MenuViewHandle
 	tricolorLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	tricolorLayout.Parent = tricolorRow
 
-	local tricolorPalette = {
+	for idx, col in {
 		Color3.fromRGB(244, 247, 252),
 		Color3.fromRGB(38, 108, 224),
 		Color3.fromRGB(224, 56, 48),
-	}
-	for idx, col in tricolorPalette do
+	} do
 		local seg = Instance.new("Frame")
 		seg.Name = `Band_{idx}`
-		seg.Size = UDim2.fromOffset(36, 4)
+		seg.Size = UDim2.fromOffset(38, 4)
 		seg.BackgroundColor3 = col
 		seg.BorderSizePixel = 0
 		seg.LayoutOrder = idx
@@ -184,10 +229,10 @@ function MainMenuView.mount(onPlayClicked: () -> ()): MenuViewHandle
 		seg.Parent = tricolorRow
 	end
 
-	-- Main title block
+	-- Main Title Block
 	local titleWrap = Instance.new("Frame")
 	titleWrap.Name = "TitleWrap"
-	titleWrap.Size = UDim2.new(1, 0, 0, 96)
+	titleWrap.Size = UDim2.new(1, 0, 0, 78)
 	titleWrap.BackgroundTransparency = 1
 	titleWrap.LayoutOrder = 3
 	titleWrap.Parent = contentPanel
@@ -202,9 +247,9 @@ function MainMenuView.mount(onPlayClicked: () -> ()): MenuViewHandle
 		name = "MainTitle",
 		text = "АВТОНОМЕР-ПРО",
 		font = Theme.Fonts.Bold,
-		textSize = 44,
+		textSize = 40,
 		color = Theme.Colors.TextPrimary,
-		size = UDim2.new(1, 0, 0, 50),
+		size = UDim2.new(1, 0, 0, 46),
 		layoutOrder = 1,
 		parent = titleWrap,
 	})
@@ -213,9 +258,9 @@ function MainMenuView.mount(onPlayClicked: () -> ()): MenuViewHandle
 		name = "SubTitle",
 		text = "AUTO PLATE TYCOON RUSSIA",
 		font = Theme.Fonts.SemiBold,
-		textSize = 18,
+		textSize = 16,
 		color = Theme.Colors.PrimaryAccent,
-		size = UDim2.new(1, 0, 0, 24),
+		size = UDim2.new(1, 0, 0, 22),
 		layoutOrder = 2,
 		parent = titleWrap,
 	})
@@ -223,29 +268,39 @@ function MainMenuView.mount(onPlayClicked: () -> ()): MenuViewHandle
 	-- Description
 	createTextLabel({
 		name = "Description",
-		text = "Выбивай редкие госномера РФ, собирай легендарные серии, обустраивай гаражный бокс и стань главным коллекционером кооператива.",
+		text = "Выбивай редкие госномера РФ, собирай коллекции в 3 гаражных кооперативах, обустраивай бокс и ставь лучшие номера на свой авто.",
 		font = Theme.Fonts.Regular,
-		textSize = 15,
+		textSize = 14,
 		color = Theme.Colors.TextSecondary,
-		size = UDim2.new(1, 0, 0, 62),
+		size = UDim2.new(1, 0, 0, 58),
 		layoutOrder = 4,
 		wrapped = true,
 		parent = contentPanel,
 	})
 
-	-- Spacer
-	local spacer = Instance.new("Frame")
-	spacer.Name = "Spacer"
-	spacer.Size = UDim2.new(1, 0, 0, 6)
-	spacer.BackgroundTransparency = 1
-	spacer.LayoutOrder = 5
-	spacer.Parent = contentPanel
+	-- Compact modern feature pills row
+	local pillsRow = Instance.new("Frame")
+	pillsRow.Name = "FeaturePills"
+	pillsRow.Size = UDim2.new(1, 0, 0, 30)
+	pillsRow.BackgroundTransparency = 1
+	pillsRow.LayoutOrder = 5
+	pillsRow.Parent = contentPanel
+
+	local pillsLayout = Instance.new("UIListLayout")
+	pillsLayout.FillDirection = Enum.FillDirection.Horizontal
+	pillsLayout.Padding = UDim.new(0, 8)
+	pillsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	pillsLayout.Parent = pillsRow
+
+	createFeaturePill(pillsRow, "3 ГСК · 24 БОКСА", 1)
+	createFeaturePill(pillsRow, "125 СЛОТОВ", 2)
+	createFeaturePill(pillsRow, "ПОДВАЛ И МРЭО", 3)
 
 	-- Primary CTA button: "НАЧАТЬ ИГРУ"
 	local playBtnHandle = UiWidgets.createButton({
 		name = "StartGameButton",
 		text = "НАЧАТЬ ИГРУ",
-		size = UDim2.fromOffset(310, 58),
+		size = UDim2.new(1, 0, 0, 56),
 		bgColor = Theme.Colors.Primary,
 		textColor = Theme.Colors.TextPrimary,
 		borderColor = Theme.Colors.AccentAmber,
@@ -255,42 +310,39 @@ function MainMenuView.mount(onPlayClicked: () -> ()): MenuViewHandle
 	})
 	playBtnHandle.button.Parent = contentPanel
 
-	-- Subtle breathing highlight on the button border
 	local pulseTween = TweenService:Create(
 		playBtnHandle.stroke,
-		TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		TweenInfo.new(1.0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
 		{ Transparency = 0.02 }
 	)
 	pulseTween:Play()
 
 	local hintLabel = createTextLabel({
 		name = "KeyHint",
-		text = "Нажмите [Enter] или кнопку, чтобы войти на карту",
+		text = "[Enter] — войти на карту   ·   [M] — музыка",
 		font = Theme.Fonts.Regular,
-		textSize = 13,
+		textSize = 12,
 		color = Theme.Colors.TextMuted,
-		size = UDim2.new(1, 0, 0, 22),
+		size = UDim2.new(1, 0, 0, 20),
 		layoutOrder = 7,
 		parent = contentPanel,
 	})
 
-	-- Full-screen cinematic transition curtain (starts dark, fades out on menu reveal)
+	-- Full-screen cinematic transition curtain
 	local curtain = Instance.new("Frame")
 	curtain.Name = "TransitionCurtain"
 	curtain.Size = UDim2.fromScale(1, 1)
 	curtain.Position = UDim2.fromScale(0, 0)
-	curtain.BackgroundColor3 = Color3.fromRGB(10, 14, 22)
+	curtain.BackgroundColor3 = Color3.fromRGB(8, 12, 20)
 	curtain.BackgroundTransparency = 0
 	curtain.BorderSizePixel = 0
 	curtain.ZIndex = 50
 	curtain.Parent = screenGui
 
-	-- Wire button click
 	local clickConn = playBtnHandle.button.Activated:Connect(function()
 		onPlayClicked()
 	end)
 
-	-- Responsive scaling for smaller viewports
 	local function updateScale()
 		local cam = workspace.CurrentCamera
 		if not cam then
@@ -298,8 +350,8 @@ function MainMenuView.mount(onPlayClicked: () -> ()): MenuViewHandle
 		end
 		local vp = cam.ViewportSize
 		local scale = math.clamp(math.min(vp.X / 1280, vp.Y / 720), 0.72, 1.12)
-		contentScale.Scale = scale
-		contentPanel.Position = UDim2.new(0, math.floor(56 * scale), 0.5, 0)
+		cardScale.Scale = scale
+		card.Position = UDim2.new(0, math.floor(48 * scale), 0.5, 0)
 	end
 	updateScale()
 
@@ -319,16 +371,13 @@ function MainMenuView.mount(onPlayClicked: () -> ()): MenuViewHandle
 			if destroyed then
 				return
 			end
-			-- Start slightly offset to the left, then glide smoothly in
-			local targetPos = contentPanel.Position
-			contentPanel.Position = UDim2.new(targetPos.X.Scale, targetPos.X.Offset - 42, targetPos.Y.Scale, targetPos.Y.Offset)
+			local targetPos = card.Position
+			card.Position = UDim2.new(targetPos.X.Scale, targetPos.X.Offset - 48, targetPos.Y.Scale, targetPos.Y.Offset)
 			TweenService:Create(
-				contentPanel,
+				card,
 				TweenInfo.new(0.65, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
 				{ Position = targetPos }
 			):Play()
-
-			-- Lift opening curtain smoothly
 			TweenService:Create(
 				curtain,
 				TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
@@ -341,19 +390,14 @@ function MainMenuView.mount(onPlayClicked: () -> ()): MenuViewHandle
 				return
 			end
 			pulseTween:Cancel()
-			local currentPos = contentPanel.Position
+			local currentPos = card.Position
 			TweenService:Create(
-				contentPanel,
+				card,
 				TweenInfo.new(0.38, Enum.EasingStyle.Quart, Enum.EasingDirection.In),
-				{ Position = UDim2.new(currentPos.X.Scale, currentPos.X.Offset - 90, currentPos.Y.Scale, currentPos.Y.Offset) }
+				{ Position = UDim2.new(currentPos.X.Scale, currentPos.X.Offset - 110, currentPos.Y.Scale, currentPos.Y.Offset) }
 			):Play()
 			TweenService:Create(
 				vignette,
-				TweenInfo.new(0.40, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ BackgroundTransparency = 1 }
-			):Play()
-			TweenService:Create(
-				bottomFade,
 				TweenInfo.new(0.40, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 				{ BackgroundTransparency = 1 }
 			):Play()
