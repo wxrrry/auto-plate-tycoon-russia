@@ -349,7 +349,7 @@ function StatsPage.mount(parentScroll: ScrollingFrame)
 	-- 3. Current Equipment Summary
 	local upgCard, upgBody = UiWidgets.createSectionCard(
 		"UpgradesSnapshot",
-		"Тюнинг",
+		"Улучшения",
 		3,
 		nil,
 		"Wrench",

@@ -1351,7 +1351,7 @@ local function buildStreetProps(parent: Instance)
 	BuildUtils.attachSignGui(
 		shopSign,
 		Enum.NormalId.Left,
-		"АВТО-ЛАРЁК // МАГАЗИН",
+		"ЧАЙНАЯ ЛАВКА // МАГАЗИН",
 		Color3.fromRGB(242, 186, 38),
 		Color3.fromRGB(24, 30, 42),
 		Color3.fromRGB(28, 62, 118),
@@ -1544,10 +1544,12 @@ local function buildStreetProps(parent: Instance)
 	})
 	local shopPrompt = Instance.new("ProximityPrompt")
 	shopPrompt.Name = "OpenShopPrompt"
-	shopPrompt.ActionText = "Открыть магазин"
-	shopPrompt.ObjectText = "Авто-ларёк"
+	shopPrompt.ActionText = "Открыть Чайную лавку"
+	shopPrompt.ObjectText = "Чайная лавка"
+	shopPrompt.KeyboardKeyCode = Enum.KeyCode.E
 	shopPrompt.MaxActivationDistance = 10
 	shopPrompt.HoldDuration = 0
+	shopPrompt.RequiresLineOfSight = false
 	shopPrompt.Parent = shopPromptPart
 
 	-- Yellow-and-blue cooperative info board near KPP entrance
@@ -2784,7 +2786,7 @@ local function buildSatelliteCooperative(
 			Material = Enum.Material.Snow,
 			Parent = satFolder,
 		})
-		BuildUtils.createPart({
+		local teaWindow = BuildUtils.createPart({
 			Name = "TeaPavilionWindow",
 			Size = Vector3.new(3.4, 2.0, 0.2),
 			Position = teaPos + Vector3.new(0, 2.9, -2.22),
@@ -2793,6 +2795,15 @@ local function buildSatelliteCooperative(
 			CastShadow = false,
 			Parent = satFolder,
 		})
+		local teaPrompt = Instance.new("ProximityPrompt")
+		teaPrompt.Name = "OpenShopPrompt"
+		teaPrompt.ActionText = "Открыть Чайную лавку"
+		teaPrompt.ObjectText = "Чайная лавка «Полярник»"
+		teaPrompt.KeyboardKeyCode = Enum.KeyCode.E
+		teaPrompt.MaxActivationDistance = 10
+		teaPrompt.HoldDuration = 0
+		teaPrompt.RequiresLineOfSight = false
+		teaPrompt.Parent = teaWindow
 		local teaSign = BuildUtils.createPart({
 			Name = "TeaPavilionSign",
 			Size = Vector3.new(6.0, 1.0, 0.2),

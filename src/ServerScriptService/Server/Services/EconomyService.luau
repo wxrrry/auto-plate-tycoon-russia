@@ -14,13 +14,26 @@ local PlatesFolder = Shared:WaitForChild("Plates")
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
+local LevelConfig = require(ConfigFolder:WaitForChild("LevelConfig") :: ModuleScript)
+local ShopConfig = require(ConfigFolder:WaitForChild("ShopConfig") :: ModuleScript)
 local PlateEvaluator = require(PlatesFolder:WaitForChild("PlateEvaluator") :: ModuleScript)
 local PlayerDataService = require(script.Parent:WaitForChild("PlayerDataService") :: ModuleScript)
 
 type PlayerProfile = GameTypes.PlayerProfile
+type ProfileSnapshot = GameTypes.ProfileSnapshot
 type PlateRecord = GameTypes.PlateRecord
 type UpgradeKind = GameTypes.UpgradeKind
 type CellarBuffState = GameTypes.CellarBuffState
+type ShopEffectKind = GameTypes.ShopEffectKind
+
+export type CombinedEconomyModifiers = {
+	rareLuckMultiplier: number,
+	eliteLuckMultiplier: number,
+	sellBonusMultiplier: number,
+	rollCostMultiplier: number,
+	autoRollSpeedMultiplier: number,
+	wallIncomeMultiplier: number,
+}
 
 local EconomyService = {}
 
@@ -72,6 +85,68 @@ function EconomyService.getActivePreserveBuff(
 	return BasementConfig.getPreserve(buffState.activeId)
 end
 
+--- Collects currently active Tea Shop buffs deduplicated by `effectKind` (at most 1 per category).
+function EconomyService.getActiveShopBuffsMap(
+	buffs: { GameTypes.ActiveShopBuff }?,
+	nowOverride: number?
+): { [ShopEffectKind]: GameTypes.ActiveShopBuff }
+	local result: { [ShopEffectKind]: GameTypes.ActiveShopBuff } = {}
+	if typeof(buffs) ~= "table" then
+		return result
+	end
+	local now = nowOverride or os.time()
+	for _, entry in buffs do
+		if typeof(entry) == "table" and (entry.expiresAt or 0) > now then
+			local spec = ShopConfig.getItem(entry.itemId)
+			if spec and spec.kind == "Buff" and spec.effectKind and typeof(spec.value) == "number" then
+				local kind = spec.effectKind
+				local prev = result[kind]
+				if not prev or spec.value > prev.value or (spec.value == prev.value and entry.expiresAt > prev.expiresAt) then
+					result[kind] = {
+						itemId = spec.id,
+						effectKind = kind,
+						value = spec.value,
+						expiresAt = entry.expiresAt,
+					}
+				end
+			end
+		end
+	end
+	return result
+end
+
+--- Computes combined economy modifiers stacking distinct sources:
+--- Level Milestone Perks + Basement Preserve + Tea Shop Buffs (non-stacking within same Tea category).
+function EconomyService.getCombinedModifiers(
+	profile: PlayerProfile | ProfileSnapshot,
+	nowOverride: number?
+): CombinedEconomyModifiers
+	local now = nowOverride or os.time()
+	local levelBonuses = LevelConfig.getBonusesForLevel(profile.level or 1)
+	local preserve = EconomyService.getActivePreserveBuff(profile.cellarBuffs, now)
+	local shopBuffs = EconomyService.getActiveShopBuffsMap(profile.activeShopBuffs, now)
+
+	local shopLuck = if shopBuffs.luck then shopBuffs.luck.value else 0
+	local shopSell = if shopBuffs.sell then shopBuffs.sell.value else 0
+	local shopDiscount = if shopBuffs.rollDiscount then shopBuffs.rollDiscount.value else 0
+	local shopSpeed = if shopBuffs.autoRollSpeed then shopBuffs.autoRollSpeed.value else 0
+
+	local preserveRareDelta = if preserve then math.max(0, preserve.rareWeightMultiplier - 1) else 0
+	local preserveEliteDelta = if preserve then math.max(0, preserve.eliteWeightMultiplier - 1) else 0
+	local preserveSell = if preserve then preserve.sellBonusMultiplier else 0
+	local preserveCostMult = if preserve then preserve.rollCostMultiplier else 1.0
+	local preserveSpeedMult = if preserve then preserve.autoRollSpeedMultiplier else 1.0
+
+	return {
+		rareLuckMultiplier = math.max(1.0, 1 + levelBonuses.luckBonus + shopLuck + preserveRareDelta),
+		eliteLuckMultiplier = math.max(1.0, 1 + levelBonuses.luckBonus + shopLuck + preserveEliteDelta),
+		sellBonusMultiplier = math.max(0, levelBonuses.sellBonus + shopSell + preserveSell),
+		rollCostMultiplier = math.max(0.35, (1 - levelBonuses.rollDiscount - shopDiscount) * preserveCostMult),
+		autoRollSpeedMultiplier = math.max(0.30, (1 - shopSpeed) * preserveSpeedMult),
+		wallIncomeMultiplier = math.max(1.0, 1 + levelBonuses.wallIncomeBonus),
+	}
+end
+
 --- Computes the authoritative cost of a roll batch of `rollCount` plates (with optional discount multiplier).
 function EconomyService.getRollCost(rollCount: number, costMultiplier: number?): number?
 	return EconomyConfig.getRollCost(rollCount, costMultiplier)
@@ -113,13 +188,12 @@ function EconomyService.applySaleCreditToProfile(
 	plate: PlateRecord,
 	isAutoSell: boolean?
 ): (boolean, number?, string?)
-	local preserve = EconomyService.getActivePreserveBuff(profile.cellarBuffs)
-	local extraSellBonus = if preserve then preserve.sellBonusMultiplier else 0
+	local mods = EconomyService.getCombinedModifiers(profile)
 	local sellPrice = EconomyService.getPlateSellPriceForRecord(
 		plate,
 		profile.upgrades.autoSell,
 		isAutoSell,
-		extraSellBonus
+		mods.sellBonusMultiplier
 	)
 	if not sellPrice or sellPrice <= 0 then
 		return false, nil, "InvalidSellPrice"
@@ -183,9 +257,8 @@ end
 --- Deducts the authoritative cost for `rollCount` rolls inside an already-open atomic profile mutation.
 --- Keeps all balance/stats accounting inside EconomyService while enabling multi-step atomic transactions.
 function EconomyService.applyRollSpendToProfile(profile: PlayerProfile, rollCount: number): (boolean, number?, string?)
-	local preserve = EconomyService.getActivePreserveBuff(profile.cellarBuffs)
-	local costMultiplier = if preserve then preserve.rollCostMultiplier else 1.0
-	local cost = EconomyConfig.getRollCost(rollCount, costMultiplier)
+	local mods = EconomyService.getCombinedModifiers(profile)
+	local cost = EconomyConfig.getRollCost(rollCount, mods.rollCostMultiplier)
 	if not cost then
 		return false, nil, "InvalidRollCount"
 	end

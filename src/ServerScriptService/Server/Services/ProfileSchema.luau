@@ -14,6 +14,7 @@ local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
+local ShopConfig = require(ConfigFolder:WaitForChild("ShopConfig") :: ModuleScript)
 local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
 
 export type PlayerProfile = GameTypes.PlayerProfile
@@ -23,6 +24,8 @@ export type ProfileSnapshot = GameTypes.ProfileSnapshot
 export type BasementCrateData = GameTypes.BasementCrateData
 export type CellarBuffState = GameTypes.CellarBuffState
 export type CrateRule = GameTypes.CrateRule
+export type ActiveShopBuff = GameTypes.ActiveShopBuff
+export type ShopEffectKind = GameTypes.ShopEffectKind
 
 local ProfileSchema = {}
 
@@ -124,6 +127,8 @@ function ProfileSchema.createDefault(now: number): PlayerProfile
 			cooldowns = {},
 		},
 		basementCrates = emptyCrates,
+		shopInventory = {},
+		activeShopBuffs = {},
 	}
 end
 
@@ -294,6 +299,55 @@ local function sanitizeCellarBuffs(rawBuffs: unknown, now: number): CellarBuffSt
 	end
 
 	return clean
+end
+
+local function sanitizeShopInventory(rawInv: unknown): { [string]: number }
+	local clean: { [string]: number } = {}
+	if typeof(rawInv) ~= "table" then
+		return clean
+	end
+	for k, v in rawInv :: { [unknown]: unknown } do
+		local itemId = sanitizeString(k, 48)
+		if itemId and ShopConfig.getItem(itemId) and typeof(v) == "number" then
+			local count = sanitizeNumber(v, 0, 0, ShopConfig.MAX_STACK_PER_ITEM, true)
+			if count > 0 then
+				clean[itemId] = count
+			end
+		end
+	end
+	return clean
+end
+
+local function sanitizeActiveShopBuffs(rawBuffs: unknown, now: number): { ActiveShopBuff }
+	if typeof(rawBuffs) ~= "table" then
+		return {}
+	end
+	local byKind: { [ShopEffectKind]: ActiveShopBuff } = {}
+	for _, entry in rawBuffs :: { unknown } do
+		if typeof(entry) == "table" then
+			local tbl = entry :: { [string]: unknown }
+			local itemId = sanitizeString(tbl.itemId, 48)
+			local spec = if itemId then ShopConfig.getItem(itemId) else nil
+			local expiresAt = sanitizeNumber(tbl.expiresAt, 0, 0, now + ShopConfig.MAX_BUFF_EXTENSION_SECONDS, true)
+			if spec and spec.kind == "Buff" and spec.effectKind and typeof(spec.value) == "number" and expiresAt > now then
+				local kind = spec.effectKind
+				local prev = byKind[kind]
+				if not prev or spec.value > prev.value or (spec.value == prev.value and expiresAt > prev.expiresAt) then
+					byKind[kind] = {
+						itemId = spec.id,
+						effectKind = kind,
+						value = spec.value,
+						expiresAt = expiresAt,
+					}
+				end
+			end
+		end
+	end
+	local list: { ActiveShopBuff } = {}
+	for _, buff in byKind do
+		table.insert(list, buff)
+	end
+	return list
 end
 
 local function sanitizeBasementCrates(
@@ -476,6 +530,8 @@ function ProfileSchema.reconcileAndSanitize(raw: unknown, now: number): PlayerPr
 		},
 		cellarBuffs = cleanCellarBuffs,
 		basementCrates = cleanCrates,
+		shopInventory = sanitizeShopInventory(src.shopInventory),
+		activeShopBuffs = sanitizeActiveShopBuffs(src.activeShopBuffs, now),
 	}
 end
 
@@ -533,6 +589,8 @@ function ProfileSchema.toClientSnapshot(profile: PlayerProfile): ProfileSnapshot
 		stats = ProfileSchema.deepClone(profile.stats),
 		cellarBuffs = ProfileSchema.deepClone(profile.cellarBuffs),
 		basementCrates = ProfileSchema.deepClone(profile.basementCrates),
+		shopInventory = ProfileSchema.deepClone(profile.shopInventory),
+		activeShopBuffs = ProfileSchema.deepClone(profile.activeShopBuffs),
 	}
 end
 

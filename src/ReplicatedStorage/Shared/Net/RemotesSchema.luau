@@ -15,6 +15,7 @@ RemotesSchema.Events = table.freeze({
 	Notify = "Notify",
 	AutoRollStateChanged = "AutoRollStateChanged",
 	AutoRollTick = "AutoRollTick",
+	ShopStateUpdated = "ShopStateUpdated",
 })
 
 RemotesSchema.Functions = table.freeze({
@@ -34,6 +35,10 @@ RemotesSchema.Functions = table.freeze({
 	StorePlateInCrate = "StorePlateInCrate",
 	StoreMatchingInCrate = "StoreMatchingInCrate",
 	WithdrawPlateFromCrate = "WithdrawPlateFromCrate",
+	GetShopState = "GetShopState",
+	BuyShopItem = "BuyShopItem",
+	UseShopItem = "UseShopItem",
+	GetLeaderboard = "GetLeaderboard",
 	TeleportToGarage = "TeleportToGarage",
 })
 

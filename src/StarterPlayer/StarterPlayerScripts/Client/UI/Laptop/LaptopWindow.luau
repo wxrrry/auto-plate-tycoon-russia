@@ -27,7 +27,7 @@ local UiWidgets = require(ComponentsFolder:WaitForChild("UiWidgets") :: ModuleSc
 
 export type ProfileSnapshot = GameTypes.ProfileSnapshot
 
-export type PageId = "Roll" | "Collection" | "Vault" | "Upgrades" | "Stats"
+export type PageId = "Roll" | "Collection" | "Vault" | "Upgrades" | "Leaderboard" | "Stats"
 
 export type PageEntry = {
 	id: PageId,
@@ -60,8 +60,9 @@ local CANVAS_HEIGHT = 630
 local NAV_ITEMS: { { id: PageId, iconKind: AutoIcons.IconKind, uiIconKey: string, title: string } } = {
 	{ id = "Roll", iconKind = "Plate", uiIconKey = "icon_roll_press", title = "Крутка" },
 	{ id = "Collection", iconKind = "Garage", uiIconKey = "icon_garage_box", title = "Гараж" },
-	{ id = "Vault", iconKind = "Trophy", uiIconKey = "icon_garage_box", title = "Коллекция" },
-	{ id = "Upgrades", iconKind = "Wrench", uiIconKey = "icon_upgrade_wrench", title = "Тюнинг" },
+	{ id = "Vault", iconKind = "Rack", uiIconKey = "icon_garage_box", title = "Коллекция" },
+	{ id = "Upgrades", iconKind = "Wrench", uiIconKey = "icon_upgrade_wrench", title = "Улучшения" },
+	{ id = "Leaderboard", iconKind = "Trophy", uiIconKey = "icon_stats_chart", title = "Топ" },
 	{ id = "Stats", iconKind = "Info", uiIconKey = "icon_stats_chart", title = "Инфо" },
 }
 
@@ -138,7 +139,7 @@ local function updateContentHostGeometry()
 	if not contentHost or not sidebarFrame then
 		return
 	end
-	local showFar = (not cachedNearComputer) and (currentPage ~= "Stats")
+	local showFar = (not cachedNearComputer) and (currentPage ~= "Stats") and (currentPage ~= "Leaderboard")
 	if farBarDock then
 		farBarDock.Visible = showFar
 	end

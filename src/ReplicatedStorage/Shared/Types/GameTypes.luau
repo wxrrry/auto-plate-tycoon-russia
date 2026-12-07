@@ -84,6 +84,52 @@ export type CellarBuffState = {
 	cooldowns: { [string]: number },
 }
 
+export type ShopEffectKind = "luck" | "sell" | "rollDiscount" | "autoRollSpeed"
+
+export type ActiveShopBuff = {
+	itemId: string,
+	effectKind: ShopEffectKind,
+	value: number,
+	expiresAt: number,
+}
+
+export type ShopOffer = {
+	itemId: string,
+	stock: number,
+	maxStock: number,
+	price: number,
+}
+
+export type ShopStateSnapshot = {
+	restockId: number,
+	nextRestockAt: number,
+	serverNow: number,
+	offers: { ShopOffer },
+}
+
+export type LeaderboardScope = "Global" | "Server"
+export type LeaderboardCategory = "Balance" | "Level" | "Collection"
+
+export type LeaderboardEntry = {
+	rank: number,
+	userId: number,
+	displayName: string,
+	value: number,
+	extraText: string?,
+}
+
+export type LeaderboardResponse = {
+	ok: boolean,
+	error: string?,
+	scope: LeaderboardScope,
+	category: LeaderboardCategory,
+	entries: { LeaderboardEntry },
+	myRank: number?,
+	myValue: number?,
+	isFallback: boolean?,
+	updatedAt: number?,
+}
+
 export type PlayerStats = {
 	totalRolled: number,
 	totalEarned: number,
@@ -111,6 +157,8 @@ export type PlayerProfile = {
 	cellarBuffs: CellarBuffState,
 	-- String keys ("1".."4") prevent DataStore sparse-array errors.
 	basementCrates: { [string]: BasementCrateData },
+	shopInventory: { [string]: number },
+	activeShopBuffs: { ActiveShopBuff },
 }
 
 export type ProfileSnapshot = {
@@ -128,6 +176,8 @@ export type ProfileSnapshot = {
 	stats: PlayerStats,
 	cellarBuffs: CellarBuffState,
 	basementCrates: { [string]: BasementCrateData },
+	shopInventory: { [string]: number },
+	activeShopBuffs: { ActiveShopBuff },
 }
 
 return {}

@@ -16,9 +16,12 @@ local TypesFolder = Shared:WaitForChild("Types")
 
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
+local LevelConfig = require(ConfigFolder:WaitForChild("LevelConfig") :: ModuleScript)
+local ShopConfig = require(ConfigFolder:WaitForChild("ShopConfig") :: ModuleScript)
 local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 
 local Theme = require(script.Parent.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
+local LaptopWindow = require(script.Parent.Parent:WaitForChild("LaptopWindow") :: ModuleScript)
 local ComponentsFolder = script.Parent.Parent.Parent:WaitForChild("Components")
 local UiIcons = require(ComponentsFolder:WaitForChild("UiIcons") :: ModuleScript)
 local UiWidgets = require(ComponentsFolder:WaitForChild("UiWidgets") :: ModuleScript)
@@ -31,6 +34,7 @@ export type UpgradesCallbacks = {
 	onToggleAutoRoll: (nextEnabled: boolean) -> (),
 	onToggleAutoSell: (nextEnabled: boolean) -> (),
 	onUpdateAutoSellRarities: (raritiesMap: { [string]: boolean }) -> (),
+	onUseShopItem: ((itemId: string) -> ())?,
 }
 
 type TrackMeta = {
@@ -150,6 +154,20 @@ local asFarLabel: TextLabel? = nil
 
 local rarityRows: { RarityRowRefs } = {}
 
+-- Level & Perks UI
+local levelTitleLabel: TextLabel? = nil
+local levelXpLabel: TextLabel? = nil
+local setLevelProgress: ((number) -> ())? = nil
+local levelPerksLabel: TextLabel? = nil
+local levelNextMilestoneLabel: TextLabel? = nil
+
+-- Tea Shop Inventory & Active Buffs UI
+local shopActiveBuffsLabel: TextLabel? = nil
+local shopInvEmptyLabel: TextLabel? = nil
+local shopInvGrid: Frame? = nil
+local lastShopInvKey = ""
+local isUpgradesVisible = false
+
 local function getTrackMeta(id: UpgradeKind): TrackMeta
 	for _, t in TRACKS do
 		if t.id == id then
@@ -157,6 +175,182 @@ local function getTrackMeta(id: UpgradeKind): TrackMeta
 		end
 	end
 	return TRACKS[1]
+end
+
+local function formatRemainingMMSS(seconds: number): string
+	local s = math.max(0, math.floor(seconds))
+	return string.format("%02d:%02d", math.floor(s / 60), s % 60)
+end
+
+local function formatLevelBonusesSummary(level: number): string
+	local bonuses = LevelConfig.getBonusesForLevel(level)
+	local parts: { string } = {}
+	if bonuses.sellBonus > 0 then
+		table.insert(parts, `+{math.round(bonuses.sellBonus * 100)}% продажа`)
+	end
+	if bonuses.luckBonus > 0 then
+		table.insert(parts, string.format("+%.1f%% удача", bonuses.luckBonus * 100))
+	end
+	if bonuses.rollDiscount > 0 then
+		table.insert(parts, `-{math.round(bonuses.rollDiscount * 100)}% цена крутки`)
+	end
+	if bonuses.wallIncomeBonus > 0 then
+		table.insert(parts, `+{math.round(bonuses.wallIncomeBonus * 100)}% стена`)
+	end
+	if #parts == 0 then
+		return "Постоянные бонусы: откроются на 5 уровне"
+	end
+	return `Постоянные бонусы: {table.concat(parts, " · ")}`
+end
+
+local function refreshShopActiveBuffsText(snapshot: ProfileSnapshot)
+	if not shopActiveBuffsLabel then
+		return
+	end
+	local now = os.time()
+	local parts: { string } = {}
+	if snapshot.activeShopBuffs then
+		for _, buff in snapshot.activeShopBuffs do
+			local rem = math.max(0, (buff.expiresAt or 0) - now)
+			if rem > 0 then
+				table.insert(parts, `{ShopConfig.describeEffect(buff.effectKind, buff.value)} ({formatRemainingMMSS(rem)})`)
+			end
+		end
+	end
+	if #parts == 0 then
+		shopActiveBuffsLabel.Text = "Активные баффы лавки: нет (можно активировать из инвентаря ниже)"
+		shopActiveBuffsLabel.TextColor3 = Theme.Colors.TextMuted
+	else
+		shopActiveBuffsLabel.Text = `Активны: {table.concat(parts, " · ")}`
+		shopActiveBuffsLabel.TextColor3 = Theme.Colors.Success
+	end
+end
+
+local function rebuildShopInventoryGrid(snapshot: ProfileSnapshot, isBusy: boolean)
+	if not shopInvGrid or not shopInvEmptyLabel then
+		return
+	end
+
+	local invMap = snapshot.shopInventory or {}
+	local ownedItems: { { id: string, count: number, spec: ShopConfig.ShopItemSpec } } = {}
+	for _, itemId in ShopConfig.ITEM_ORDER do
+		local count = invMap[itemId] or 0
+		if count > 0 then
+			local spec = ShopConfig.getItem(itemId)
+			if spec then
+				table.insert(ownedItems, {
+					id = itemId,
+					count = count,
+					spec = spec,
+				})
+			end
+		end
+	end
+
+	local keyParts = { tostring(isBusy) }
+	for _, entry in ownedItems do
+		table.insert(keyParts, `{entry.id}:{entry.count}`)
+	end
+	local cacheKey = table.concat(keyParts, "|")
+	if cacheKey == lastShopInvKey then
+		return
+	end
+	lastShopInvKey = cacheKey
+
+	for _, child in shopInvGrid:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+
+	if #ownedItems == 0 then
+		shopInvEmptyLabel.Visible = true
+		shopInvGrid.Visible = false
+		return
+	end
+
+	shopInvEmptyLabel.Visible = false
+	shopInvGrid.Visible = true
+
+	for idx, entry in ownedItems do
+		local spec = entry.spec
+		local itemId = entry.id
+
+		local card = Instance.new("Frame")
+		card.Name = `ShopInvCard_{itemId}`
+		card.BackgroundColor3 = Theme.Colors.SurfaceElevated
+		card.BorderSizePixel = 0
+		card.LayoutOrder = idx
+		Theme.addCorner(card, Theme.Radii.Small)
+		Theme.addStroke(card, spec.accentColor, 1.2, 0.25)
+		Theme.addPadding(card, 8, 10)
+		card.Parent = shopInvGrid
+
+		local qtyBadge = Instance.new("TextLabel")
+		qtyBadge.Name = "QuantityLabel"
+		qtyBadge.BackgroundTransparency = 1
+		qtyBadge.AnchorPoint = Vector2.new(1, 0)
+		qtyBadge.Position = UDim2.fromScale(1, 0)
+		qtyBadge.Size = UDim2.fromOffset(48, 18)
+		qtyBadge.Text = `x{entry.count}`
+		qtyBadge.TextColor3 = Theme.Colors.AccentAmber
+		qtyBadge.Font = Theme.Fonts.Bold
+		qtyBadge.TextSize = 12
+		qtyBadge.TextXAlignment = Enum.TextXAlignment.Right
+		qtyBadge.Parent = card
+
+		local titleLbl = Instance.new("TextLabel")
+		titleLbl.Name = "ItemTitle"
+		titleLbl.BackgroundTransparency = 1
+		titleLbl.Position = UDim2.fromOffset(0, 0)
+		titleLbl.Size = UDim2.new(1, -52, 0, 18)
+		titleLbl.Text = spec.title
+		titleLbl.TextColor3 = Theme.Colors.TextPrimary
+		titleLbl.Font = Theme.Fonts.Bold
+		titleLbl.TextSize = 12
+		titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+		titleLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		titleLbl.Parent = card
+
+		local effectSummary = spec.subtitle
+		if spec.kind == "Buff" and spec.effectKind and typeof(spec.value) == "number" and spec.durationSeconds then
+			local mins = math.max(1, math.floor(spec.durationSeconds / 60))
+			effectSummary = `{ShopConfig.describeEffect(spec.effectKind, spec.value)} · {mins} мин`
+		end
+
+		local descLbl = Instance.new("TextLabel")
+		descLbl.Name = "ItemDesc"
+		descLbl.BackgroundTransparency = 1
+		descLbl.Position = UDim2.fromOffset(0, 20)
+		descLbl.Size = UDim2.new(1, 0, 0, 22)
+		descLbl.Text = effectSummary
+		descLbl.TextColor3 = Theme.Colors.TextSecondary
+		descLbl.Font = Theme.Fonts.Regular
+		descLbl.TextSize = 11
+		descLbl.TextXAlignment = Enum.TextXAlignment.Left
+		descLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		descLbl.Parent = card
+
+		local actionText = if spec.kind == "Ticket" then "Открыть" else "Активировать"
+		local useBtn = UiWidgets.createButton({
+			name = `ActivateShopItem_{itemId}`,
+			text = if isBusy then "..." else actionText,
+			size = UDim2.new(1, 0, 0, 34),
+			bgColor = if isBusy then Theme.Colors.SurfaceMuted else spec.accentColor,
+			textColor = if isBusy then Theme.Colors.TextMuted else Theme.readableTextColor(spec.accentColor, Theme.Colors.TextDark),
+			borderColor = if isBusy then Theme.Colors.Border else spec.accentColor,
+			textSize = 11,
+		})
+		useBtn.setEnabled(not isBusy)
+		useBtn.button.AnchorPoint = Vector2.new(0, 1)
+		useBtn.button.Position = UDim2.new(0, 0, 1, 0)
+		useBtn.button.Activated:Connect(function()
+			if callbacks and callbacks.onUseShopItem and not cachedBusy then
+				callbacks.onUseShopItem(itemId)
+			end
+		end)
+		useBtn.button.Parent = card
+	end
 end
 
 local function refreshInspectorAndTree()
@@ -314,6 +508,80 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, cb: UpgradesCallbacks)
 	end
 	mounted = true
 	callbacks = cb
+
+	-- 0. Level & Permanent Milestone Perks Card
+	local lvlCard, lvlBody = UiWidgets.createSectionCard(
+		"LevelProgressionCard",
+		"Уровень и постоянные перки",
+		0,
+		nil,
+		"Trophy",
+		Theme.Colors.AccentAmber
+	)
+	lvlCard.Parent = parentScroll
+
+	local lvlTopRow = Instance.new("Frame")
+	lvlTopRow.BackgroundTransparency = 1
+	lvlTopRow.Size = UDim2.new(1, 0, 0, 22)
+	lvlTopRow.LayoutOrder = 1
+	lvlTopRow.Parent = lvlBody
+
+	local lTitle = Instance.new("TextLabel")
+	lTitle.BackgroundTransparency = 1
+	lTitle.Size = UDim2.new(0.5, 0, 1, 0)
+	lTitle.Text = "Уровень 1"
+	lTitle.TextColor3 = Theme.Colors.AccentAmber
+	lTitle.Font = Theme.Fonts.Bold
+	lTitle.TextSize = 15
+	lTitle.TextXAlignment = Enum.TextXAlignment.Left
+	lTitle.Parent = lvlTopRow
+	levelTitleLabel = lTitle
+
+	local lXp = Instance.new("TextLabel")
+	lXp.BackgroundTransparency = 1
+	lXp.AnchorPoint = Vector2.new(1, 0)
+	lXp.Position = UDim2.fromScale(1, 0)
+	lXp.Size = UDim2.new(0.5, 0, 1, 0)
+	lXp.Text = "XP: 0 / 120"
+	lXp.TextColor3 = Theme.Colors.TextSecondary
+	lXp.Font = Theme.Fonts.Mono
+	lXp.TextSize = 13
+	lXp.TextXAlignment = Enum.TextXAlignment.Right
+	lXp.Parent = lvlTopRow
+	levelXpLabel = lXp
+
+	local lvlProgTrack, setLvlProg = UiWidgets.createProgressBar("UpgradesLevelBar", 8, Theme.Colors.PrimaryAccent)
+	lvlProgTrack.LayoutOrder = 2
+	lvlProgTrack.Parent = lvlBody
+	setLevelProgress = setLvlProg
+
+	local lPerks = Instance.new("TextLabel")
+	lPerks.BackgroundTransparency = 1
+	lPerks.AutomaticSize = Enum.AutomaticSize.Y
+	lPerks.Size = UDim2.new(1, 0, 0, 18)
+	lPerks.Text = "Постоянные бонусы: пока нет"
+	lPerks.TextColor3 = Theme.Colors.Success
+	lPerks.Font = Theme.Fonts.SemiBold
+	lPerks.TextSize = 12
+	lPerks.TextWrapped = true
+	lPerks.TextXAlignment = Enum.TextXAlignment.Left
+	lPerks.LayoutOrder = 3
+	lPerks.Parent = lvlBody
+	levelPerksLabel = lPerks
+
+	local lNext = Instance.new("TextLabel")
+	lNext.BackgroundTransparency = 1
+	lNext.AutomaticSize = Enum.AutomaticSize.Y
+	lNext.Size = UDim2.new(1, 0, 0, 16)
+	lNext.Text = "Следующий перк: Ур. 5 — +2% к цене продажи"
+	lNext.TextColor3 = Theme.Colors.TextMuted
+	lNext.Font = Theme.Fonts.Regular
+	lNext.TextSize = 11
+	lNext.TextWrapped = true
+	lNext.TextXAlignment = Enum.TextXAlignment.Left
+	lNext.LayoutOrder = 4
+	lNext.Parent = lvlBody
+	levelNextMilestoneLabel = lNext
 
 	-- 1. Blueprint Tree Card (layout-free outer container for Theme.addBlueprintGrid)
 	local treeCard = Instance.new("Frame")
@@ -535,7 +803,7 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, cb: UpgradesCallbacks)
 	-- 2. Selected Node Inspector Panel
 	local inspCard, inspBody = UiWidgets.createSectionCard(
 		"NodeInspectorCard",
-		"Тюнинг",
+		"Улучшения",
 		2,
 		nil,
 		"Wrench",
@@ -930,6 +1198,79 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, cb: UpgradesCallbacks)
 			readOnlyLabel = roLbl,
 		})
 	end
+
+	-- 4. Tea Shop Inventory Card (usable anytime from anywhere)
+	local shopCard, shopBody = UiWidgets.createSectionCard(
+		"TeaShopInventoryCard",
+		"ИНВЕНТАРЬ ЧАЙНОЙ ЛАВКИ",
+		4,
+		"Активируйте купленные баффы и билеты из любой точки",
+		"Star",
+		Theme.Colors.AccentAmber
+	)
+	shopCard.Parent = parentScroll
+
+	local activeBuffsLbl = Instance.new("TextLabel")
+	activeBuffsLbl.Name = "ShopActiveBuffsLabel"
+	activeBuffsLbl.BackgroundTransparency = 1
+	activeBuffsLbl.AutomaticSize = Enum.AutomaticSize.Y
+	activeBuffsLbl.Size = UDim2.new(1, 0, 0, 18)
+	activeBuffsLbl.Text = "Активные баффы лавки: нет (можно активировать из инвентаря ниже)"
+	activeBuffsLbl.TextColor3 = Theme.Colors.TextMuted
+	activeBuffsLbl.Font = Theme.Fonts.SemiBold
+	activeBuffsLbl.TextSize = 12
+	activeBuffsLbl.TextWrapped = true
+	activeBuffsLbl.TextXAlignment = Enum.TextXAlignment.Left
+	activeBuffsLbl.LayoutOrder = 1
+	activeBuffsLbl.Parent = shopBody
+	shopActiveBuffsLabel = activeBuffsLbl
+
+	local emptyInvLbl = Instance.new("TextLabel")
+	emptyInvLbl.Name = "ShopInvEmptyLabel"
+	emptyInvLbl.BackgroundTransparency = 1
+	emptyInvLbl.AutomaticSize = Enum.AutomaticSize.Y
+	emptyInvLbl.Size = UDim2.new(1, 0, 0, 22)
+	emptyInvLbl.Text = "В инвентаре лавки пусто. Загляните в Чайную лавку у КПП."
+	emptyInvLbl.TextColor3 = Theme.Colors.TextSecondary
+	emptyInvLbl.Font = Theme.Fonts.Regular
+	emptyInvLbl.TextSize = 12
+	emptyInvLbl.TextWrapped = true
+	emptyInvLbl.TextXAlignment = Enum.TextXAlignment.Left
+	emptyInvLbl.LayoutOrder = 2
+	emptyInvLbl.Parent = shopBody
+	shopInvEmptyLabel = emptyInvLbl
+
+	local invGridFrame = Instance.new("Frame")
+	invGridFrame.Name = "ShopInvGrid"
+	invGridFrame.BackgroundTransparency = 1
+	invGridFrame.Size = UDim2.new(1, 0, 0, 0)
+	invGridFrame.AutomaticSize = Enum.AutomaticSize.Y
+	invGridFrame.Visible = false
+	invGridFrame.LayoutOrder = 3
+	invGridFrame.Parent = shopBody
+	shopInvGrid = invGridFrame
+
+	local invGridLayout = Instance.new("UIGridLayout")
+	invGridLayout.CellSize = UDim2.new(0.5, -5, 0, 96)
+	invGridLayout.CellPadding = UDim2.fromOffset(8, 8)
+	invGridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	invGridLayout.Parent = invGridFrame
+
+	LaptopWindow.onPageVisibilityChanged("Upgrades", function(visible: boolean)
+		isUpgradesVisible = visible
+		if visible and cachedSnapshot then
+			refreshShopActiveBuffsText(cachedSnapshot)
+		end
+	end)
+
+	task.spawn(function()
+		while mounted do
+			if isUpgradesVisible and cachedSnapshot then
+				refreshShopActiveBuffsText(cachedSnapshot)
+			end
+			task.wait(1)
+		end
+	end)
 end
 
 --- Renders all upgrade tree tracks, selected node inspector, and automation console.
@@ -953,6 +1294,35 @@ function UpgradesPage.render(
 	cachedGarageNumber = garageNumber
 
 	refreshInspectorAndTree()
+
+	-- Level & permanent milestone perks
+	local level = math.max(1, math.floor(snapshot.level or 1))
+	local xp = math.max(0, math.floor(snapshot.xp or 0))
+	local xpNeeded = LevelConfig.getXpForNextLevel(level)
+	if levelTitleLabel then
+		levelTitleLabel.Text = `Уровень {level}`
+	end
+	if levelXpLabel then
+		levelXpLabel.Text = `{Theme.formatNumber(xp)} / {Theme.formatNumber(xpNeeded)} XP`
+	end
+	if setLevelProgress then
+		setLevelProgress(math.clamp(xp / math.max(1, xpNeeded), 0, 1))
+	end
+	if levelPerksLabel then
+		levelPerksLabel.Text = formatLevelBonusesSummary(level)
+	end
+	if levelNextMilestoneLabel then
+		local nextMilestone = LevelConfig.getNextMilestone(level)
+		if nextMilestone then
+			levelNextMilestoneLabel.Text = `След. веха: Ур. {nextMilestone.level} — {nextMilestone.title} ({nextMilestone.description})`
+		else
+			levelNextMilestoneLabel.Text = "Все вехи уровня открыты!"
+		end
+	end
+
+	-- Tea Shop active buffs & anytime inventory
+	refreshShopActiveBuffsText(snapshot)
+	rebuildShopInventoryGrid(snapshot, isBusy)
 
 	-- Auto-roll console state
 	local arUnlocked = snapshot.unlocks.autoRoll and snapshot.upgrades.autoRoll >= 1

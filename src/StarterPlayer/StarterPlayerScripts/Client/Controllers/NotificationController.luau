@@ -16,6 +16,8 @@ local NetFolder = Shared:WaitForChild("Net")
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: ModuleScript)
+local LevelConfig = require(ConfigFolder:WaitForChild("LevelConfig") :: ModuleScript)
+local ShopConfig = require(ConfigFolder:WaitForChild("ShopConfig") :: ModuleScript)
 local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
 local RemotesSchema = require(NetFolder:WaitForChild("RemotesSchema") :: ModuleScript)
@@ -41,6 +43,10 @@ export type NotificationCategory =
 	| "AutoRollStopped"
 	| "PreserveActivated"
 	| "CrateUpdated"
+	| "LevelUp"
+	| "ShopPurchased"
+	| "BuffActivated"
+	| "TicketOpened"
 	| "Teleport"
 	| "OperationError"
 
@@ -64,6 +70,10 @@ local CATEGORY_STYLES: { [NotificationCategory]: CategoryStyle } = {
 	AutoRollStopped = { tag = "АВТОКРУТКА", color = Theme.Colors.Warning, duration = 3.6, iconKey = "icon_auto_turbo" },
 	PreserveActivated = { tag = "ЗАКАТКА", color = Theme.Colors.AccentAmber, duration = 4.0, iconKey = "icon_auto_turbo" },
 	CrateUpdated = { tag = "ЯЩИК ПОДВАЛА", color = Theme.Colors.Info, duration = 3.0, iconKey = "icon_garage_box" },
+	LevelUp = { tag = "УРОВЕНЬ", color = Theme.Colors.AccentAmber, duration = 4.5, iconKey = "icon_upgrade_wrench" },
+	ShopPurchased = { tag = "ЧАЙНАЯ ЛАВКА", color = Theme.Colors.Success, duration = 3.2, iconKey = "icon_coin_rub" },
+	BuffActivated = { tag = "БАФФ АКТИВЕН", color = Theme.Colors.Info, duration = 3.8, iconKey = "icon_auto_turbo" },
+	TicketOpened = { tag = "БИЛЕТ", color = Theme.Colors.AccentAmber, duration = 5.2, iconKey = "icon_roll_press" },
 	Teleport = { tag = "БОКС", color = Theme.Colors.PrimaryAccent, duration = 2.6, iconKey = "icon_teleport" },
 	OperationError = { tag = "ОШИБКА", color = Theme.Colors.Danger, duration = 3.8, iconKey = "icon_lock" },
 }
@@ -73,6 +83,11 @@ local ERROR_MESSAGES: { [string]: string } = {
 	CollectionFull = "Коллекция заполнена — продайте лишние номера или сложите в ящики подвала.",
 	NotAtGarageComputer = "Подойдите к компьютеру внутри своего гаража.",
 	NotInOwnBasement = "Спуститесь в подвал собственного гаража.",
+	NotAtTeaShop = "Подойдите к Чайной лавке у шлагбаума, чтобы купить товар.",
+	OutOfStock = "Товар закончился для всего лобби — ждите нового завоза.",
+	StrongerBuffActive = "Сейчас уже действует более сильный чайный бафф этого типа.",
+	ItemNotOwned = "Этого предмета нет в вашем инвентаре.",
+	ShopInventoryFull = "Достигнут лимит хранения этого предмета (99 шт.).",
 	MultiRollLevelTooLow = "Требуется повысить уровень мультикрутки.",
 	AutoRollLocked = "Сначала разблокируйте автокрутку в улучшениях.",
 	AutoSellLocked = "Сначала разблокируйте автопродажу в улучшениях.",
@@ -81,7 +96,7 @@ local ERROR_MESSAGES: { [string]: string } = {
 	PlateIsLocked = "Номер защищён от продажи.",
 	PlateAlreadyPlaced = "Этот номер уже размещён в гараже.",
 	SlotOccupied = "Выбранный слот уже занят другим номером.",
-	NoFreeRackSlot = "На стеллаже нет свободных слотов.",
+	NoFreeRackSlot = "Стеллаж заполнен — освободите место перед открытием билета.",
 	NoFreeWallSlot = "Все 6 мест на стене славы уже заняты.",
 	SlotIndexRequired = "Не указано свободное место на стене.",
 	MaxLevelReached = "Достигнут максимальный уровень улучшения.",
@@ -238,6 +253,87 @@ function NotificationController.notifyRollResult(result: { [string]: any })
 			`Начислено +{Theme.formatCurrency(earned)}`,
 			Theme.Colors.AccentAmber,
 			"icon_autosell_tag"
+		)
+	end
+
+	if result.leveledUp == true and typeof(result.newLevel) == "number" then
+		NotificationController.notifyLevelUp(
+			result.newLevel :: number,
+			result.unlockedMilestones :: { LevelConfig.LevelMilestone }?
+		)
+	end
+end
+
+--- Pushes a level-up celebration toast (including any milestone perks unlocked).
+function NotificationController.notifyLevelUp(newLevel: number, unlockedMilestones: { LevelConfig.LevelMilestone }?)
+	local perksText = ""
+	if typeof(unlockedMilestones) == "table" and #unlockedMilestones > 0 then
+		local parts: { string } = {}
+		for _, m in unlockedMilestones do
+			table.insert(parts, m.description)
+		end
+		perksText = ` · Перк: {table.concat(parts, "; ")}`
+	end
+	NotificationController.push(
+		"LevelUp",
+		`Новый уровень: {newLevel}!`,
+		`Поздравляем с повышением{perksText}`,
+		Theme.Colors.AccentAmber,
+		"icon_upgrade_wrench",
+		"УРОВЕНЬ",
+		4.8,
+		true
+	)
+end
+
+--- Pushes a confirmation toast when an item is purchased from the Tea Shop.
+function NotificationController.notifyShopBought(itemId: string)
+	local spec = ShopConfig.getItem(itemId)
+	local title = if spec then spec.title else itemId
+	local accent = if spec then spec.accentColor else Theme.Colors.Success
+	NotificationController.push(
+		"ShopPurchased",
+		`Куплено: {title}`,
+		"Предмет добавлен в ваш инвентарь (можно активировать в любой момент).",
+		accent,
+		"icon_coin_rub"
+	)
+end
+
+--- Pushes a notification when activating a Tea Shop buff or guaranteed rarity ticket.
+function NotificationController.notifyShopUsed(res: { [string]: any })
+	local itemId = if typeof(res.itemId) == "string" then (res.itemId :: string) else ""
+	local spec = ShopConfig.getItem(itemId)
+	if res.kind == "Ticket" and res.plate then
+		local plate = res.plate :: PlateRecord
+		local fullText = PlateFormatter.formatFull(plate.letters, plate.digits, plate.region)
+		local raritySpec = EconomyConfig.RARITIES[plate.rarity]
+		local rarityName = if raritySpec then raritySpec.displayName else plate.rarity
+		local accent = Theme.getRarityColor(plate.rarity)
+		local slotNum = res.slotIndex or "?"
+		NotificationController.push(
+			"TicketOpened",
+			fullText,
+			`Билет выбил {rarityName} номер! Размещён на стеллаж (слот №{slotNum}).`,
+			accent,
+			"icon_roll_press",
+			string.upper(rarityName),
+			5.5,
+			true
+		)
+		if res.leveledUp == true and typeof(res.newLevel) == "number" then
+			NotificationController.notifyLevelUp(
+				res.newLevel :: number,
+				res.unlockedMilestones :: { LevelConfig.LevelMilestone }?
+			)
+		end
+	elseif spec then
+		NotificationController.push(
+			"BuffActivated",
+			`Активировано: {spec.title}`,
+			spec.description,
+			spec.accentColor,
+			"icon_auto_turbo"
 		)
 	end
 end

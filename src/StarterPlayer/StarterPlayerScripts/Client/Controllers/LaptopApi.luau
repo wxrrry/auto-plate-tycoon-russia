@@ -162,6 +162,36 @@ function LaptopApi.returnPlateFromCrateToRack(crateIndex: number, plateId: strin
 	return invokeMutating(RemotesSchema.Functions.ReturnPlateFromCrateToRack, crateIndex, plateId, nextRequestId())
 end
 
+--- Queries current server-shared Tea Shop stock & restock timer.
+function LaptopApi.getShopState(): ApiResponse
+	local fn = getRemoteFunction(RemotesSchema.Functions.GetShopState)
+	local ok, result = pcall(fn.InvokeServer, fn)
+	if not ok or typeof(result) ~= "table" then
+		return { ok = false, error = "NetworkError" }
+	end
+	return result :: ApiResponse
+end
+
+--- Purchases 1 item from the Tea Shop into persistent player inventory (must stand near Tea Shop).
+function LaptopApi.buyShopItem(itemId: string): ApiResponse
+	return invokeMutating(RemotesSchema.Functions.BuyShopItem, itemId, nextRequestId())
+end
+
+--- Activates 1 buff or rare ticket from player's Tea Shop inventory (usable anywhere).
+function LaptopApi.useShopItem(itemId: string): ApiResponse
+	return invokeMutating(RemotesSchema.Functions.UseShopItem, itemId, nextRequestId())
+end
+
+--- Queries Global or Server leaderboard rankings for `category` ("Balance" | "Level" | "Collection").
+function LaptopApi.getLeaderboard(scope: string, category: string): ApiResponse
+	local fn = getRemoteFunction(RemotesSchema.Functions.GetLeaderboard)
+	local ok, result = pcall(fn.InvokeServer, fn, scope, category)
+	if not ok or typeof(result) ~= "table" then
+		return { ok = false, error = "NetworkError", entries = {} }
+	end
+	return result :: ApiResponse
+end
+
 --- Teleports the player's character to their owned garage computer desk.
 function LaptopApi.teleportToGarage(): ApiResponse
 	return invokeMutating(RemotesSchema.Functions.TeleportToGarage)

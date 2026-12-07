@@ -25,9 +25,11 @@ local BuildUtils = require(script.Parent.BuildUtils)
 local ServicesFolder = script.Parent.Parent:WaitForChild("Services", 10) :: Folder
 local EconomyService = require(ServicesFolder:WaitForChild("EconomyService", 10) :: ModuleScript)
 local GarageOwnershipService = require(ServicesFolder:WaitForChild("GarageOwnershipService", 10) :: ModuleScript)
+local LeaderboardService = require(ServicesFolder:WaitForChild("LeaderboardService", 10) :: ModuleScript)
 local PlayerDataService = require(ServicesFolder:WaitForChild("PlayerDataService", 10) :: ModuleScript)
 
 type PlateRecord = GameTypes.PlateRecord
+type LeaderboardCategory = GameTypes.LeaderboardCategory
 
 local MREO_COOLDOWN_SECONDS = 300
 local MREO_BASE_REWARD = 6000
@@ -51,10 +53,17 @@ local ownerCarsByGarage: { [Model]: Model } = {}
 local lastCarPlateKeyByGarage: { [Model]: string } = {}
 
 -- Leaderboard refs
+local leaderboardTitleLabel: TextLabel? = nil
 local leaderboardListLabel: TextLabel? = nil
 local leaderboardShowcaseAnchor: BasePart? = nil
 local leaderboardShowcasePlate: Model? = nil
 local lastLeaderboardTopPlateKey = ""
+local standCycleIndex = 0
+local STAND_CATEGORIES: { { id: LeaderboardCategory, header: string, suffix: string } } = {
+	{ id = "Collection", header = "ТОП КОЛЛЕКЦИЙ ГСК", suffix = "очк." },
+	{ id = "Balance", header = "БОГАТЕЙШИЕ ИГРОКИ ГСК", suffix = "₽" },
+	{ id = "Level", header = "ВЫСШИЙ УРОВЕНЬ ГСК", suffix = "Ур." },
+}
 
 local function getBestPlate(plates: { PlateRecord }): PlateRecord?
 	local best: PlateRecord? = nil
@@ -147,8 +156,10 @@ local function buildLeaderboardStand(parent: Instance)
 	title.Font = Enum.Font.GothamBold
 	title.Text = "ТОП КОЛЛЕКЦИОНЕРОВ ГСК"
 	title.TextColor3 = Color3.fromRGB(245, 190, 48)
-	title.TextSize = 30
+	title.TextSize = 26
+	title.TextTruncate = Enum.TextTruncate.AtEnd
 	title.Parent = bg
+	leaderboardTitleLabel = title
 
 	local body = Instance.new("TextLabel")
 	body.Name = "Entries"
@@ -576,62 +587,62 @@ local function clearOwnerGarageCar(garage: Model)
 	lastCarPlateKeyByGarage[garage] = nil
 end
 
---- Refreshes the 3D Server Leaderboard text and top 3D showcase plate.
+--- Refreshes the 3D Server Leaderboard text (cycling Global Collection/Balance/Level) and top 3D showcase plate.
 local function refreshLeaderboard()
 	if not leaderboardListLabel then
 		return
 	end
 
-	type Entry = {
-		name: string,
-		balance: number,
-		plateCount: number,
-		legendaryCount: number,
-	}
-	local entries: { Entry } = {}
+	standCycleIndex = (standCycleIndex % #STAND_CATEGORIES) + 1
+	local catSpec = STAND_CATEGORIES[standCycleIndex]
+	local standEntries, isGlobal = LeaderboardService.getStandEntries(catSpec.id, 5)
+	if leaderboardTitleLabel then
+		local scopeTag = if isGlobal then "ГЛОБАЛ" else "СЕРВЕР"
+		leaderboardTitleLabel.Text = `{catSpec.header} · {scopeTag}`
+	end
+
 	local serverBestPlate: PlateRecord? = nil
 	local serverBestScore = -1
-
 	for _, player in Players:GetPlayers() do
 		local snap = PlayerDataService.getProfileSnapshot(player)
 		if snap then
-			local legCount = 0
 			for _, p in snap.plates do
-				if p.rarity == "Legendary" then
-					legCount += 1
-				end
 				local score = (RARITY_RANK[p.rarity] or 1) * 1000000 + (p.sellPrice or 0)
 				if score > serverBestScore then
 					serverBestScore = score
 					serverBestPlate = p
 				end
 			end
-			table.insert(entries, {
-				name = player.DisplayName,
-				balance = snap.balance,
-				plateCount = #snap.plates,
-				legendaryCount = legCount,
-			})
+			if snap.basementCrates then
+				for _, crate in snap.basementCrates do
+					if crate and crate.plates then
+						for _, p in crate.plates do
+							local score = (RARITY_RANK[p.rarity] or 1) * 1000000 + (p.sellPrice or 0)
+							if score > serverBestScore then
+								serverBestScore = score
+								serverBestPlate = p
+							end
+						end
+					end
+				end
+			end
 		end
 	end
 
-	table.sort(entries, function(a, b)
-		if a.legendaryCount ~= b.legendaryCount then
-			return a.legendaryCount > b.legendaryCount
-		end
-		return a.balance > b.balance
-	end)
-
-	if #entries == 0 then
+	if #standEntries == 0 then
 		leaderboardListLabel.Text = "Ожидание игроков кооператива..."
 	else
 		local lines: { string } = {}
-		for i = 1, math.min(5, #entries) do
-			local e = entries[i]
-			table.insert(
-				lines,
-				string.format("%d. %s  —  %s  |  Номеров: %d  |  Лег.: %d", i, e.name, formatRubles(e.balance), e.plateCount, e.legendaryCount)
-			)
+		for _, e in standEntries do
+			local valStr: string
+			if catSpec.id == "Balance" then
+				valStr = formatRubles(e.value)
+			elseif catSpec.id == "Level" then
+				valStr = `Ур. {e.value}` .. (if e.extraText then ` ({e.extraText})` else "")
+			else
+				valStr = `{e.value} очк.` .. (if e.extraText and not string.find(e.extraText, "очк", 1, true) then ` · {e.extraText}` else "")
+			end
+			table.insert(lines, string.format("%d. %s  —  %s", e.rank, e.displayName, valStr))
 		end
 		leaderboardListLabel.Text = table.concat(lines, "\n")
 	end

@@ -42,6 +42,7 @@ local LaptopFolder = UIFolder:WaitForChild("Laptop")
 local LaptopWindow = require(LaptopFolder:WaitForChild("LaptopWindow") :: ModuleScript)
 local PagesFolder = LaptopFolder:WaitForChild("Pages")
 local CollectionPage = require(PagesFolder:WaitForChild("CollectionPage") :: ModuleScript)
+local LeaderboardPage = require(PagesFolder:WaitForChild("LeaderboardPage") :: ModuleScript)
 local RollPage = require(PagesFolder:WaitForChild("RollPage") :: ModuleScript)
 local StatsPage = require(PagesFolder:WaitForChild("StatsPage") :: ModuleScript)
 local UpgradesPage = require(PagesFolder:WaitForChild("UpgradesPage") :: ModuleScript)
@@ -341,7 +342,11 @@ local function reportApiError(errorCode: string?)
 	elseif code == "NoFreeWallSlot" then
 		LaptopWindow.showStatusMessage("Все 6 мест на стене уже заняты.", true)
 	elseif code == "NoFreeRackSlot" then
-		LaptopWindow.showStatusMessage("На стеллаже нет свободных слотов.", true)
+		LaptopWindow.showStatusMessage("Стеллаж заполнен — освободите место.", true)
+	elseif code == "StrongerBuffActive" then
+		LaptopWindow.showStatusMessage("Уже активен более сильный чайный бафф.", true)
+	elseif code == "ItemNotOwned" then
+		LaptopWindow.showStatusMessage("Предмета нет в инвентаре.", true)
 	else
 		LaptopWindow.showStatusMessage(`Ошибка: {code}`, true)
 	end
@@ -780,6 +785,31 @@ local function mountPages()
 				end
 			end)
 		end,
+		onUseShopItem = function(itemId: string)
+			runExclusiveAction(function()
+				local res = LaptopApi.useShopItem(itemId)
+				if res.ok then
+					NotificationController.notifyShopUsed(res)
+					if res.kind == "Ticket" then
+						LaptopWindow.showStatusMessage("Билет открыт! Номер размещён на стеллаже.", false)
+					else
+						LaptopWindow.showStatusMessage("Чайный бафф активирован.", false)
+					end
+				else
+					reportApiError(res.error)
+				end
+			end)
+		end,
+	})
+
+	local leaderboardScroll = LaptopWindow.registerPage("Leaderboard", LeaderboardPage.render)
+	LeaderboardPage.mount(leaderboardScroll, {
+		onFetchLeaderboard = function(scope, category)
+			task.spawn(function()
+				local res = LaptopApi.getLeaderboard(scope, category)
+				LeaderboardPage.setLeaderboardData(res :: any)
+			end)
+		end,
 	})
 
 	local statsScroll = LaptopWindow.registerPage("Stats", StatsPage.render)
@@ -796,7 +826,7 @@ function LaptopController.init()
 	mountPages()
 
 	HudView.setOnQuickAction(function(actionId: string)
-		if actionId == "Roll" or actionId == "Upgrades" or actionId == "Collection" or actionId == "Stats" then
+		if actionId == "Roll" or actionId == "Upgrades" or actionId == "Collection" or actionId == "Leaderboard" or actionId == "Stats" then
 			LaptopController.openToPage(actionId :: LaptopWindow.PageId)
 		end
 	end)

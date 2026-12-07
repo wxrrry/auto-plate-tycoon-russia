@@ -17,6 +17,7 @@ local NetFolder = Shared:WaitForChild("Net")
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
+local LevelConfig = require(ConfigFolder:WaitForChild("LevelConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
 local RemotesSchema = require(NetFolder:WaitForChild("RemotesSchema") :: ModuleScript)
 
@@ -52,6 +53,10 @@ export type RollResponse = {
 	rollCount: number?,
 	totalCost: number?,
 	newBalance: number?,
+	xpGained: number?,
+	leveledUp: boolean?,
+	newLevel: number?,
+	unlockedMilestones: { LevelConfig.LevelMilestone }?,
 }
 
 local ROLL_COOLDOWN_SECONDS = 0.65
@@ -126,6 +131,10 @@ local function executeRollInternal(player: Player, explicitCount: number?, useSe
 	local totalCost = 0
 	local resultingBalance = 0
 	local resolvedCount = 0
+	local xpGained = 0
+	local leveledUp = false
+	local resultLevel = 1
+	local unlockedMilestones: { LevelConfig.LevelMilestone } = {}
 
 	local ok, reason = PlayerDataService.updateProfile(player, function(profile: PlayerProfile): (boolean, string?)
 		local allowedMaxCount = math.clamp(profile.upgrades.multiRoll, 1, EconomyConfig.MAX_MULTI_ROLL_LEVEL)
@@ -150,15 +159,25 @@ local function executeRollInternal(player: Player, explicitCount: number?, useSe
 		end
 
 		local now = os.time()
-		local activePreserve = EconomyService.getActivePreserveBuff(profile.cellarBuffs, now)
+		local mods = EconomyService.getCombinedModifiers(profile, now)
 		local nightMult = if BasementConfig.isNightHour(BasementConfig.getMoscowClockTime())
 			then BasementConfig.NIGHT_LUCK_MULTIPLIER
 			else 1.0
-		local rareMult = (if activePreserve then activePreserve.rareWeightMultiplier else 1.0) * nightMult
-		local eliteMult = (if activePreserve then activePreserve.eliteWeightMultiplier else 1.0) * nightMult
+		local rareMult = mods.rareLuckMultiplier * nightMult
+		local eliteMult = mods.eliteLuckMultiplier * nightMult
 		local batch, nextSeq = PlateGenerator.generateBatch(profile.nextPlateSeq, count, now, rareMult, eliteMult)
 		profile.nextPlateSeq = nextSeq
 		profile.stats.totalRolled += count
+
+		local prevLevel = profile.level or 1
+		local rollXp = LevelConfig.getRollXpGain(batch)
+		local nextLevel, nextXp, unlocked = LevelConfig.applyXp(prevLevel, profile.xp or 0, rollXp)
+		profile.level = nextLevel
+		profile.xp = nextXp
+		xpGained = rollXp
+		leveledUp = nextLevel > prevLevel
+		resultLevel = nextLevel
+		unlockedMilestones = unlocked
 
 		for _, plate in batch do
 			if shouldAutoSellNewPlate(profile, plate) then
@@ -218,6 +237,10 @@ local function executeRollInternal(player: Player, explicitCount: number?, useSe
 		rollCount = resolvedCount,
 		totalCost = totalCost,
 		newBalance = resultingBalance,
+		xpGained = xpGained,
+		leveledUp = leveledUp,
+		newLevel = resultLevel,
+		unlockedMilestones = unlockedMilestones,
 	}
 end
 

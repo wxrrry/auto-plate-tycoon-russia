@@ -92,9 +92,8 @@ local function getAutoRollInterval(player: Player): number?
 	if not spec or not spec.intervalSeconds then
 		return nil
 	end
-	local preserve = EconomyService.getActivePreserveBuff(snapshot.cellarBuffs)
-	local speedMult = if preserve then preserve.autoRollSpeedMultiplier else 1.0
-	return math.max(0.45, spec.intervalSeconds * speedMult)
+	local mods = EconomyService.getCombinedModifiers(snapshot)
+	return math.max(0.35, spec.intervalSeconds * mods.autoRollSpeedMultiplier)
 end
 
 --- Stops automated rolling for `player` immediately and cleans up its active loop thread.

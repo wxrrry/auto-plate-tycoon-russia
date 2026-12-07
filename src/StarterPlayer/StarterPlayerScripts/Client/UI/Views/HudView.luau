@@ -56,6 +56,9 @@ export type HudRenderModel = {
 	preserveBuffVisible: boolean,
 	preserveBuffText: string,
 	preserveBuffColor: Color3?,
+	level: number?,
+	xp: number?,
+	xpForNextLevel: number?,
 }
 
 export type HudCallbacks = {
@@ -126,6 +129,8 @@ local ringCenterLabel: TextLabel? = nil
 local preserveBuffBanner: Frame? = nil
 local preserveBuffStroke: UIStroke? = nil
 local preserveBuffLabel: TextLabel? = nil
+local levelBarTextLabel: TextLabel? = nil
+local setLevelBarProgress: ((number) -> ())? = nil
 
 -- Mini status pills
 local autoPillFrame: Frame? = nil
@@ -978,7 +983,7 @@ function HudView.mount()
 	colBadgeLbl.ZIndex = 5
 	colBadgeLbl.Parent = colBadge
 
-	local upgTile, upgBody = createNavTile("Upgrades", "Тюнинг", "icon_upgrade_wrench", 3)
+	local upgTile, upgBody = createNavTile("Upgrades", "Улучшения", "icon_upgrade_wrench", 3)
 	upgTile.Parent = tileDock
 
 	local upgDot = Instance.new("Frame")
@@ -1264,6 +1269,37 @@ function HudView.mount()
 	buffLbl.Parent = buffBanner
 	buffBanner.Parent = bStack
 
+	-- Optional Level + XP thin progress strip under AutomotiveHudDock
+	local lvlStrip = Instance.new("Frame")
+	lvlStrip.Name = "LevelProgressStrip"
+	lvlStrip.BackgroundColor3 = Theme.Colors.Background
+	lvlStrip.BorderSizePixel = 0
+	lvlStrip.Size = UDim2.new(1, 0, 0, 26)
+	lvlStrip.LayoutOrder = 3
+	Theme.addCorner(lvlStrip, Theme.Radii.Small)
+	Theme.addStroke(lvlStrip, Theme.Colors.Border, 1, 0.25)
+	Theme.addPadding(lvlStrip, 3, 10)
+	lvlStrip.Parent = bStack
+
+	local lvlTxt = Instance.new("TextLabel")
+	lvlTxt.Name = "LevelXpLabel"
+	lvlTxt.BackgroundTransparency = 1
+	lvlTxt.Size = UDim2.new(1, 0, 0, 12)
+	lvlTxt.Font = Theme.Fonts.Bold
+	lvlTxt.Text = "Уровень 1  ·  XP 0 / 120"
+	lvlTxt.TextColor3 = Theme.Colors.TextSecondary
+	lvlTxt.TextSize = 10
+	lvlTxt.TextXAlignment = Enum.TextXAlignment.Left
+	lvlTxt.Parent = lvlStrip
+
+	local lvlBarTrack, setLvlBar = UiWidgets.createProgressBar("HudLevelBar", 5, Theme.Colors.PrimaryAccent)
+	lvlBarTrack.AnchorPoint = Vector2.new(0, 1)
+	lvlBarTrack.Position = UDim2.new(0, 0, 1, 0)
+	lvlBarTrack.Parent = lvlStrip
+
+	levelBarTextLabel = lvlTxt
+	setLevelBarProgress = setLvlBar
+
 	-- Cluster 1: Avatar + Box № + Near/Far indicator (114x54)
 	local boxCluster = Instance.new("Frame")
 	boxCluster.Name = "BoxCluster"
@@ -1488,6 +1524,14 @@ function HudView.render(model: HudRenderModel)
 		if preserveBuffStroke then
 			preserveBuffStroke.Color = buffCol
 		end
+	end
+
+	if levelBarTextLabel and setLevelBarProgress then
+		local lvl = model.level or 1
+		local xpCur = model.xp or 0
+		local xpReq = math.max(1, model.xpForNextLevel or 120)
+		levelBarTextLabel.Text = `Уровень {lvl}  ·  XP {Theme.formatNumber(xpCur)} / {Theme.formatNumber(xpReq)}`
+		setLevelBarProgress(math.clamp(xpCur / xpReq, 0, 1))
 	end
 
 	-- Box number & near/far status

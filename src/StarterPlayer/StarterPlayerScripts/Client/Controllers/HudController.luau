@@ -14,7 +14,9 @@ local ConfigFolder = Shared:WaitForChild("Config")
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
+local LevelConfig = require(ConfigFolder:WaitForChild("LevelConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
+local ShopConfig = require(ConfigFolder:WaitForChild("ShopConfig") :: ModuleScript)
 local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 
 local ClientRoot = script.Parent.Parent
@@ -67,32 +69,58 @@ local function refreshHud()
 	local multiLevel = math.clamp(snapshot.upgrades.multiRoll, 1, EconomyConfig.MAX_MULTI_ROLL_LEVEL)
 	local selectedCount = math.clamp(snapshot.automation.selectedRollCount, 1, multiLevel)
 	local now = os.time()
+	local level = snapshot.level or 1
+	local xp = snapshot.xp or 0
+	local xpReq = LevelConfig.getXpForNextLevel(level)
+	local levelBonuses = LevelConfig.getBonusesForLevel(level)
+
 	local activeBuff = snapshot.cellarBuffs
 	local preserveSpec = if activeBuff and activeBuff.activeId and (activeBuff.expiresAt or 0) > now
 		then BasementConfig.getPreserve(activeBuff.activeId)
 		else nil
 
-	local costMult = if preserveSpec then preserveSpec.rollCostMultiplier else 1.0
+	local shopDiscount = 0
+	local shopSpeed = 0
+	local shopParts: { string } = {}
+	if snapshot.activeShopBuffs then
+		for _, buff in snapshot.activeShopBuffs do
+			local rem = math.max(0, (buff.expiresAt or 0) - now)
+			if rem > 0 then
+				if buff.effectKind == "rollDiscount" then
+					shopDiscount = math.max(shopDiscount, buff.value or 0)
+				elseif buff.effectKind == "autoRollSpeed" then
+					shopSpeed = math.max(shopSpeed, buff.value or 0)
+				end
+				table.insert(shopParts, string.format("%s (%02d:%02d)", ShopConfig.describeEffect(buff.effectKind, buff.value), math.floor(rem / 60), rem % 60))
+			end
+		end
+	end
+
+	local preserveCostMult = if preserveSpec then preserveSpec.rollCostMultiplier else 1.0
+	local costMult = math.max(0.35, (1 - levelBonuses.rollDiscount - shopDiscount) * preserveCostMult)
 	local rollCost = EconomyConfig.getRollCost(selectedCount, costMult) or (EconomyConfig.ROLL_COST * selectedCount)
 	local hasEnoughMoney = snapshot.balance >= rollCost
 
 	local isNight = BasementConfig.isNightHour(Lighting.ClockTime)
-	local preserveBuffVisible = false
-	local preserveBuffText = ""
+	local bannerParts: { string } = {}
 	local preserveBuffColor: Color3? = nil
-	if preserveSpec and activeBuff then
-		local remaining = math.max(0, activeBuff.expiresAt - now)
-		local mins = math.floor(remaining / 60)
-		local secs = remaining % 60
-		preserveBuffVisible = true
-		local nightTag = if isNight then "НОЧНАЯ УДАЧА +35%  ·  " else ""
-		preserveBuffText = string.format("%sЗАКАТКА: %s (%02d:%02d)", nightTag, preserveSpec.shortHudLabel, mins, secs)
-		preserveBuffColor = preserveSpec.jarColor
-	elseif isNight then
-		preserveBuffVisible = true
-		preserveBuffText = "НОЧНАЯ УДАЧА: +35% к шансу редких, эпических и легендарных номеров (21:00–06:00)"
+	if isNight then
+		table.insert(bannerParts, "НОЧЬ +35% УДАЧА")
 		preserveBuffColor = Color3.fromRGB(132, 188, 255)
 	end
+	if preserveSpec and activeBuff then
+		local remaining = math.max(0, activeBuff.expiresAt - now)
+		table.insert(bannerParts, string.format("ЗАКАТКА: %s (%02d:%02d)", preserveSpec.shortHudLabel, math.floor(remaining / 60), remaining % 60))
+		preserveBuffColor = preserveSpec.jarColor
+	end
+	if #shopParts > 0 then
+		table.insert(bannerParts, "ЧАЙ: " .. table.concat(shopParts, ", "))
+		if not preserveBuffColor then
+			preserveBuffColor = Theme.Colors.Success
+		end
+	end
+	local preserveBuffVisible = #bannerParts > 0
+	local preserveBuffText = table.concat(bannerParts, "  ·  ")
 
 	local collectionCount = #snapshot.plates
 	local maxCollection = ProfileConfig.MAX_COLLECTION_SIZE
@@ -101,8 +129,9 @@ local function refreshHud()
 	local autoRollUnlocked = snapshot.unlocks.autoRoll and snapshot.upgrades.autoRoll >= 1
 	local autoRollSpec = EconomyConfig.AUTO_ROLL_LEVELS[snapshot.upgrades.autoRoll]
 	local baseInterval = if autoRollUnlocked and autoRollSpec then autoRollSpec.intervalSeconds else nil
-	local speedMult = if preserveSpec then preserveSpec.autoRollSpeedMultiplier else 1.0
-	local autoRollIntervalSeconds = if baseInterval then math.max(0.45, baseInterval * speedMult) else nil
+	local preserveSpeedMult = if preserveSpec then preserveSpec.autoRollSpeedMultiplier else 1.0
+	local speedMult = math.max(0.30, (1 - shopSpeed) * preserveSpeedMult)
+	local autoRollIntervalSeconds = if baseInterval then math.max(0.35, baseInterval * speedMult) else nil
 
 	local autoSellUnlocked = snapshot.unlocks.autoSell and snapshot.upgrades.autoSell >= 1
 	local autoSellActive = autoSellUnlocked and snapshot.automation.autoSellEnabled
@@ -131,6 +160,9 @@ local function refreshHud()
 		preserveBuffVisible = preserveBuffVisible,
 		preserveBuffText = preserveBuffText,
 		preserveBuffColor = preserveBuffColor,
+		level = level,
+		xp = xp,
+		xpForNextLevel = xpReq,
 	})
 end
 
@@ -217,11 +249,21 @@ function HudController.init()
 			task.wait(1)
 			local snap = StateController.getSnapshot()
 			local currentNight = BasementConfig.isNightHour(Lighting.ClockTime)
-			local hasActiveBuff = snap
+			local nowSec = os.time()
+			local hasActivePreserve = snap
 				and snap.cellarBuffs
 				and snap.cellarBuffs.activeId
-				and (snap.cellarBuffs.expiresAt or 0) >= os.time() - 1
-			if hasActiveBuff or currentNight ~= lastNightState then
+				and (snap.cellarBuffs.expiresAt or 0) >= nowSec - 1
+			local hasActiveShop = false
+			if snap and snap.activeShopBuffs then
+				for _, b in snap.activeShopBuffs do
+					if (b.expiresAt or 0) >= nowSec - 1 then
+						hasActiveShop = true
+						break
+					end
+				end
+			end
+			if hasActivePreserve or hasActiveShop or currentNight ~= lastNightState then
 				lastNightState = currentNight
 				refreshHud()
 			end
