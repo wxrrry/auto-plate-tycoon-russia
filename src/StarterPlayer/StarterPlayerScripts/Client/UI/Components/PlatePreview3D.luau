@@ -16,6 +16,7 @@ local TypesFolder = Shared:WaitForChild("Types")
 
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
+local PlateRarityConfig = require(ConfigFolder:WaitForChild("PlateRarityConfig") :: ModuleScript)
 local PlateGuiBuilder = require(PlatesFolder:WaitForChild("PlateGuiBuilder") :: ModuleScript)
 local PlateModelBuilder = require(PlatesFolder:WaitForChild("PlateModelBuilder") :: ModuleScript)
 local PlateStyles = require(PlatesFolder:WaitForChild("PlateStyles") :: ModuleScript)
@@ -247,7 +248,7 @@ end
 local PlatePreview3D = {}
 
 local function isRareOrBetter(rarity: string): boolean
-	return rarity == "Rare" or rarity == "Epic" or rarity == "Legendary"
+	return PlateRarityConfig.isRareOrBetter(rarity)
 end
 
 local function createShowcasePart(

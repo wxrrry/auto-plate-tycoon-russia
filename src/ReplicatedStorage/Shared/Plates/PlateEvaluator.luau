@@ -1,8 +1,9 @@
 --!strict
 --[[
-	PlateEvaluator: Deterministic, extensible rule-based rarity evaluator for
-	Russian civilian license plates. Computes rarity strictly from the combination's
-	letter, digit, and pattern traits.
+	PlateEvaluator: Deterministic, strict top-down rule-based rarity evaluator for
+	Russian license plates (GOST R 50577).
+	Evaluation order: Mythic -> Legendary -> Epic -> Rare -> Uncommon -> Common.
+	First matching tier is returned immediately with zero overlap.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,26 +11,26 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TypesFolder = Shared:WaitForChild("Types")
 local ConfigFolder = Shared:WaitForChild("Config")
-local PlatesFolder = Shared:WaitForChild("Plates")
 
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
-local PlateConfig = require(ConfigFolder:WaitForChild("PlateConfig") :: ModuleScript)
-local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
+local PlateRarityConfig = require(ConfigFolder:WaitForChild("PlateRarityConfig") :: ModuleScript)
 
 export type RarityId = GameTypes.RarityId
 
 export type PlateTraits = {
 	tripleLetters: boolean,
-	symmetricLetters: boolean,
-	doubleLetters: boolean,
+	specialSeries: boolean,
+	nativeSpecialRegion: boolean,
+	folkSeries: boolean,
+	ordinaryLetters: boolean,
+	topDigits: boolean,
 	tripleDigits: boolean,
+	firstTen: boolean,
+	roundHundreds: boolean,
 	mirrorDigits: boolean,
 	sequenceDigits: boolean,
-	lowNumber: boolean,
-	iconicNumber: boolean,
-	roundHundreds: boolean,
-	roundTens: boolean,
-	doubleDigits: boolean,
+	regionMatch: boolean,
+	tripleZero: boolean,
 }
 
 export type EvaluationResult = {
@@ -40,70 +41,74 @@ export type EvaluationResult = {
 
 local PlateEvaluator = {}
 
-local function extractTraits(letters: string, digits: string): PlateTraits
-	local chars = PlateFormatter.splitLetters(letters)
-	local l1 = chars[1] or ""
-	local l2 = chars[2] or ""
-	local l3 = chars[3] or ""
+local function extractTraits(letters: string, digits: string, region: string?): PlateTraits
+	local tripleLetters = PlateRarityConfig.isTripleLetters(letters)
+	local specialSeries = PlateRarityConfig.isSpecialSeries(letters)
+	local nativeSpecialRegion = PlateRarityConfig.isNativeSpecialRegion(letters, region)
+	local folkSeries = PlateRarityConfig.isFolkSeries(letters)
+	local ordinaryLetters = (not tripleLetters) and (not specialSeries) and (not folkSeries)
 
-	local d1 = string.sub(digits, 1, 1)
-	local d2 = string.sub(digits, 2, 2)
-	local d3 = string.sub(digits, 3, 3)
-
-	local tripleLetters = (l1 ~= "" and l1 == l2 and l2 == l3)
-	local symmetricLetters = (not tripleLetters) and (l1 ~= "" and l1 == l3)
-	local doubleLetters = (not tripleLetters) and (l1 == l2 or l2 == l3 or l1 == l3)
-
-	local tripleDigits = (d1 ~= "" and d1 == d2 and d2 == d3)
-	local mirrorDigits = (not tripleDigits) and (d1 ~= "" and d1 == d3)
-	local sequenceDigits = PlateConfig.SEQUENTIAL_DIGITS[digits] == true
-
-	local num = tonumber(digits) or 0
-	local lowNumber = (num >= 1 and num <= 9)
-	local iconicNumber = (digits == "001" or digits == "007" or digits == "777")
-	local roundHundreds = (num >= 100 and num % 100 == 0)
-	local roundTens = (num >= 10 and num < 100 and num % 10 == 0)
-	local doubleDigits = (not tripleDigits) and (not lowNumber) and (d1 == d2 or d2 == d3)
+	local topDigits = PlateRarityConfig.isTopDigits(digits)
+	local tripleDigits = PlateRarityConfig.isTripleDigits(digits)
+	local firstTen = PlateRarityConfig.isFirstTen(digits)
+	local roundHundreds = PlateRarityConfig.isRoundHundreds(digits)
+	local mirrorDigits = PlateRarityConfig.isMirror(digits)
+	local sequenceDigits = PlateRarityConfig.isSequence(digits)
+	local regionMatch = PlateRarityConfig.isRegionMatch(digits, region)
+	local tripleZero = (digits == "000")
 
 	return {
 		tripleLetters = tripleLetters,
-		symmetricLetters = symmetricLetters,
-		doubleLetters = doubleLetters,
+		specialSeries = specialSeries,
+		nativeSpecialRegion = nativeSpecialRegion,
+		folkSeries = folkSeries,
+		ordinaryLetters = ordinaryLetters,
+		topDigits = topDigits,
 		tripleDigits = tripleDigits,
+		firstTen = firstTen,
+		roundHundreds = roundHundreds,
 		mirrorDigits = mirrorDigits,
 		sequenceDigits = sequenceDigits,
-		lowNumber = lowNumber,
-		iconicNumber = iconicNumber,
-		roundHundreds = roundHundreds,
-		roundTens = roundTens,
-		doubleDigits = doubleDigits,
+		regionMatch = regionMatch,
+		tripleZero = tripleZero,
 	}
 end
 
 local function collectTraitTags(t: PlateTraits): { string }
 	local tags: { string } = {}
-	if t.tripleLetters then
+
+	if t.specialSeries then
+		if t.nativeSpecialRegion then
+			table.insert(tags, "Спецсерия (родной регион)")
+		else
+			table.insert(tags, "Спецсерия")
+		end
+	elseif t.folkSeries then
+		table.insert(tags, "Народная серия")
+	elseif t.tripleLetters then
 		table.insert(tags, "Три одинаковые буквы")
-	elseif t.symmetricLetters then
-		table.insert(tags, "Симметричные буквы")
-	elseif t.doubleLetters then
-		table.insert(tags, "Парные буквы")
 	end
 
-	if t.tripleDigits then
+	if t.tripleZero and PlateRarityConfig.ALLOW_TRIPLE_ZERO then
+		table.insert(tags, "Нули 000")
+	elseif t.tripleDigits then
 		table.insert(tags, "Три одинаковые цифры")
-	elseif t.mirrorDigits then
-		table.insert(tags, "Зеркальные цифры")
-	elseif t.sequenceDigits then
-		table.insert(tags, "Красивая последовательность")
-	elseif t.lowNumber then
+	elseif t.firstTen then
 		table.insert(tags, "Первая десятка (001–009)")
 	elseif t.roundHundreds then
 		table.insert(tags, "Круглая сотня")
-	elseif t.roundTens then
-		table.insert(tags, "Круглый десяток")
-	elseif t.doubleDigits then
-		table.insert(tags, "Парные цифры")
+	elseif t.mirrorDigits then
+		table.insert(tags, "Зеркальные цифры")
+	elseif t.sequenceDigits then
+		table.insert(tags, "Лесенка")
+	end
+
+	if t.topDigits and (t.specialSeries or t.tripleLetters) then
+		table.insert(tags, "Топовые цифры")
+	end
+
+	if t.regionMatch then
+		table.insert(tags, "Совпадение с регионом")
 	end
 
 	return tags
@@ -111,33 +116,54 @@ end
 
 type RarityRule = {
 	rarity: RarityId,
-	matches: (letters: string, digits: string, t: PlateTraits) -> boolean,
+	matches: (t: PlateTraits) -> boolean,
 }
 
--- Ordered from highest tier to lowest tier; add new rules or adjust predicates cleanly here.
+-- Strict top-down priority: Mythic -> Legendary -> Epic -> Rare -> Uncommon -> Common
 local RARITY_RULES: { RarityRule } = {
 	{
-		rarity = "Legendary",
-		matches = function(letters: string, _digits: string, t: PlateTraits): boolean
-			if t.tripleLetters and (t.tripleDigits or t.iconicNumber) then
+		rarity = "Mythic",
+		matches = function(t: PlateTraits): boolean
+			if PlateRarityConfig.ALLOW_TRIPLE_ZERO and t.tripleZero and (t.specialSeries or t.tripleLetters) then
 				return true
 			end
-			if t.tripleDigits and t.doubleLetters then
-				local chars = PlateFormatter.splitLetters(letters)
-				if chars[1] == chars[3] or chars[2] == chars[3] then
-					return true
-				end
+			if t.tripleLetters and t.tripleDigits and t.regionMatch then
+				return true
+			end
+			if t.specialSeries and t.nativeSpecialRegion and (t.topDigits or t.regionMatch) then
+				return true
+			end
+			return false
+		end,
+	},
+	{
+		rarity = "Legendary",
+		matches = function(t: PlateTraits): boolean
+			if t.tripleLetters and t.tripleDigits then
+				return true
+			end
+			if t.tripleLetters and t.regionMatch then
+				return true
+			end
+			if t.specialSeries and (t.tripleDigits or t.firstTen or t.roundHundreds or t.regionMatch) then
+				return true
 			end
 			return false
 		end,
 	},
 	{
 		rarity = "Epic",
-		matches = function(_letters: string, _digits: string, t: PlateTraits): boolean
-			if t.tripleDigits or t.tripleLetters then
+		matches = function(t: PlateTraits): boolean
+			if t.specialSeries then
 				return true
 			end
-			if t.lowNumber and t.doubleLetters then
+			if t.tripleLetters and (t.firstTen or t.roundHundreds) then
+				return true
+			end
+			if t.ordinaryLetters and t.tripleDigits and t.regionMatch then
+				return true
+			end
+			if t.folkSeries and (t.tripleDigits or t.firstTen or t.regionMatch) then
 				return true
 			end
 			return false
@@ -145,11 +171,14 @@ local RARITY_RULES: { RarityRule } = {
 	},
 	{
 		rarity = "Rare",
-		matches = function(_letters: string, _digits: string, t: PlateTraits): boolean
-			if t.mirrorDigits or t.sequenceDigits or t.lowNumber then
+		matches = function(t: PlateTraits): boolean
+			if t.tripleLetters then
 				return true
 			end
-			if (t.roundHundreds or t.roundTens) and t.doubleLetters then
+			if t.ordinaryLetters and (t.tripleDigits or t.firstTen) then
+				return true
+			end
+			if t.folkSeries then
 				return true
 			end
 			return false
@@ -157,20 +186,23 @@ local RARITY_RULES: { RarityRule } = {
 	},
 	{
 		rarity = "Uncommon",
-		matches = function(_letters: string, _digits: string, t: PlateTraits): boolean
-			return t.roundHundreds or t.roundTens or t.doubleDigits or t.doubleLetters
+		matches = function(t: PlateTraits): boolean
+			if not t.ordinaryLetters then
+				return false
+			end
+			return t.mirrorDigits or t.sequenceDigits or t.roundHundreds or t.regionMatch
 		end,
 	},
 }
 
---- Evaluates the rarity and matched traits of a Russian plate combination.
-function PlateEvaluator.evaluate(letters: string, digits: string, _region: string?): EvaluationResult
-	local traits = extractTraits(letters, digits)
+--- Evaluates the rarity and matched traits of a Russian plate combination top-down.
+function PlateEvaluator.evaluate(letters: string, digits: string, region: string?): EvaluationResult
+	local traits = extractTraits(letters, digits, region)
 	local tags = collectTraitTags(traits)
 
 	local resolvedRarity: RarityId = "Common"
 	for _, rule in RARITY_RULES do
-		if rule.matches(letters, digits, traits) then
+		if rule.matches(traits) then
 			resolvedRarity = rule.rarity
 			break
 		end
@@ -181,6 +213,11 @@ function PlateEvaluator.evaluate(letters: string, digits: string, _region: strin
 		traits = traits,
 		tags = tags,
 	}
+end
+
+--- Convenience helper returning only the resolved RarityId.
+function PlateEvaluator.evaluateRarity(letters: string, digits: string, region: string?): RarityId
+	return PlateEvaluator.evaluate(letters, digits, region).rarity
 end
 
 return table.freeze(PlateEvaluator)

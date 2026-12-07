@@ -16,6 +16,7 @@ local PlatesFolder = Shared:WaitForChild("Plates")
 
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
+local PlateRarityConfig = require(ConfigFolder:WaitForChild("PlateRarityConfig") :: ModuleScript)
 local PlateEvaluator = require(PlatesFolder:WaitForChild("PlateEvaluator") :: ModuleScript)
 local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
 local PlateGuiBuilder = require(PlatesFolder:WaitForChild("PlateGuiBuilder") :: ModuleScript)
@@ -49,7 +50,7 @@ local SUNBURST_PULSE_INFO = TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.Easin
 local PlateCard = {}
 
 local function isRareOrBetter(rarity: string): boolean
-	return rarity == "Rare" or rarity == "Epic" or rarity == "Legendary"
+	return PlateRarityConfig.isRareOrBetter(rarity)
 end
 
 --- Computes local manual sell price and combo trait tags matching EconomyService.
@@ -174,8 +175,9 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 
 	-- Floating 2D sparkle particles for all non-Common plates
 	if plate.rarity ~= "Common" then
-		local sparkCount = if plate.rarity == "Legendary"
-			then 22
+		local sparkCount = if plate.rarity == "Mythic"
+			then 30
+			elseif plate.rarity == "Legendary" then 22
 			elseif plate.rarity == "Epic" then 16
 			elseif plate.rarity == "Rare" then 12
 			else 8

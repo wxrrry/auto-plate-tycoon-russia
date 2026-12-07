@@ -240,7 +240,7 @@ local function sanitizeAutoSellRarities(rawMap: unknown, autoSellLevel: number, 
 		for k, v in rawMap :: { [unknown]: unknown } do
 			if typeof(k) == "string" and typeof(v) == "boolean" and v == true then
 				local raritySpec = EconomyConfig.RARITIES[k]
-				-- Hard safety guard: never allow Epic/Legendary in auto-sell filter
+				-- Hard safety guard: never allow Epic/Legendary/Mythic in auto-sell filter
 				if raritySpec and raritySpec.autoSellAllowed and (autoSellLevel == 0 or levelSpec.allowedRarities[k] == true) then
 					clean[k] = true
 				end

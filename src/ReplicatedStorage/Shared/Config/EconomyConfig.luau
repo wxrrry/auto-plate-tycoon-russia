@@ -54,8 +54,18 @@ local RARITY_ORDER: { string } = {
 	"Rare",
 	"Epic",
 	"Legendary",
+	"Mythic",
 }
 EconomyConfig.RARITY_ORDER = table.freeze(RARITY_ORDER)
+
+EconomyConfig.RARITY_RANK = table.freeze({
+	Common = 1,
+	Uncommon = 2,
+	Rare = 3,
+	Epic = 4,
+	Legendary = 5,
+	Mythic = 6,
+})
 
 local RARITIES: { [string]: RarityEconomySpec } = {
 	Common = table.freeze({
@@ -93,9 +103,17 @@ local RARITIES: { [string]: RarityEconomySpec } = {
 	Legendary = table.freeze({
 		id = "Legendary",
 		displayName = "Легендарный",
-		weight = 0.7,
+		weight = 0.6,
 		sellPrice = 1800,
 		wallIncomePerSecond = 160,
+		autoSellAllowed = false,
+	}),
+	Mythic = table.freeze({
+		id = "Mythic",
+		displayName = "Мифический",
+		weight = 0.1,
+		sellPrice = 6500,
+		wallIncomePerSecond = 500,
 		autoSellAllowed = false,
 	}),
 }

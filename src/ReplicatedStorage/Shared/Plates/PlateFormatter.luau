@@ -9,22 +9,16 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ConfigFolder = Shared:WaitForChild("Config")
 local PlateConfig = require(ConfigFolder:WaitForChild("PlateConfig") :: ModuleScript)
+local PlateRarityConfig = require(ConfigFolder:WaitForChild("PlateRarityConfig") :: ModuleScript)
 
 local PlateFormatter = {}
 
 --- Splits a UTF-8 string into individual characters (safe for 2-byte Cyrillic letters).
 function PlateFormatter.splitLetters(letters: string): { string }
-	local chars: { string } = {}
-	if typeof(letters) ~= "string" or not utf8.len(letters) then
-		return chars
-	end
-	for _, codepoint in utf8.codes(letters) do
-		table.insert(chars, utf8.char(codepoint))
-	end
-	return chars
+	return PlateRarityConfig.splitLetters(letters)
 end
 
---- Validates that letters (3 allowed Cyrillic chars), digits (001..999), and region are valid.
+--- Validates that letters (3 allowed Cyrillic chars), digits (001..999, plus 000 if enabled), and region are valid.
 function PlateFormatter.isValidPlateParts(letters: string, digits: string, region: string): boolean
 	if typeof(letters) ~= "string" or typeof(digits) ~= "string" or typeof(region) ~= "string" then
 		return false
@@ -44,7 +38,16 @@ function PlateFormatter.isValidPlateParts(letters: string, digits: string, regio
 		return false
 	end
 	local num = tonumber(digits)
-	if not num or num < PlateConfig.MIN_DIGITS or num > PlateConfig.MAX_DIGITS then
+	if not num then
+		return false
+	end
+	if digits == "000" then
+		local allowZero = PlateRarityConfig.ALLOW_TRIPLE_ZERO
+			and (PlateRarityConfig.isSpecialSeries(letters) or PlateRarityConfig.isTripleLetters(letters))
+		if not allowZero then
+			return false
+		end
+	elseif num < PlateConfig.MIN_DIGITS or num > PlateConfig.MAX_DIGITS then
 		return false
 	end
 

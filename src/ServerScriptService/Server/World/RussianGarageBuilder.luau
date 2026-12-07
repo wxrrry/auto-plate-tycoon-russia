@@ -1423,7 +1423,7 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 	local samplePlates = {
 		{ Letters = "ААА", Digits = "777", Region = "77", Rarity = "Legendary" },
 		{ Letters = "ООО", Digits = "001", Region = "97", Rarity = "Epic" },
-		{ Letters = "СРМ", Digits = "020", Region = "177", Rarity = "Rare" },
+		{ Letters = "СРМ", Digits = "007", Region = "177", Rarity = "Rare" },
 	}
 
 	local rightRackX = OUTER_WIDTH / 2 - WALL_THICKNESS - 0.85 -- +13.15 against right wall

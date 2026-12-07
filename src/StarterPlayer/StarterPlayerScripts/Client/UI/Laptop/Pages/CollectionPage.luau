@@ -51,13 +51,7 @@ export type CollectionCallbacks = {
 	onRemoveFromGarage: (plateId: string) -> (),
 }
 
-local RARITY_RANK: { [string]: number } = {
-	Common = 1,
-	Uncommon = 2,
-	Rare = 3,
-	Epic = 4,
-	Legendary = 5,
-}
+local RARITY_RANK = EconomyConfig.RARITY_RANK
 
 local FILTER_ITEMS: { { id: string, label: string } } = {
 	{ id = "All", label = "Все" },
@@ -66,6 +60,7 @@ local FILTER_ITEMS: { { id: string, label: string } } = {
 	{ id = "Rare", label = "Редкие" },
 	{ id = "Epic", label = "Эпич." },
 	{ id = "Legendary", label = "Легенд." },
+	{ id = "Mythic", label = "Мифич." },
 }
 
 local SORT_ITEMS: { { id: SortMode, label: string } } = {
