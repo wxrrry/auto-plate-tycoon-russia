@@ -2755,11 +2755,11 @@ local function buildRoofChimneyAndCarAnchor(model: Model, origin: Vector3)
 	smoke.Acceleration = Vector3.new(0.7, 0.35, 0.25)
 	smoke.Parent = cap
 
-	-- Clean parking anchor beside the front apron (clear of gates & player spawn) for the owner's 3D showcase car
+	-- Clean parking anchor on the left side of the apron (-10.5), keeping both gates (0) and OwnerPortrait (+11.75) 100% unobstructed
 	BuildUtils.createPart({
 		Name = "OwnerCarAnchor",
 		Size = Vector3.new(1, 0.2, 1),
-		CFrame = CFrame.new(origin + Vector3.new(9.6, 0.16, OUTER_DEPTH / 2 + 5.8)) * CFrame.Angles(0, math.rad(-14), 0),
+		CFrame = CFrame.new(origin + Vector3.new(-10.5, 0.16, OUTER_DEPTH / 2 + 6.4)) * CFrame.Angles(0, math.rad(14), 0),
 		Transparency = 1,
 		CanCollide = false,
 		CastShadow = false,

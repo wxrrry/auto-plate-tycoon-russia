@@ -2643,14 +2643,15 @@ local function buildSatelliteCooperative(
 	end
 	barrierModel.Parent = barriersFolder
 
-	-- Themed street lamps with real PointLights + overhead festive street garlands across the avenue
-	for _, xLamp in { -56, -16, 24, 60 } do
+	-- Themed street lamps placed strictly in the clear alleys between garages ({ -64.5, -32, 0, 32, 64.5 })
+	-- so no pole ever blocks a garage gate, number plate, or owner portrait!
+	for _, xLamp in { -64.5, -32, 0, 32, 64.5 } do
 		for _, zSign in { -1, 1 } do
 			BuildUtils.createVerticalCylinder(
 				"SatLampPole",
 				0.22,
 				14.0,
-				Vector3.new(xLamp, 7.0, zCenter + zSign * 14.5),
+				Vector3.new(xLamp, 7.0, zCenter + zSign * 15.2),
 				theme.lampPoleColor,
 				Enum.Material.Metal,
 				satFolder
@@ -2658,7 +2659,7 @@ local function buildSatelliteCooperative(
 			local head = BuildUtils.createPart({
 				Name = "SatLampHead",
 				Size = Vector3.new(1.15, 0.24, 0.68),
-				Position = Vector3.new(xLamp, 13.8, zCenter + zSign * 13.2),
+				Position = Vector3.new(xLamp, 13.8, zCenter + zSign * 13.8),
 				Color = theme.lampGlowColor,
 				Material = Enum.Material.Neon,
 				CanCollide = false,
@@ -2677,7 +2678,7 @@ local function buildSatelliteCooperative(
 		local bulbCount = 9
 		for b = 1, bulbCount do
 			local frac = b / (bulbCount + 1)
-			local zBulb = (zCenter - 14.0) + frac * 28.0
+			local zBulb = (zCenter - 14.5) + frac * 29.0
 			local sag = math.sin(frac * math.pi) * 1.65
 			local bulbCol = if b % 2 == 1 then theme.treeOrnamentColor else theme.lampGlowColor
 			BuildUtils.createBall({
@@ -2693,10 +2694,10 @@ local function buildSatelliteCooperative(
 		end
 	end
 
-	-- Unique themed street decor for each outer cooperative
+	-- Unique themed street decor placed strictly in clear entrance/plaza/alley zones (zero garage overlap!)
 	if theme.styleKind == "Motor" then
-		-- 1. Red-and-gold Tire Inflation Station ("ПОДКАЧКА ШИН") near entrance (clear of garage edge X=-62)
-		local airPos = Vector3.new(-67.5, 0.15, zCenter + 15.2)
+		-- 1. Red-and-gold Tire Inflation Station ("ПОДКАЧКА ШИН") in west entrance bay (X = -69.5, clear of garage edge X=-63)
+		local airPos = Vector3.new(-69.5, 0.15, zCenter + 15.2)
 		BuildUtils.createPart({
 			Name = "AirStationBody",
 			Size = Vector3.new(2.2, 4.4, 1.4),
@@ -2723,14 +2724,17 @@ local function buildSatelliteCooperative(
 			Vector2.new(260, 72)
 		)
 
-		-- 2. Industrial red/amber oil drums & racing tire stacks along the boulevard
-		for _, xCluster in { -32, 8 } do
+		-- 2. Industrial red/amber oil drums & racing tire stacks in clear west & east end zones (outside [-63..+63])
+		for _, cluster in {
+			{ X = -70.5, Z = zCenter + 11.4 },
+			{ X = 67.0, Z = zCenter + 14.0 },
+		} do
 			for bIdx = 0, 1 do
 				BuildUtils.createVerticalCylinder(
 					"MotorOilDrum",
-					0.85,
+					0.82,
 					2.4,
-					Vector3.new(xCluster + bIdx * 1.9, 1.35, zCenter + 15.6),
+					Vector3.new(cluster.X + bIdx * 1.85, 1.35, cluster.Z),
 					if bIdx == 0 then Color3.fromRGB(176, 46, 42) else Color3.fromRGB(224, 168, 42),
 					Enum.Material.Metal,
 					satFolder
@@ -2739,9 +2743,9 @@ local function buildSatelliteCooperative(
 			for tIdx = 0, 2 do
 				BuildUtils.createVerticalCylinder(
 					"MotorTireStack",
-					1.05,
+					1.0,
 					0.62,
-					Vector3.new(xCluster + 3.9, 0.46 + tIdx * 0.62, zCenter + 15.6),
+					Vector3.new(cluster.X + 3.7, 0.46 + tIdx * 0.62, cluster.Z),
 					Color3.fromRGB(28, 30, 34),
 					Enum.Material.Rubber,
 					satFolder
@@ -2749,24 +2753,24 @@ local function buildSatelliteCooperative(
 			end
 		end
 
-		-- 3. Parked vintage crimson coupe with authentic 3D Russian plate
+		-- 3. Parked vintage crimson coupe centered on the middle alley (X = 0, clear of all garage gates & portraits)
 		buildParkedCar(
 			satFolder,
 			"MotorShowCar",
-			Vector3.new(-38, 0.15, zCenter + 11.4),
+			Vector3.new(0, 0.15, zCenter + 10.6),
 			math.rad(90),
 			Color3.fromRGB(158, 38, 38),
 			"МОР",
 			"530",
 			"77",
-			0.92
+			0.78
 		)
 	else
-		-- 1. Cozy Arctic Tea Pavilion ("ЧАЙНАЯ «ПОЛЯРНИК»") clear of garage edge X=-62
-		local teaPos = Vector3.new(-69.5, 0.15, zCenter + 15.2)
+		-- 1. Cozy Arctic Tea Pavilion ("ЧАЙНАЯ «ПОЛЯРНИК»") in west entrance bay (X = -70.2, clear of garage edge X=-63)
+		local teaPos = Vector3.new(-70.2, 0.15, zCenter + 15.2)
 		BuildUtils.createPart({
 			Name = "TeaPavilionBody",
-			Size = Vector3.new(6.8, 5.2, 4.4),
+			Size = Vector3.new(6.6, 5.2, 4.4),
 			Position = teaPos + Vector3.new(0, 2.6, 0),
 			Color = Color3.fromRGB(92, 66, 46),
 			Material = Enum.Material.Wood,
@@ -2774,7 +2778,7 @@ local function buildSatelliteCooperative(
 		})
 		BuildUtils.createPart({
 			Name = "TeaPavilionRoof",
-			Size = Vector3.new(7.8, 0.55, 5.4),
+			Size = Vector3.new(7.4, 0.55, 5.2),
 			Position = teaPos + Vector3.new(0, 5.45, 0),
 			Color = Color3.fromRGB(214, 226, 240),
 			Material = Enum.Material.Snow,
@@ -2791,7 +2795,7 @@ local function buildSatelliteCooperative(
 		})
 		local teaSign = BuildUtils.createPart({
 			Name = "TeaPavilionSign",
-			Size = Vector3.new(6.2, 1.0, 0.2),
+			Size = Vector3.new(6.0, 1.0, 0.2),
 			Position = teaPos + Vector3.new(0, 4.75, -2.28),
 			Color = Color3.fromRGB(22, 68, 96),
 			Material = Enum.Material.Metal,
@@ -2807,12 +2811,12 @@ local function buildSatelliteCooperative(
 			Vector2.new(440, 72)
 		)
 
-		-- 2. Glowing ice crystal bollards flanking the polar boulevard
-		for _, xIce in { -34, 0, 34 } do
+		-- 2. Glowing ice crystal bollards strictly centered in the 3 clear alleys ({ -32, 0, +32 })
+		for _, xIce in { -32, 0, 32 } do
 			BuildUtils.createPart({
 				Name = "PolarIceCrystal",
-				Size = Vector3.new(1.1, 3.2, 1.1),
-				CFrame = CFrame.new(Vector3.new(xIce, 1.75, zCenter + 15.6)) * CFrame.Angles(0, math.rad(45), 0),
+				Size = Vector3.new(0.95, 3.0, 0.95),
+				CFrame = CFrame.new(Vector3.new(xIce, 1.65, zCenter + 16.6)) * CFrame.Angles(0, math.rad(45), 0),
 				Color = Color3.fromRGB(142, 226, 255),
 				Material = Enum.Material.Ice,
 				Transparency = 0.22,
@@ -2820,8 +2824,8 @@ local function buildSatelliteCooperative(
 			})
 			BuildUtils.createPart({
 				Name = "PolarIceCore",
-				Size = Vector3.new(0.45, 2.5, 0.45),
-				Position = Vector3.new(xIce, 1.65, zCenter + 15.6),
+				Size = Vector3.new(0.4, 2.3, 0.4),
+				Position = Vector3.new(xIce, 1.55, zCenter + 16.6),
 				Color = Color3.fromRGB(168, 238, 255),
 				Material = Enum.Material.Neon,
 				CanCollide = false,
@@ -2830,7 +2834,7 @@ local function buildSatelliteCooperative(
 			})
 		end
 
-		-- 3. Illuminated Ice Archway framing the polar tree & snowman plaza
+		-- 3. Illuminated Ice Archway framing the polar tree & snowman plaza (center of avenue, clear of garages)
 		for _, zArch in { -5.2, 5.2 } do
 			BuildUtils.createPart({
 				Name = "PolarIceArchPillar",
@@ -2853,26 +2857,26 @@ local function buildSatelliteCooperative(
 			Parent = satFolder,
 		})
 
-		-- 4. Parked white winter car with authentic 3D Russian plate
+		-- 4. Parked white winter car centered on the middle alley (X = 0, clear of all garage gates & portraits)
 		buildParkedCar(
 			satFolder,
 			"PolarShowCar",
-			Vector3.new(-38, 0.15, zCenter + 11.4),
+			Vector3.new(0, 0.15, zCenter + 10.6),
 			math.rad(90),
 			Color3.fromRGB(224, 230, 238),
 			"СЕВ",
 			"610",
 			"77",
-			0.95
+			0.78
 		)
 	end
 
-	-- Themed courtyard benches flanking the inner avenue
-	for _, xBench in { -34, 34 } do
+	-- Themed courtyard benches placed around the east festive tree plaza (completely clear of all garage facades!)
+	for _, zBenchSign in { -1, 1 } do
 		BuildUtils.createPart({
 			Name = "SatBenchSeat",
 			Size = Vector3.new(4.2, 0.24, 1.3),
-			Position = Vector3.new(xBench, 1.2, zCenter - 15.6),
+			Position = Vector3.new(54, 1.2, zCenter + zBenchSign * 7.2),
 			Color = theme.boothRoofColor,
 			Material = Enum.Material.Wood,
 			Parent = satFolder,
@@ -2880,7 +2884,7 @@ local function buildSatelliteCooperative(
 		BuildUtils.createPart({
 			Name = "SatBenchBack",
 			Size = Vector3.new(4.2, 1.1, 0.2),
-			Position = Vector3.new(xBench, 1.85, zCenter - 16.2),
+			Position = Vector3.new(54, 1.85, zCenter + zBenchSign * 7.8),
 			Color = theme.boothRoofColor,
 			Material = Enum.Material.Wood,
 			Parent = satFolder,
