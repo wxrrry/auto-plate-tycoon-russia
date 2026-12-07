@@ -78,10 +78,10 @@ local function formatRubles(n: number): string
 	return `{formatted} ₽`
 end
 
---- Builds the 3D Server Leaderboard stand ("ТОП КОЛЛЕКЦИОНЕРОВ ГСК") on the clear central north sidewalk.
+--- Builds the 3D Server Leaderboard stand ("ТОП КОЛЛЕКЦИОНЕРОВ ГСК") on the clear north sidewalk at X = -32 (between boxes 45 and 46).
 local function buildLeaderboardStand(parent: Instance)
 	local folder = BuildUtils.getOrCreateFolder(parent, "ServerLeaderboardStand")
-	local basePos = Vector3.new(0, 0.15, -16.8)
+	local basePos = Vector3.new(-32, 0.15, -16.8)
 
 	-- Steel support legs
 	for _, xOff in { -4.4, 4.4 } do
