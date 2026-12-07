@@ -899,7 +899,7 @@ local function buildStreetProps(parent: Instance)
 			light.Color = Color3.fromRGB(255, 218, 160)
 			light.Brightness = 2.15
 			light.Range = 48
-			light.Shadows = false
+			light.Shadows = true
 			light.Parent = lamp
 		end
 	end
@@ -1746,7 +1746,7 @@ local function buildNewYearTreePlaza(parent: Instance)
 	treeGlow.Color = Color3.fromRGB(255, 206, 128)
 	treeGlow.Brightness = 2.8
 	treeGlow.Range = 50
-	treeGlow.Shadows = false
+	treeGlow.Shadows = true
 	treeGlow.Parent = starCore
 
 	-- Wrapped colorful gift boxes under the tree
