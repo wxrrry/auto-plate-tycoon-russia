@@ -2291,6 +2291,137 @@ local function buildFlyingNewYearSkyObjects(parent: Instance)
 		})
 	end
 
+	-- Sky decorations over ГСК №2 «КРАСНЫЙ МОТОР» (Z = -132): warm crimson & golden sky lanterns + stars
+	local motorSkySpecs = {
+		{ Pos = Vector3.new(-42, 46, -132), Color = Color3.fromRGB(255, 112, 68), Phase = 0.4, Kind = "Lantern" },
+		{ Pos = Vector3.new(-8, 52, -148), Color = Color3.fromRGB(255, 198, 72), Phase = 1.6, Kind = "Star" },
+		{ Pos = Vector3.new(26, 48, -118), Color = Color3.fromRGB(255, 92, 64), Phase = 2.8, Kind = "Lantern" },
+		{ Pos = Vector3.new(52, 54, -136), Color = Color3.fromRGB(255, 214, 96), Phase = 3.9, Kind = "Star" },
+		{ Pos = Vector3.new(-28, 56, -114), Color = Color3.fromRGB(255, 168, 54), Phase = 5.1, Kind = "Lantern" },
+		{ Pos = Vector3.new(12, 60, -132), Color = Color3.fromRGB(255, 226, 128), Phase = 0.9, Kind = "Star" },
+	}
+	for idx, cfg in motorSkySpecs do
+		local obj = Instance.new("Model")
+		obj.Name = string.format("MotorSky_%d", idx)
+		obj.Parent = skyFolder
+		if cfg.Kind == "Lantern" then
+			local body = addSkyPart({
+				Name = "LanternBody",
+				Size = Vector3.new(2.2, 3.0, 2.2),
+				Position = cfg.Pos,
+				Color = cfg.Color,
+				Material = Enum.Material.Neon,
+				Transparency = 0.1,
+			}, obj)
+			obj.PrimaryPart = body
+			addSkyPart({
+				Name = "LanternRim",
+				Size = Vector3.new(2.4, 0.32, 2.4),
+				Position = cfg.Pos + Vector3.new(0, 1.55, 0),
+				Color = Color3.fromRGB(245, 190, 48),
+				Material = Enum.Material.Metal,
+			}, obj)
+		else
+			local core = addSkyPart({
+				Name = "StarCore",
+				Size = Vector3.new(1.1, 1.1, 1.1),
+				Position = cfg.Pos,
+				Color = cfg.Color,
+				Material = Enum.Material.Neon,
+			}, obj)
+			obj.PrimaryPart = core
+			for _, rayAngle in { CFrame.Angles(0, 0, 0), CFrame.Angles(0, 0, math.rad(90)), CFrame.Angles(0, math.rad(90), 0) } do
+				addSkyPart({
+					Name = "StarRay",
+					Size = Vector3.new(0.32, 4.2, 0.32),
+					CFrame = CFrame.new(cfg.Pos) * rayAngle,
+					Color = cfg.Color,
+					Material = Enum.Material.Neon,
+				}, obj)
+			end
+		end
+		table.insert(floaters, {
+			Model = obj,
+			BasePos = cfg.Pos,
+			DriftRadius = Vector2.new(3.6, 3.2),
+			Speed = 0.22,
+			Phase = cfg.Phase,
+			SpinSpeed = 0.55,
+		})
+	end
+
+	-- Sky decorations over ГСК №3 «ПОЛЯРНЫЙ» (Z = +132): Aurora Borealis ribbons + icy-cyan stars
+	local auroraSpecs = {
+		{ Pos = Vector3.new(-10, 74, 122), Size = Vector3.new(118, 9.5, 1.6), RotY = math.rad(10), Color = Color3.fromRGB(64, 238, 192), Phase = 0.3 },
+		{ Pos = Vector3.new(8, 82, 138), Size = Vector3.new(126, 10.5, 1.6), RotY = math.rad(-8), Color = Color3.fromRGB(78, 196, 255), Phase = 1.9 },
+		{ Pos = Vector3.new(-4, 89, 148), Size = Vector3.new(104, 8.0, 1.6), RotY = math.rad(5), Color = Color3.fromRGB(154, 118, 255), Phase = 3.4 },
+	}
+	for idx, a in auroraSpecs do
+		local ribbon = Instance.new("Model")
+		ribbon.Name = string.format("PolarAurora_%d", idx)
+		ribbon.Parent = skyFolder
+		local band = addSkyPart({
+			Name = "AuroraBand",
+			Size = a.Size,
+			CFrame = CFrame.new(a.Pos) * CFrame.Angles(math.rad(12), a.RotY, 0),
+			Color = a.Color,
+			Material = Enum.Material.Neon,
+			Transparency = 0.58,
+		}, ribbon)
+		ribbon.PrimaryPart = band
+		table.insert(floaters, {
+			Model = ribbon,
+			BasePos = a.Pos,
+			DriftRadius = Vector2.new(5.0, 2.5),
+			Speed = 0.12,
+			Phase = a.Phase,
+			SpinSpeed = 0.04,
+		})
+	end
+
+	local polarStarSpecs = {
+		{ Pos = Vector3.new(-46, 48, 128), Color = Color3.fromRGB(142, 232, 255), Phase = 0.7 },
+		{ Pos = Vector3.new(-12, 54, 146), Color = Color3.fromRGB(186, 244, 255), Phase = 2.1 },
+		{ Pos = Vector3.new(22, 50, 118), Color = Color3.fromRGB(98, 238, 212), Phase = 3.5 },
+		{ Pos = Vector3.new(54, 56, 136), Color = Color3.fromRGB(172, 218, 255), Phase = 4.8 },
+		{ Pos = Vector3.new(4, 58, 132), Color = Color3.fromRGB(220, 246, 255), Phase = 1.3 },
+	}
+	for idx, cfg in polarStarSpecs do
+		local star = Instance.new("Model")
+		star.Name = string.format("PolarSkyStar_%d", idx)
+		star.Parent = skyFolder
+		local core = addSkyPart({
+			Name = "StarCore",
+			Size = Vector3.new(1.0, 1.0, 1.0),
+			Position = cfg.Pos,
+			Color = cfg.Color,
+			Material = Enum.Material.Neon,
+		}, star)
+		star.PrimaryPart = core
+		for _, rayAngle in {
+			CFrame.Angles(0, 0, 0),
+			CFrame.Angles(0, 0, math.rad(90)),
+			CFrame.Angles(0, math.rad(90), 0),
+			CFrame.Angles(math.rad(45), 0, math.rad(45)),
+		} do
+			addSkyPart({
+				Name = "StarRay",
+				Size = Vector3.new(0.28, 4.0, 0.28),
+				CFrame = CFrame.new(cfg.Pos) * rayAngle,
+				Color = cfg.Color,
+				Material = Enum.Material.Neon,
+			}, star)
+		end
+		table.insert(floaters, {
+			Model = star,
+			BasePos = cfg.Pos,
+			DriftRadius = Vector2.new(3.4, 3.4),
+			Speed = 0.19,
+			Phase = cfg.Phase,
+			SpinSpeed = 0.65,
+		})
+	end
+
 	local startTime = os.clock()
 	skyAnimConnection = RunService.Heartbeat:Connect(function()
 		if not skyFolder.Parent or not sleighModel.Parent then
@@ -2331,6 +2462,7 @@ local function buildFlyingNewYearSkyObjects(parent: Instance)
 end
 
 type SatelliteCoopTheme = {
+	styleKind: "Motor" | "Polar",
 	title: string,
 	archColor: Color3,
 	signBg: Color3,
@@ -2511,7 +2643,7 @@ local function buildSatelliteCooperative(
 	end
 	barrierModel.Parent = barriersFolder
 
-	-- Themed street lamps along the satellite cooperative central street
+	-- Themed street lamps with real PointLights + overhead festive street garlands across the avenue
 	for _, xLamp in { -56, -16, 24, 60 } do
 		for _, zSign in { -1, 1 } do
 			BuildUtils.createVerticalCylinder(
@@ -2523,7 +2655,7 @@ local function buildSatelliteCooperative(
 				Enum.Material.Metal,
 				satFolder
 			)
-			BuildUtils.createPart({
+			local head = BuildUtils.createPart({
 				Name = "SatLampHead",
 				Size = Vector3.new(1.15, 0.24, 0.68),
 				Position = Vector3.new(xLamp, 13.8, zCenter + zSign * 13.2),
@@ -2533,7 +2665,206 @@ local function buildSatelliteCooperative(
 				CastShadow = false,
 				Parent = satFolder,
 			})
+			local light = Instance.new("PointLight")
+			light.Color = theme.lampGlowColor
+			light.Brightness = 1.85
+			light.Range = 40
+			light.Shadows = false
+			light.Parent = head
 		end
+
+		-- Overhead sagging festive garland strung between opposite street lamps
+		local bulbCount = 9
+		for b = 1, bulbCount do
+			local frac = b / (bulbCount + 1)
+			local zBulb = (zCenter - 14.0) + frac * 28.0
+			local sag = math.sin(frac * math.pi) * 1.65
+			local bulbCol = if b % 2 == 1 then theme.treeOrnamentColor else theme.lampGlowColor
+			BuildUtils.createBall({
+				Name = "SatStreetGarlandBulb",
+				Size = Vector3.new(0.42, 0.42, 0.42),
+				Position = Vector3.new(xLamp, 13.4 - sag, zBulb),
+				Color = bulbCol,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CastShadow = false,
+				Parent = satFolder,
+			})
+		end
+	end
+
+	-- Unique themed street decor for each outer cooperative
+	if theme.styleKind == "Motor" then
+		-- 1. Red-and-gold Tire Inflation Station ("ПОДКАЧКА ШИН") near entrance
+		local airPos = Vector3.new(-62, 0.15, zCenter + 15.2)
+		BuildUtils.createPart({
+			Name = "AirStationBody",
+			Size = Vector3.new(2.2, 4.4, 1.4),
+			Position = airPos + Vector3.new(0, 2.2, 0),
+			Color = Color3.fromRGB(168, 42, 40),
+			Material = Enum.Material.Metal,
+			Parent = satFolder,
+		})
+		local airSign = BuildUtils.createPart({
+			Name = "AirStationSign",
+			Size = Vector3.new(2.4, 0.85, 0.2),
+			Position = airPos + Vector3.new(0, 4.85, -0.55),
+			Color = Color3.fromRGB(32, 36, 44),
+			Material = Enum.Material.Metal,
+			Parent = satFolder,
+		})
+		BuildUtils.attachSignGui(
+			airSign,
+			Enum.NormalId.Front,
+			"ПОДКАЧКА ШИН",
+			Color3.fromRGB(134, 34, 34),
+			Color3.fromRGB(255, 224, 112),
+			nil,
+			Vector2.new(260, 72)
+		)
+
+		-- 2. Industrial red/amber oil drums & racing tire stacks along the boulevard
+		for _, xCluster in { -32, 8 } do
+			for bIdx = 0, 1 do
+				BuildUtils.createVerticalCylinder(
+					"MotorOilDrum",
+					0.85,
+					2.4,
+					Vector3.new(xCluster + bIdx * 1.9, 1.35, zCenter + 15.6),
+					if bIdx == 0 then Color3.fromRGB(176, 46, 42) else Color3.fromRGB(224, 168, 42),
+					Enum.Material.Metal,
+					satFolder
+				)
+			end
+			for tIdx = 0, 2 do
+				BuildUtils.createVerticalCylinder(
+					"MotorTireStack",
+					1.05,
+					0.62,
+					Vector3.new(xCluster + 3.9, 0.46 + tIdx * 0.62, zCenter + 15.6),
+					Color3.fromRGB(28, 30, 34),
+					Enum.Material.Rubber,
+					satFolder
+				)
+			end
+		end
+
+		-- 3. Parked vintage crimson coupe with authentic 3D Russian plate
+		buildParkedCar(
+			satFolder,
+			"MotorShowCar",
+			Vector3.new(-38, 0.15, zCenter + 11.4),
+			math.rad(90),
+			Color3.fromRGB(158, 38, 38),
+			"МОР",
+			"530",
+			"77",
+			0.92
+		)
+	else
+		-- 1. Cozy Arctic Tea Pavilion ("ЧАЙНАЯ «ПОЛЯРНИК»") with glowing warm window
+		local teaPos = Vector3.new(-58, 0.15, zCenter + 15.6)
+		BuildUtils.createPart({
+			Name = "TeaPavilionBody",
+			Size = Vector3.new(6.8, 5.2, 4.4),
+			Position = teaPos + Vector3.new(0, 2.6, 0),
+			Color = Color3.fromRGB(92, 66, 46),
+			Material = Enum.Material.Wood,
+			Parent = satFolder,
+		})
+		BuildUtils.createPart({
+			Name = "TeaPavilionRoof",
+			Size = Vector3.new(7.8, 0.55, 5.4),
+			Position = teaPos + Vector3.new(0, 5.45, 0),
+			Color = Color3.fromRGB(214, 226, 240),
+			Material = Enum.Material.Snow,
+			Parent = satFolder,
+		})
+		BuildUtils.createPart({
+			Name = "TeaPavilionWindow",
+			Size = Vector3.new(3.4, 2.0, 0.2),
+			Position = teaPos + Vector3.new(0, 2.9, -2.22),
+			Color = Color3.fromRGB(255, 224, 154),
+			Material = Enum.Material.Neon,
+			CastShadow = false,
+			Parent = satFolder,
+		})
+		local teaSign = BuildUtils.createPart({
+			Name = "TeaPavilionSign",
+			Size = Vector3.new(6.2, 1.0, 0.2),
+			Position = teaPos + Vector3.new(0, 4.75, -2.28),
+			Color = Color3.fromRGB(22, 68, 96),
+			Material = Enum.Material.Metal,
+			Parent = satFolder,
+		})
+		BuildUtils.attachSignGui(
+			teaSign,
+			Enum.NormalId.Front,
+			"ЧАЙНАЯ «ПОЛЯРНИК»  ·  ГОРЯЧИЙ ЧАЙ",
+			Color3.fromRGB(20, 64, 92),
+			Color3.fromRGB(238, 246, 255),
+			Color3.fromRGB(168, 224, 248),
+			Vector2.new(440, 72)
+		)
+
+		-- 2. Glowing ice crystal bollards flanking the polar boulevard
+		for _, xIce in { -34, 0, 34 } do
+			BuildUtils.createPart({
+				Name = "PolarIceCrystal",
+				Size = Vector3.new(1.1, 3.2, 1.1),
+				CFrame = CFrame.new(Vector3.new(xIce, 1.75, zCenter + 15.6)) * CFrame.Angles(0, math.rad(45), 0),
+				Color = Color3.fromRGB(142, 226, 255),
+				Material = Enum.Material.Ice,
+				Transparency = 0.22,
+				Parent = satFolder,
+			})
+			BuildUtils.createPart({
+				Name = "PolarIceCore",
+				Size = Vector3.new(0.45, 2.5, 0.45),
+				Position = Vector3.new(xIce, 1.65, zCenter + 15.6),
+				Color = Color3.fromRGB(168, 238, 255),
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CastShadow = false,
+				Parent = satFolder,
+			})
+		end
+
+		-- 3. Illuminated Ice Archway framing the polar tree & snowman plaza
+		for _, zArch in { -5.2, 5.2 } do
+			BuildUtils.createPart({
+				Name = "PolarIceArchPillar",
+				Size = Vector3.new(1.3, 8.2, 1.3),
+				Position = Vector3.new(46, 4.25, zCenter + zArch),
+				Color = Color3.fromRGB(158, 228, 252),
+				Material = Enum.Material.Ice,
+				Transparency = 0.2,
+				Parent = satFolder,
+			})
+		end
+		BuildUtils.createPart({
+			Name = "PolarIceArchTop",
+			Size = Vector3.new(1.5, 1.2, 12.2),
+			Position = Vector3.new(46, 8.6, zCenter),
+			Color = Color3.fromRGB(178, 236, 255),
+			Material = Enum.Material.Neon,
+			Transparency = 0.25,
+			CastShadow = false,
+			Parent = satFolder,
+		})
+
+		-- 4. Parked white winter car with authentic 3D Russian plate
+		buildParkedCar(
+			satFolder,
+			"PolarShowCar",
+			Vector3.new(-38, 0.15, zCenter + 11.4),
+			math.rad(90),
+			Color3.fromRGB(224, 230, 238),
+			"СЕВ",
+			"610",
+			"77",
+			0.95
+		)
 	end
 
 	-- Themed courtyard benches flanking the inner avenue
@@ -2707,6 +3038,7 @@ function CooperativeBuilder.build(parent: Instance?): { Model }
 
 	-- Cooperative 2 (North, Z = -132): ГСК №2 «КРАСНЫЙ МОТОР» (Industrial crimson & amber theme)
 	buildSatelliteCooperative(coopFolder, -132, 2, {
+		styleKind = "Motor",
 		title = "ГСК «КРАСНЫЙ МОТОР»  ·  БОКСЫ 53–60",
 		archColor = Color3.fromRGB(134, 42, 42),
 		signBg = Color3.fromRGB(112, 30, 32),
@@ -2733,6 +3065,7 @@ function CooperativeBuilder.build(parent: Instance?): { Model }
 
 	-- Cooperative 3 (South, Z = +132): ГСК №3 «ПОЛЯРНЫЙ» (Arctic teal & ice-blue theme)
 	buildSatelliteCooperative(coopFolder, 132, 3, {
+		styleKind = "Polar",
 		title = "ГСК «ПОЛЯРНЫЙ»  ·  БОКСЫ 61–68",
 		archColor = Color3.fromRGB(32, 92, 116),
 		signBg = Color3.fromRGB(20, 68, 96),

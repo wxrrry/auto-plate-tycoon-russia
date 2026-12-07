@@ -268,8 +268,8 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 		})
 	end
 
-	-- Outer highway street lamps along the entire connecting corridor
-	for zPos = -210, 210, 42 do
+	-- Outer highway street lamps along the entire connecting corridor (both sides with real PointLights!)
+	for zPos = -210, 210, 28 do
 		BuildUtils.createVerticalCylinder(
 			"OuterLampPole",
 			0.26,
@@ -287,15 +287,59 @@ function CityAndNatureBuilder.buildCitySkyline(parent: Instance)
 			Material = Enum.Material.Metal,
 			Parent = bgFolder,
 		})
-		BuildUtils.createPart({
+		local head = BuildUtils.createPart({
 			Name = "OuterLampHead",
 			Size = Vector3.new(1.5, 0.25, 0.8),
 			Position = Vector3.new(-112.8, 17.6, zPos),
-			Color = Color3.fromRGB(255, 224, 170),
+			Color = Color3.fromRGB(255, 228, 174),
 			Material = Enum.Material.Neon,
 			CastShadow = false,
 			Parent = bgFolder,
 		})
+		local lampLight = Instance.new("PointLight")
+		lampLight.Name = "HighwayLampLight"
+		lampLight.Color = Color3.fromRGB(255, 224, 168)
+		lampLight.Brightness = 2.4
+		lampLight.Range = 48
+		lampLight.Shadows = false
+		lampLight.Parent = head
+	end
+
+	-- East-side connecting road lamps (placed cleanly between all 3 ГСК driveway openings)
+	for _, zPos in { -196, -168, -96, -66, -36, 36, 66, 96, 168, 196 } do
+		BuildUtils.createVerticalCylinder(
+			"OuterLampPole_East",
+			0.24,
+			16.5,
+			Vector3.new(-87.6, 8.25, zPos),
+			DARK_STEEL_COLOR,
+			Enum.Material.Metal,
+			bgFolder
+		)
+		BuildUtils.createPart({
+			Name = "OuterLampArm_East",
+			Size = Vector3.new(3.8, 0.26, 0.26),
+			Position = Vector3.new(-89.3, 16.3, zPos),
+			Color = DARK_STEEL_COLOR,
+			Material = Enum.Material.Metal,
+			Parent = bgFolder,
+		})
+		local headEast = BuildUtils.createPart({
+			Name = "OuterLampHead_East",
+			Size = Vector3.new(1.4, 0.24, 0.75),
+			Position = Vector3.new(-91.0, 16.1, zPos),
+			Color = Color3.fromRGB(255, 232, 184),
+			Material = Enum.Material.Neon,
+			CastShadow = false,
+			Parent = bgFolder,
+		})
+		local eastLight = Instance.new("PointLight")
+		eastLight.Name = "HighwayEastLampLight"
+		eastLight.Color = Color3.fromRGB(255, 226, 174)
+		eastLight.Brightness = 2.2
+		eastLight.Range = 46
+		eastLight.Shadows = false
+		eastLight.Parent = headEast
 	end
 
 	-- Crosswalk at the outer Bus Stop (Z = -28)
