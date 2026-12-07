@@ -84,6 +84,7 @@ Theme.RarityTextColors = table.freeze({
 	Rare = PlateConfig.RARITY_COLORS.Rare,
 	Epic = Color3.fromRGB(196, 140, 250),
 	Legendary = PlateConfig.RARITY_COLORS.Legendary,
+	Mythic = Color3.fromRGB(255, 108, 128),
 })
 
 --- Formats an integer number with space thousands separators (e.g. 12500 -> "12 500").

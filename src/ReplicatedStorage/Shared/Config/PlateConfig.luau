@@ -5,6 +5,8 @@
 	series (reserved for Stage 4), and rarity weights/colors.
 ]]
 
+local PlateRarityConfig = require(script.Parent:WaitForChild("PlateRarityConfig") :: ModuleScript)
+
 local PlateConfig = {}
 
 export type RegionSpec = {
@@ -36,17 +38,10 @@ for _, letter in ALLOWED_LETTERS do
 end
 PlateConfig.ALLOWED_LETTER_SET = table.freeze(ALLOWED_LETTER_SET)
 
--- Reserved government/special series deferred to Stage 4 (not generated in Stage 1)
-PlateConfig.EXCLUDED_SPECIAL_SERIES = table.freeze({
-	["АМР"] = true,
-	["ЕКХ"] = true,
-	["ХКХ"] = true,
-	["АМО"] = true,
-	["КМР"] = true,
-	["ММР"] = true,
-	["СОО"] = true,
-})
+-- Reserved special/folk/event series excluded from ordinary civilian letter picks
+PlateConfig.EXCLUDED_SPECIAL_SERIES = PlateRarityConfig.EXCLUDED_ORDINARY_SERIES
 
+PlateConfig.ALLOW_TRIPLE_ZERO = PlateRarityConfig.ALLOW_TRIPLE_ZERO
 PlateConfig.MIN_DIGITS = 1
 PlateConfig.MAX_DIGITS = 999
 
@@ -112,6 +107,7 @@ local REGIONS: { RegionSpec } = {
 	table.freeze({ code = "159", name = "Пермский край", weight = 3 }),
 	table.freeze({ code = "25", name = "Приморский край", weight = 3 }),
 	table.freeze({ code = "125", name = "Приморский край", weight = 3 }),
+	table.freeze({ code = "95", name = "Чеченская Республика", weight = 3 }),
 }
 PlateConfig.REGIONS = table.freeze(REGIONS)
 
@@ -121,31 +117,7 @@ for _, reg in REGIONS do
 end
 PlateConfig.REGION_BY_CODE = table.freeze(REGION_BY_CODE)
 
--- Ascending and descending 3-digit sequences
-local SEQUENTIAL_DIGITS: { [string]: boolean } = {
-	["123"] = true,
-	["234"] = true,
-	["345"] = true,
-	["456"] = true,
-	["567"] = true,
-	["678"] = true,
-	["789"] = true,
-	["987"] = true,
-	["876"] = true,
-	["765"] = true,
-	["654"] = true,
-	["543"] = true,
-	["432"] = true,
-	["321"] = true,
-}
-PlateConfig.SEQUENTIAL_DIGITS = table.freeze(SEQUENTIAL_DIGITS)
-
-PlateConfig.RARITY_COLORS = table.freeze({
-	Common = Color3.fromRGB(148, 156, 168),
-	Uncommon = Color3.fromRGB(76, 175, 112),
-	Rare = Color3.fromRGB(64, 148, 238),
-	Epic = Color3.fromRGB(168, 92, 236),
-	Legendary = Color3.fromRGB(246, 188, 44),
-})
+PlateConfig.SEQUENTIAL_DIGITS = PlateRarityConfig.SEQUENCES
+PlateConfig.RARITY_COLORS = PlateRarityConfig.RARITY_COLORS
 
 return table.freeze(PlateConfig)

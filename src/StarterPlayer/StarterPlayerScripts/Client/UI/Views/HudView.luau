@@ -18,6 +18,7 @@ local ConfigFolder = Shared:WaitForChild("Config")
 
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
+local PlateRarityConfig = require(ConfigFolder:WaitForChild("PlateRarityConfig") :: ModuleScript)
 
 local Theme = require(script.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
 local ComponentsFolder = script.Parent.Parent:WaitForChild("Components")
@@ -719,9 +720,7 @@ local function renderLastDropChips(model: HudRenderModel)
 
 	local topRarityColor = Theme.getRarityColor(model.lastDrop[1].plate.rarity)
 	lastDropAccentBar.BackgroundColor3 = topRarityColor
-	local bestIsRarePlus = model.lastDrop[1].plate.rarity == "Rare"
-		or model.lastDrop[1].plate.rarity == "Epic"
-		or model.lastDrop[1].plate.rarity == "Legendary"
+	local bestIsRarePlus = PlateRarityConfig.isRareOrBetter(model.lastDrop[1].plate.rarity)
 	lastDropStroke.Color = if bestIsRarePlus then topRarityColor else Theme.Colors.BorderLight
 
 	local singleMode = #model.lastDrop == 1

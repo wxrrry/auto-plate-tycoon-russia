@@ -98,13 +98,7 @@ local ERROR_MESSAGES: { [string]: string } = {
 	CharacterNotAlive = "Персонаж сейчас недоступен для телепортации.",
 }
 
-local RARITY_RANK: { [string]: number } = {
-	Common = 1,
-	Uncommon = 2,
-	Rare = 3,
-	Epic = 4,
-	Legendary = 5,
-}
+local RARITY_RANK = EconomyConfig.RARITY_RANK
 
 local NotificationController = {}
 
@@ -201,7 +195,7 @@ function NotificationController.notifyRollResult(result: { [string]: any })
 					accent,
 					"icon_roll_press",
 					string.upper(rarityName),
-					if bestRank >= 5 then 5.5 else 4.5,
+					if bestRank >= 6 then 6.5 elseif bestRank >= 5 then 5.5 else 4.5,
 					true
 				)
 			else
@@ -222,7 +216,7 @@ function NotificationController.notifyRollResult(result: { [string]: any })
 					accent,
 					"icon_roll_press",
 					string.upper(rarityName),
-					if bestRank >= 5 then 5.5 else 4.5,
+					if bestRank >= 6 then 6.5 elseif bestRank >= 5 then 5.5 else 4.5,
 					true
 				)
 			else

@@ -10,6 +10,7 @@ export type RarityId =
 	| "Rare"
 	| "Epic"
 	| "Legendary"
+	| "Mythic"
 
 export type UpgradeKind = "multiRoll" | "autoRoll" | "autoSell"
 

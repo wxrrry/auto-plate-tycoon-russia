@@ -21,6 +21,7 @@ local PlatesFolder = Shared:WaitForChild("Plates")
 
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
+local PlateRarityConfig = require(ConfigFolder:WaitForChild("PlateRarityConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
 local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
 
@@ -260,7 +261,7 @@ local function exitMonitorCamera()
 end
 
 local function isRareOrBetter(rarity: string): boolean
-	return rarity == "Rare" or rarity == "Epic" or rarity == "Legendary"
+	return PlateRarityConfig.isRareOrBetter(rarity)
 end
 
 local function getControlsObject(): any?

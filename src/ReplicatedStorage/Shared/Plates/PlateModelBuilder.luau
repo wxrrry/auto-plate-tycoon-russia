@@ -13,6 +13,7 @@ local ConfigFolder = Shared:WaitForChild("Config")
 local PlatesFolder = Shared:WaitForChild("Plates")
 
 local PlateConfig = require(ConfigFolder:WaitForChild("PlateConfig") :: ModuleScript)
+local PlateRarityConfig = require(ConfigFolder:WaitForChild("PlateRarityConfig") :: ModuleScript)
 local PlateStyles = require(PlatesFolder:WaitForChild("PlateStyles") :: ModuleScript)
 local PlateGuiBuilder = require(PlatesFolder:WaitForChild("PlateGuiBuilder") :: ModuleScript)
 
@@ -429,10 +430,14 @@ function PlateModelBuilder.build(spec: PlateModelSpec): Model
 	end
 
 	-- 7. Subtle wall ambient light for Rare+ showcased plates
-	if spec.emitPointLight and rarityColor and (spec.rarity == "Rare" or spec.rarity == "Epic" or spec.rarity == "Legendary") then
+	if spec.emitPointLight and rarityColor and spec.rarity and PlateRarityConfig.isRareOrBetter(spec.rarity) then
 		local light = Instance.new("PointLight")
 		light.Color = rarityColor
-		light.Brightness = if spec.rarity == "Legendary" then 0.85 elseif spec.rarity == "Epic" then 0.60 else 0.42
+		light.Brightness = if spec.rarity == "Mythic"
+			then 1.15
+			elseif spec.rarity == "Legendary" then 0.85
+			elseif spec.rarity == "Epic" then 0.60
+			else 0.42
 		light.Range = 5.5
 		light.Shadows = false
 		light.Parent = facePart
@@ -456,8 +461,9 @@ function PlateModelBuilder.build(spec: PlateModelSpec): Model
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		emitter.Lifetime = NumberRange.new(1.3, 2.3)
-		emitter.Rate = if spec.rarity == "Legendary"
-			then 42
+		emitter.Rate = if spec.rarity == "Mythic"
+			then 55
+			elseif spec.rarity == "Legendary" then 42
 			elseif spec.rarity == "Epic" then 30
 			elseif spec.rarity == "Rare" then 20
 			else 12
