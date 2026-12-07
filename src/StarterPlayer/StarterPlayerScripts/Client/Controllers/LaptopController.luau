@@ -45,6 +45,7 @@ local CollectionPage = require(PagesFolder:WaitForChild("CollectionPage") :: Mod
 local RollPage = require(PagesFolder:WaitForChild("RollPage") :: ModuleScript)
 local StatsPage = require(PagesFolder:WaitForChild("StatsPage") :: ModuleScript)
 local UpgradesPage = require(PagesFolder:WaitForChild("UpgradesPage") :: ModuleScript)
+local VaultPage = require(PagesFolder:WaitForChild("VaultPage") :: ModuleScript)
 
 type ProfileSnapshot = GameTypes.ProfileSnapshot
 type PlateRecord = GameTypes.PlateRecord
@@ -630,12 +631,8 @@ local function mountPages()
 			end)
 		end,
 		onRequestSellPlate = function(plate: PlateRecord, estimatedPrice: number)
-			if plate.placement ~= nil then
-				reportApiError("PlateIsPlacedInGarage")
-				return
-			end
-			if plate.locked == true then
-				reportApiError("PlateIsLocked")
+			if not plate.placement or plate.placement.kind ~= "Rack" then
+				reportApiError("PlateMustBeOnRack")
 				return
 			end
 
@@ -661,19 +658,6 @@ local function mountPages()
 					renderFromState()
 				end,
 			})
-		end,
-		onToggleLock = function(plateId: string, locked: boolean)
-			runExclusiveAction(function()
-				local res = LaptopApi.setPlateLocked(plateId, locked)
-				if res.ok then
-					LaptopWindow.showStatusMessage(
-						if locked then "Номер защищён от продажи." else "Замок снят с номера.",
-						false
-					)
-				else
-					reportApiError(res.error)
-				end
-			end)
 		end,
 		onPlacePlate = function(plateId: string, slotKind: SlotKind)
 			runExclusiveAction(function()
@@ -725,6 +709,9 @@ local function mountPages()
 			end)
 		end,
 	})
+
+	local vaultScroll = LaptopWindow.registerPage("Vault", VaultPage.render)
+	VaultPage.mount(vaultScroll)
 
 	local upgradesScroll = LaptopWindow.registerPage("Upgrades", UpgradesPage.render)
 	UpgradesPage.mount(upgradesScroll, {

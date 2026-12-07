@@ -37,6 +37,7 @@ export type PlateRecord = {
 	region: string,
 	rarity: RarityId | string,
 	plateType: (PlateTypeId | string)?,
+	priceVariance: number?,
 	rolledAt: number,
 	locked: boolean?,
 	placement: PlatePlacement?,

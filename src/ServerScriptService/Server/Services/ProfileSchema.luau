@@ -165,6 +165,13 @@ local function sanitizePlates(
 			local rolledAt = sanitizeNumber(raw.rolledAt, 0, 0, 10_000_000_000, true)
 			local locked = if typeof(raw.locked) == "boolean" then (raw.locked :: boolean) else false
 			local plateType = sanitizeString(raw.plateType, 24)
+			local priceVariance: number? = nil
+			if typeof(raw.priceVariance) == "number" then
+				local pv = raw.priceVariance :: number
+				if pv == pv and math.abs(pv) ~= math.huge then
+					priceVariance = math.clamp(pv, 0, EconomyConfig.PRICE_VARIANCE_MAX)
+				end
+			end
 			validIds[id] = true
 			table.insert(cleanPlates, {
 				id = id,
@@ -174,6 +181,7 @@ local function sanitizePlates(
 				region = region,
 				rarity = rarity,
 				plateType = plateType,
+				priceVariance = priceVariance,
 				rolledAt = rolledAt,
 				locked = locked,
 				placement = nil,

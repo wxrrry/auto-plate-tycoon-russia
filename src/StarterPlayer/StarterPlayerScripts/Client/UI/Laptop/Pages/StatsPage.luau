@@ -398,7 +398,9 @@ function StatsPage.mount(parentScroll: ScrollingFrame)
 		local pctText = if math.abs(pct - math.round(pct)) < 0.05
 			then string.format("%.0f%%", pct)
 			else string.format("%.1f%%", pct)
-		local basePrice = if spec then spec.sellPrice else 0
+		local priceRangeText = if spec
+			then `{Theme.formatNumber(spec.minSellPrice)}–{Theme.formatCurrency(spec.maxSellPrice)}`
+			else "0 ₽"
 
 		local row = Instance.new("Frame")
 		row.Name = `Codex_{rarityId}`
@@ -436,7 +438,7 @@ function StatsPage.mount(parentScroll: ScrollingFrame)
 		local headerLine = Instance.new("TextLabel")
 		headerLine.BackgroundTransparency = 1
 		headerLine.Size = UDim2.new(1, 0, 0, 18)
-		headerLine.Text = `{if spec then spec.displayName else rarityId} · {pctText} · {Theme.formatCurrency(basePrice)}`
+		headerLine.Text = `{if spec then spec.displayName else rarityId} · {pctText} · {priceRangeText}`
 		headerLine.TextColor3 = Theme.getReadableRarityTextColor(rarityId, Theme.Colors.SurfaceElevated)
 		headerLine.Font = Theme.Fonts.Bold
 		headerLine.TextSize = 15

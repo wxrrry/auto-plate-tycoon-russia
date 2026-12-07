@@ -127,8 +127,52 @@ for _, series in eventSeriesNames do
 	check(PlateRarityConfig.EXCLUDED_ORDINARY_SERIES[series] == true, `{series} must be excluded from ordinary letter picks`)
 end
 check(PlateConfig.REGION_BY_CODE["95"] ~= nil, "Region 95 must exist in PlateConfig.REGIONS")
+check(PlateConfig.REGION_BY_CODE["05"] ~= nil, "Region 05 must exist in PlateConfig.REGIONS")
 
--- 4. Verify auto-sell protection for Epic, Legendary, Mythic
+-- 4. Verify auto-sell protection and economy weights / bounds / smart pricing
+check(EconomyConfig.ROLL_COST == 1000, `ROLL_COST must be 1000, got {EconomyConfig.ROLL_COST}`)
+check(EconomyConfig.STARTING_BALANCE == 5000, `STARTING_BALANCE must be 5000, got {EconomyConfig.STARTING_BALANCE}`)
+check(EconomyConfig.BASE_GARAGE_INCOME_PER_SECOND == 5, "BASE_GARAGE_INCOME_PER_SECOND kept at 5")
+
+local totalWeight = 0
+local prevMax = 0
+for _, rId in EconomyConfig.RARITY_ORDER do
+	local spec = EconomyConfig.RARITIES[rId]
+	check(spec ~= nil, `{rId} exists in EconomyConfig.RARITIES`)
+	if spec then
+		totalWeight += spec.weight
+		check(spec.minSellPrice > prevMax, `{rId} minSellPrice ({spec.minSellPrice}) strictly exceeds previous tier max ({prevMax})`)
+		check(spec.maxSellPrice > spec.minSellPrice, `{rId} max > min`)
+		prevMax = spec.maxSellPrice
+	end
+end
+check(math.abs(totalWeight - 100.0) < 1e-6, `Sum of weights must be 100.0, got {totalWeight}`)
+
+check(EconomyConfig.RARITIES.Common.wallIncomePerSecond == 2, "Common wall income 2")
+check(EconomyConfig.RARITIES.Uncommon.wallIncomePerSecond == 5, "Uncommon wall income 5")
+check(EconomyConfig.RARITIES.Rare.wallIncomePerSecond == 15, "Rare wall income 15")
+check(EconomyConfig.RARITIES.Epic.wallIncomePerSecond == 45, "Epic wall income 45")
+check(EconomyConfig.RARITIES.Legendary.wallIncomePerSecond == 160, "Legendary wall income 160")
+check(EconomyConfig.RARITIES.Mythic.wallIncomePerSecond == 500, "Mythic wall income 500")
+
+-- Verify smart pricing monotonicity and strict [min, max] containment across all 6 tiers
+for _, rId in EconomyConfig.RARITY_ORDER do
+	local spec = EconomyConfig.RARITIES[rId]
+	local pLow = EconomyConfig.getPlateBaseSellPrice(rId, "АВК", "418", "59", 0.0) :: number
+	local pTopReg = EconomyConfig.getPlateBaseSellPrice(rId, "АВК", "418", "77", 0.0) :: number
+	local pTopRegDigits = EconomyConfig.getPlateBaseSellPrice(rId, "АВК", "777", "77", 0.0) :: number
+	local pFull = EconomyConfig.getPlateBaseSellPrice(rId, "ААА", "777", "777", 0.07) :: number
+	check(pLow >= spec.minSellPrice and pLow <= spec.maxSellPrice, `{rId} pLow ({pLow}) within bounds`)
+	check(pTopReg > pLow, `{rId} top region increases price ({pLow} -> {pTopReg})`)
+	check(pTopRegDigits > pTopReg, `{rId} top digits increase price ({pTopReg} -> {pTopRegDigits})`)
+	check(pFull >= pTopRegDigits and pFull <= spec.maxSellPrice, `{rId} full match high & bounded ({pFull})`)
+end
+
+local uncLow = EconomyConfig.getPlateBaseSellPrice("Uncommon", "АВК", "123", "59", 0.0) :: number
+local uncHigh = EconomyConfig.getPlateBaseSellPrice("Uncommon", "ЕКР", "178", "178", 0.05) :: number
+check(uncLow < EconomyConfig.ROLL_COST, `Base Uncommon ({uncLow}) should NOT cover 1000 roll cost`)
+check(uncHigh >= EconomyConfig.ROLL_COST, `Top Uncommon with region match ({uncHigh}) can cover 1000 roll cost`)
+
 for _, protectedId in { "Epic", "Legendary", "Mythic" } do
 	local spec = EconomyConfig.RARITIES[protectedId]
 	check(spec ~= nil, `{protectedId} exists in EconomyConfig.RARITIES`)
@@ -145,6 +189,10 @@ for _, rarityId in EconomyConfig.RARITY_ORDER do
 	for idx = 1, 100 do
 		local rec = PlateGenerator.generateForRarity(`test_{rarityId}_{idx}`, idx, rarityId :: any)
 		check(PlateFormatter.isValidPlateParts(rec.letters, rec.digits, rec.region), `Generated valid parts for {rarityId}`)
+		check(typeof(rec.priceVariance) == "number" and rec.priceVariance >= 0 and rec.priceVariance <= 0.07, `priceVariance in [0, 0.07]`)
+		local price = EconomyConfig.getPlateBaseSellPrice(rec.rarity, rec.letters, rec.digits, rec.region, rec.priceVariance) :: number
+		local spec = EconomyConfig.RARITIES[rec.rarity]
+		check(price >= spec.minSellPrice and price <= spec.maxSellPrice, `Generated plate price {price} inside [{spec.minSellPrice}, {spec.maxSellPrice}]`)
 		local eval = PlateEvaluator.evaluate(rec.letters, rec.digits, rec.region)
 		check(
 			eval.rarity == rarityId,

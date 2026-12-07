@@ -198,15 +198,15 @@ function PlateInventoryService.getSellEstimate(player: Player, plateId: string):
 		return { ok = false, error = "InvalidSellPrice" }
 	end
 
-	local canSell = true
-	local blockReason: string? = nil
-	if isPlatePlaced(snapshot, plate) then
-		canSell = false
-		blockReason = "PlateIsPlacedInGarage"
-	elseif plate.locked == true then
-		canSell = false
-		blockReason = "PlateIsLocked"
+	local placedKind: SlotKind? = nil
+	if plate.placement then
+		placedKind = plate.placement.kind
+	else
+		placedKind, _ = findPlateInPlacementMaps(snapshot, validId)
 	end
+
+	local canSell = (placedKind == "Rack")
+	local blockReason: string? = if not canSell then "PlateMustBeOnRack" else nil
 
 	return {
 		ok = true,
@@ -218,8 +218,8 @@ function PlateInventoryService.getSellEstimate(player: Player, plateId: string):
 	}
 end
 
---- Atomically sells `plateId` from `player`'s collection and credits the authoritative sell price.
---- Rejects locked plates, placed plates, missing plates, or concurrent operations.
+--- Atomically sells `plateId` directly from its Rack slot and credits the authoritative sell price.
+--- Selling is strictly restricted to plates placed on the garage Rack (`placement.kind == "Rack"`).
 function PlateInventoryService.sellPlate(player: Player, plateId: string): SellPlateResult
 	local validId = InputValidator.sanitizeRequestId(plateId, 48)
 	if not validId then
@@ -236,6 +236,7 @@ function PlateInventoryService.sellPlate(player: Player, plateId: string): SellP
 
 	local creditedAmount: number? = nil
 	local newBalance: number? = nil
+	local soldRackSlot: number? = nil
 
 	local ok, reason = PlayerDataService.updateProfile(player, function(profile: PlayerProfile): (boolean, string?)
 		local plateIdx, plate = findPlateIndex(profile.plates, validId)
@@ -243,12 +244,18 @@ function PlateInventoryService.sellPlate(player: Player, plateId: string): SellP
 			return false, "PlateNotFound"
 		end
 
-		if isPlatePlaced(profile, plate) then
-			return false, "PlateIsPlacedInGarage"
+		local rackSlot: number? = nil
+		if plate.placement and plate.placement.kind == "Rack" then
+			rackSlot = plate.placement.slot
+		else
+			local mapKind, mapSlot = findPlateInPlacementMaps(profile, validId)
+			if mapKind == "Rack" then
+				rackSlot = mapSlot
+			end
 		end
 
-		if plate.locked == true then
-			return false, "PlateIsLocked"
+		if not rackSlot then
+			return false, "PlateMustBeOnRack"
 		end
 
 		local creditOk, credited, creditErr = EconomyService.applySaleCreditToProfile(profile, plate, false)
@@ -256,7 +263,14 @@ function PlateInventoryService.sellPlate(player: Player, plateId: string): SellP
 			return false, creditErr or "SaleCreditFailed"
 		end
 
+		for k, storedId in profile.garageRackPlacements do
+			if storedId == validId then
+				profile.garageRackPlacements[k] = nil
+			end
+		end
 		table.remove(profile.plates, plateIdx)
+
+		soldRackSlot = rackSlot
 		creditedAmount = credited
 		newBalance = profile.balance
 		return true, nil
@@ -266,6 +280,10 @@ function PlateInventoryService.sellPlate(player: Player, plateId: string): SellP
 
 	if not ok then
 		return { ok = false, error = reason or "SellFailed" }
+	end
+
+	if soldRackSlot then
+		emitPlacementChanged(player, "Rack", soldRackSlot, nil)
 	end
 
 	return {

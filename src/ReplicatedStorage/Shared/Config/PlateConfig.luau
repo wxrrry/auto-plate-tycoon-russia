@@ -108,6 +108,7 @@ local REGIONS: { RegionSpec } = {
 	table.freeze({ code = "25", name = "Приморский край", weight = 3 }),
 	table.freeze({ code = "125", name = "Приморский край", weight = 3 }),
 	table.freeze({ code = "95", name = "Чеченская Республика", weight = 3 }),
+	table.freeze({ code = "05", name = "Республика Дагестан", weight = 4 }),
 }
 PlateConfig.REGIONS = table.freeze(REGIONS)
 

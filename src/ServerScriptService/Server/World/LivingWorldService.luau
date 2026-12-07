@@ -30,8 +30,8 @@ local PlayerDataService = require(ServicesFolder:WaitForChild("PlayerDataService
 type PlateRecord = GameTypes.PlateRecord
 
 local MREO_COOLDOWN_SECONDS = 300
-local MREO_BASE_REWARD = 600
-local MREO_RARE_REWARD = 1200
+local MREO_BASE_REWARD = 6000
+local MREO_RARE_REWARD = 12000
 
 local RARITY_RANK: { [string]: number } = {
 	Common = 1,
@@ -39,6 +39,7 @@ local RARITY_RANK: { [string]: number } = {
 	Rare = 3,
 	Epic = 4,
 	Legendary = 5,
+	Mythic = 6,
 }
 
 local LivingWorldService = {}
@@ -310,7 +311,7 @@ local function buildMreoKiosk(parent: Instance)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "MreoRewardPrompt"
 	prompt.ActionText = "Получить премию МРЭО"
-	prompt.ObjectText = "МРЭО ГИБДД (+600–1200 ₽)"
+	prompt.ObjectText = "МРЭО ГИБДД (+6000–12000 ₽)"
 	prompt.HoldDuration = 0.25
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false

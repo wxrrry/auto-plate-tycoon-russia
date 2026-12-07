@@ -1040,7 +1040,9 @@ function UpgradesPage.render(
 		local raritySpec = EconomyConfig.RARITIES[row.rarityId]
 		local allowedGlobally = raritySpec ~= nil and raritySpec.autoSellAllowed == true
 		local allowedByLevel = asUnlocked and asSpec ~= nil and asSpec.allowedRarities[row.rarityId] == true
-		local estPrice = EconomyConfig.getPlateSellPrice(row.rarityId, asLvl, true, 0) or 0
+		local bonusMult = if asSpec and allowedGlobally then asSpec.bonusMultiplier else 0
+		local minEst = if raritySpec then math.round(raritySpec.minSellPrice * (1 + bonusMult)) else 0
+		local maxEst = if raritySpec then math.round(raritySpec.maxSellPrice * (1 + bonusMult)) else 0
 
 		if not allowedGlobally then
 			row.statusLabel.Text = "Защита"
@@ -1067,7 +1069,7 @@ function UpgradesPage.render(
 			local active = snapshot.automation.autoSellRarities[row.rarityId] == true
 			row.lockBadge.Visible = false
 			if active then
-				row.statusLabel.Text = `+{Theme.formatCurrency(estPrice)}`
+				row.statusLabel.Text = `+{Theme.formatNumber(minEst)}–{Theme.formatCurrency(maxEst)}`
 				row.statusLabel.TextColor3 = Theme.Colors.AccentAmber
 			else
 				row.statusLabel.Text = "В гараж"

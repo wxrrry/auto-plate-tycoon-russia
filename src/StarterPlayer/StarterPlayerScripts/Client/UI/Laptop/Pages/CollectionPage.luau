@@ -45,7 +45,6 @@ export type CollectionCallbacks = {
 	onNavigateToRoll: () -> (),
 	onRequestSellEstimate: (plateId: string) -> (),
 	onRequestSellPlate: (plate: PlateRecord, estimatedPrice: number) -> (),
-	onToggleLock: (plateId: string, locked: boolean) -> (),
 	onPlacePlate: (plateId: string, slotKind: SlotKind) -> (),
 	onMovePlate: (plateId: string, targetKind: SlotKind) -> (),
 	onRemoveFromGarage: (plateId: string) -> (),
@@ -120,7 +119,6 @@ local inspectorActionsBox: Frame? = nil
 local inspectorFarNoteLabel: TextLabel? = nil
 local inspectorPlaceBtn: UiWidgets.ButtonHandle? = nil
 local inspectorWallBtn: UiWidgets.ButtonHandle? = nil
-local inspectorLockBtn: UiWidgets.ButtonHandle? = nil
 local inspectorSellBtn: UiWidgets.ButtonHandle? = nil
 
 local function getLocalDisplayPrice(plate: PlateRecord): number
@@ -203,7 +201,6 @@ local function refreshInspector()
 		or not inspectorFarNoteLabel
 		or not inspectorPlaceBtn
 		or not inspectorWallBtn
-		or not inspectorLockBtn
 		or not inspectorSellBtn
 	then
 		return
@@ -244,32 +241,22 @@ local function refreshInspector()
 
 	local estPrice = getLocalDisplayPrice(plate)
 	local estText = `~{Theme.formatCurrency(estPrice)} (проверка...)`
-	local serverCanSell = (plate.placement == nil) and (plate.locked ~= true)
-	local blockMsg: string? = nil
-
-	if plate.placement ~= nil then
-		blockMsg = "Сначала снимите на склад"
-	elseif plate.locked == true then
-		blockMsg = "Снимите замок для продажи"
-	end
+	local isOnRack = plate.placement ~= nil and plate.placement.kind == "Rack"
+	local serverCanSell = isOnRack
+	local blockMsg: string? = if not isOnRack then "Только со стеллажа" else nil
 
 	if cachedEstimate and cachedEstimate.plateId == plate.id then
 		if cachedEstimate.sellPrice then
 			estPrice = cachedEstimate.sellPrice
 		end
-		if plate.placement ~= nil then
+		if not isOnRack then
 			serverCanSell = false
-			blockMsg = "Сначала снимите на склад"
-		elseif plate.locked == true then
-			serverCanSell = false
-			blockMsg = "Снимите замок для продажи"
+			blockMsg = "Только со стеллажа"
 		else
 			serverCanSell = cachedEstimate.canSell
 			if not cachedEstimate.canSell then
-				if cachedEstimate.blockReason == "PlateIsPlacedInGarage" or cachedEstimate.blockReason == "PlacedInGarage" then
-					blockMsg = "Сначала снимите на склад"
-				elseif cachedEstimate.blockReason == "PlateIsLocked" or cachedEstimate.blockReason == "PlateLocked" then
-					blockMsg = "Снимите замок для продажи"
+				if cachedEstimate.blockReason == "PlateMustBeOnRack" then
+					blockMsg = "Только со стеллажа"
 				else
 					blockMsg = "Продажа недоступна"
 				end
@@ -338,15 +325,6 @@ local function refreshInspector()
 			(not cachedBusy) and (not wallFull)
 		)
 	end
-
-	local isLocked = plate.locked == true
-	inspectorLockBtn.setStyle(
-		if isLocked then "Снять замок" else "Замок",
-		if isLocked then Theme.Colors.WarningBg else Theme.Colors.SurfaceElevated,
-		if isLocked then Theme.Colors.AccentAmber else Theme.Colors.TextSecondary,
-		if isLocked then Theme.Colors.AccentAmber else Theme.Colors.Border,
-		not cachedBusy
-	)
 
 	if not serverCanSell then
 		inspectorSellBtn.setStyle(
@@ -1154,32 +1132,10 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	r2Layout.Padding = UDim.new(0, 8)
 	r2Layout.Parent = actionRow2
 
-	local lockBtn = UiWidgets.createButton({
-		name = "ToggleLockBtn",
-		text = "Замок",
-		size = UDim2.new(0.42, -4, 0, 48),
-		textSize = 14,
-		uiIconKey = "icon_lock",
-		iconSize = 26,
-		cornerRadius = Theme.Radii.Medium,
-		layoutOrder = 1,
-	})
-	lockBtn.button.Parent = actionRow2
-	lockBtn.button.Activated:Connect(function()
-		if not callbacks or not cachedSnapshot or not selectedPlateId or not cachedNearComputer then
-			return
-		end
-		local plate = findPlateById(cachedSnapshot.plates, selectedPlateId)
-		if plate then
-			callbacks.onToggleLock(plate.id, plate.locked ~= true)
-		end
-	end)
-	inspectorLockBtn = lockBtn
-
 	local sellBtn = UiWidgets.createButton({
 		name = "SellSelectedBtn",
 		text = "Продать",
-		size = UDim2.new(0.58, -4, 0, 48),
+		size = UDim2.new(1, 0, 0, 48),
 		bgColor = Theme.Colors.Danger,
 		textColor = Theme.Colors.TextPrimary,
 		borderColor = Theme.darkenColor(Theme.Colors.Danger, 0.25),
@@ -1187,7 +1143,7 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 		uiIconKey = "icon_autosell_tag",
 		iconSize = 28,
 		cornerRadius = Theme.Radii.Medium,
-		layoutOrder = 2,
+		layoutOrder = 1,
 	})
 	sellBtn.button.Parent = actionRow2
 	sellBtn.button.Activated:Connect(function()

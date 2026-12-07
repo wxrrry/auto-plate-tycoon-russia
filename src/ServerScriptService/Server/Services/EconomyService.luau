@@ -83,7 +83,7 @@ function EconomyService.getPlateSellValue(rarityId: string, autoSellLevel: numbe
 end
 
 --- Computes the authoritative sell price for a concrete PlateRecord, factoring in
---- evaluated rarity, combination traits, auto-sell bonus, and active preserve buff bonus.
+--- evaluated rarity, quality score (variance + region + digits + match), auto-sell bonus, and preserve buff.
 function EconomyService.getPlateSellPriceForRecord(
 	plate: PlateRecord,
 	autoSellLevel: number?,
@@ -91,12 +91,17 @@ function EconomyService.getPlateSellPriceForRecord(
 	extraBonusMultiplier: number?
 ): (number?, string?)
 	local eval = PlateEvaluator.evaluate(plate.letters, plate.digits, plate.region)
-	local bonusTraitCount = math.max(0, #eval.tags - 1)
-	local price = EconomyConfig.getPlateSellPrice(
+	local variance = if typeof(plate.priceVariance) == "number"
+		then plate.priceVariance
+		else EconomyConfig.getDeterministicVariance(plate.id)
+	local price = EconomyConfig.getPlateSellPriceForPlate(
 		eval.rarity,
+		plate.letters,
+		plate.digits,
+		plate.region,
+		variance,
 		autoSellLevel,
 		isAutoSell,
-		bonusTraitCount,
 		extraBonusMultiplier
 	)
 	return price, eval.rarity

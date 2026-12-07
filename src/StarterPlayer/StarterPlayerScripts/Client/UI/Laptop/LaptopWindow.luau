@@ -27,7 +27,7 @@ local UiWidgets = require(ComponentsFolder:WaitForChild("UiWidgets") :: ModuleSc
 
 export type ProfileSnapshot = GameTypes.ProfileSnapshot
 
-export type PageId = "Roll" | "Collection" | "Upgrades" | "Stats"
+export type PageId = "Roll" | "Collection" | "Vault" | "Upgrades" | "Stats"
 
 export type PageEntry = {
 	id: PageId,
@@ -52,14 +52,15 @@ type SidebarItemHandle = {
 }
 
 local TITLEBAR_HEIGHT = 54
-local SIDEBAR_WIDTH_DESKTOP = 186
-local SIDEBAR_WIDTH_COMPACT = 148
+local SIDEBAR_WIDTH_DESKTOP = 200
+local SIDEBAR_WIDTH_COMPACT = 156
 local CANVAS_WIDTH = 1120
 local CANVAS_HEIGHT = 630
 
 local NAV_ITEMS: { { id: PageId, iconKind: AutoIcons.IconKind, uiIconKey: string, title: string } } = {
 	{ id = "Roll", iconKind = "Plate", uiIconKey = "icon_roll_press", title = "Крутка" },
 	{ id = "Collection", iconKind = "Garage", uiIconKey = "icon_garage_box", title = "Гараж" },
+	{ id = "Vault", iconKind = "Trophy", uiIconKey = "icon_garage_box", title = "Коллекция" },
 	{ id = "Upgrades", iconKind = "Wrench", uiIconKey = "icon_upgrade_wrench", title = "Тюнинг" },
 	{ id = "Stats", iconKind = "Info", uiIconKey = "icon_stats_chart", title = "Инфо" },
 }
@@ -645,7 +646,7 @@ function LaptopWindow.mount()
 		lbl.Text = item.title
 		lbl.TextColor3 = if item.id == currentPage then Theme.Colors.TextPrimary else Theme.Colors.TextSecondary
 		lbl.Font = Theme.Fonts.Bold
-		lbl.TextSize = 18
+		lbl.TextSize = 16
 		lbl.TextXAlignment = Enum.TextXAlignment.Left
 		lbl.TextTruncate = Enum.TextTruncate.AtEnd
 		lbl.ZIndex = 4
@@ -844,6 +845,22 @@ function LaptopWindow.render(
 		colVis.badgeFrame.BackgroundColor3 = Theme.Colors.SurfaceElevated
 		colVis.badgeLabel.TextColor3 = Theme.Colors.TextPrimary
 		colVis.badgeFrame.Visible = #snapshot.plates > 0
+	end
+
+	local vaultVis = sidebarItems.Vault
+	if vaultVis then
+		local vaultCount = 0
+		if snapshot.basementCrates then
+			for _, crate in snapshot.basementCrates do
+				if crate and crate.plates then
+					vaultCount += #crate.plates
+				end
+			end
+		end
+		vaultVis.badgeLabel.Text = tostring(vaultCount)
+		vaultVis.badgeFrame.BackgroundColor3 = Theme.Colors.SurfaceElevated
+		vaultVis.badgeLabel.TextColor3 = Theme.Colors.TextPrimary
+		vaultVis.badgeFrame.Visible = vaultCount > 0
 	end
 
 	local upgVis = sidebarItems.Upgrades

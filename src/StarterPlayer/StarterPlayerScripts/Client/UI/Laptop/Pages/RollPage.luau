@@ -185,10 +185,14 @@ local function buildRulesModal(hostWindow: GuiObject)
 		Theme.addPadding(row, 6, 12)
 		row.Parent = scroll
 
+		local rangeText = if spec
+			then `{Theme.formatNumber(spec.minSellPrice)}–{Theme.formatCurrency(spec.maxSellPrice)}`
+			else "0 ₽"
+
 		local topLine = Instance.new("TextLabel")
 		topLine.BackgroundTransparency = 1
 		topLine.Size = UDim2.fromScale(1, 1)
-		topLine.Text = `{if spec then spec.displayName else rarityId} · {pctText} · {Theme.formatCurrency(if spec then spec.sellPrice else 0)}`
+		topLine.Text = `{if spec then spec.displayName else rarityId} · {pctText} · {rangeText}`
 		topLine.TextColor3 = Theme.getReadableRarityTextColor(rarityId, Theme.Colors.SurfaceElevated)
 		topLine.Font = Theme.Fonts.Bold
 		topLine.TextSize = 16
@@ -469,10 +473,10 @@ function RollPage.mount(parentScroll: ScrollingFrame, cb: RollCallbacks)
 	autoSwitchLabel = autoLbl
 	autoSwitchLock = lockBadge
 
-	-- Center-right: Giant Flat Juicy-Green Button ("КРУТИТЬ - 100 ₽") with white text
+	-- Center-right: Giant Flat Juicy-Green Button ("КРУТИТЬ - 1 000 ₽") with white text
 	local rollBtn = UiWidgets.createButton({
 		name = "RunRollButton",
-		text = "КРУТИТЬ - 100 ₽",
+		text = `КРУТИТЬ - {Theme.formatCurrency(EconomyConfig.ROLL_COST)}`,
 		size = UDim2.new(1, -496, 0, 52),
 		bgColor = Theme.Colors.Success,
 		textColor = Theme.Colors.TextPrimary,

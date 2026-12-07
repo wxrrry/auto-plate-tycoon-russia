@@ -53,11 +53,22 @@ local function isRareOrBetter(rarity: string): boolean
 	return PlateRarityConfig.isRareOrBetter(rarity)
 end
 
---- Computes local manual sell price and combo trait tags matching EconomyService.
+--- Computes local sell price and combo trait tags matching EconomyService.
 function PlateCard.getApproxSellPrice(plate: PlateRecord): (number, { string })
 	local eval = PlateEvaluator.evaluate(plate.letters, plate.digits, plate.region)
-	local bonusTraitCount = math.max(0, #eval.tags - 1)
-	local price = EconomyConfig.getPlateSellPrice(plate.rarity, nil, false, bonusTraitCount) or 0
+	local variance = if typeof(plate.priceVariance) == "number"
+		then plate.priceVariance
+		else EconomyConfig.getDeterministicVariance(plate.id)
+	local price = EconomyConfig.getPlateSellPriceForPlate(
+		eval.rarity,
+		plate.letters,
+		plate.digits,
+		plate.region,
+		variance,
+		nil,
+		false,
+		0
+	) or 0
 	return price, eval.tags
 end
 
@@ -264,14 +275,6 @@ function PlateCard.create(options: PlateCardOptions): (Frame, (delaySeconds: num
 	rarityLbl.LayoutOrder = 2
 	rarityLbl.ZIndex = 4
 	rarityLbl.Parent = rarityPill
-
-	if plate.locked == true then
-		local lockIcon = UiIcons.create("icon_lock", if isHero then 24 else 18, Theme.Colors.AccentAmber)
-		lockIcon.AnchorPoint = Vector2.new(1, 0.5)
-		lockIcon.Position = UDim2.new(1, 0, 0.5, 0)
-		lockIcon.ZIndex = 3
-		lockIcon.Parent = topRow
-	end
 
 	-- Uniform rarity border + soft neon glow halo wrapping the exact 520:112 GOST plate strip
 	local strip = PlateCard.createGostPlateStrip(

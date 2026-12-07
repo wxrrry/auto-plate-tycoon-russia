@@ -386,6 +386,7 @@ function PlateGenerator.generateForRarity(
 	end
 
 	local verifiedEval = PlateEvaluator.evaluate(finalLetters, finalDigits, finalRegion)
+	local priceVariance = math.round(rng:NextNumber(0, EconomyConfig.PRICE_VARIANCE_MAX) * 10000) / 10000
 	return {
 		id = plateId,
 		text = PlateFormatter.formatMain(finalLetters, finalDigits),
@@ -393,6 +394,7 @@ function PlateGenerator.generateForRarity(
 		digits = finalDigits,
 		region = finalRegion,
 		rarity = verifiedEval.rarity,
+		priceVariance = priceVariance,
 		rolledAt = rolledAt,
 		locked = false,
 		placement = nil,

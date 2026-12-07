@@ -204,6 +204,24 @@ local SEQUENCES, SEQUENCES_LIST = makeOrderedSet({
 PlateRarityConfig.SEQUENCES = SEQUENCES
 PlateRarityConfig.SEQUENCES_LIST = SEQUENCES_LIST
 
+local PRICE_TOP_REGIONS, PRICE_TOP_REGIONS_LIST = makeOrderedSet({
+	"77",
+	"97",
+	"99",
+	"177",
+	"197",
+	"777",
+	"78",
+	"98",
+	"178",
+	"95",
+	"05",
+	"23",
+	"123",
+})
+PlateRarityConfig.PRICE_TOP_REGIONS = PRICE_TOP_REGIONS
+PlateRarityConfig.PRICE_TOP_REGIONS_LIST = PRICE_TOP_REGIONS_LIST
+
 --- Splits a UTF-8 Cyrillic letter string into an array of single-character strings.
 function PlateRarityConfig.splitLetters(letters: string): { string }
 	local chars: { string } = {}
@@ -325,6 +343,11 @@ end
 --- Returns true when `letters` is one of the folk word series (ВОР, ХАМ, ХАН).
 function PlateRarityConfig.isFolkSeries(letters: string): boolean
 	return typeof(letters) == "string" and FOLK_SERIES[letters] == true
+end
+
+--- Returns true when `region` is in the prestige region tier list for pricing.
+function PlateRarityConfig.isTopPriceRegion(region: string?): boolean
+	return typeof(region) == "string" and PRICE_TOP_REGIONS[region] == true
 end
 
 --- Returns the numeric tier rank (1 = Common .. 6 = Mythic).
