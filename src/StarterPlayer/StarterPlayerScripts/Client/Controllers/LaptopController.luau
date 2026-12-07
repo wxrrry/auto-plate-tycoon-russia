@@ -702,7 +702,17 @@ local function mountPages()
 			runExclusiveAction(function()
 				local res = LaptopApi.removePlateFromGarage(plateId)
 				if res.ok then
-					LaptopWindow.showStatusMessage("Номер убран на склад коллекции.", false)
+					if typeof(res.storedCrateIndex) == "number" then
+						LaptopWindow.showStatusMessage(
+							`Номер убран в ящик №{res.storedCrateIndex} (вкладка «Коллекция»).`,
+							false
+						)
+					else
+						LaptopWindow.showStatusMessage(
+							"Все ящики заполнены — номер убран на склад (вниз списка).",
+							false
+						)
+					end
 				else
 					reportApiError(res.error)
 				end

@@ -193,7 +193,7 @@ function BasementConfig.isValidRule(rule: unknown): boolean
 		return true
 	elseif kind == "Digits" then
 		return string.match(value, "^%d%d%d$") ~= nil
-	elseif kind == "TripleLetters" or kind == "TripleDigits" then
+	elseif kind == "Any" or kind == "TripleLetters" or kind == "TripleDigits" then
 		return value == "*"
 	end
 
@@ -202,7 +202,9 @@ end
 
 --- Derives a validated CrateRule of `ruleKind` directly from `plate` (returns nil if incompatible).
 function BasementConfig.buildRuleFromPlate(ruleKind: CrateRuleKind | string, plate: PlateRecord): (CrateRule?, string?)
-	if ruleKind == "Region" then
+	if ruleKind == "Any" then
+		return { kind = "Any", value = "*" }, nil
+	elseif ruleKind == "Region" then
 		if PlateConfig.REGION_BY_CODE[plate.region] then
 			return { kind = "Region", value = plate.region }, nil
 		end
@@ -234,7 +236,9 @@ end
 
 --- Returns true if `plate` satisfies the collection `rule` of a crate.
 function BasementConfig.doesPlateMatchRule(plate: PlateRecord, rule: CrateRule): boolean
-	if rule.kind == "Region" then
+	if rule.kind == "Any" then
+		return true
+	elseif rule.kind == "Region" then
 		return plate.region == rule.value
 	elseif rule.kind == "Letters" then
 		return plate.letters == rule.value
@@ -253,7 +257,9 @@ function BasementConfig.describeRule(rule: CrateRule?): (string, string)
 	if not rule then
 		return "ПУСТОЙ", "Критерий не задан · выберите первый номер"
 	end
-	if rule.kind == "Region" then
+	if rule.kind == "Any" then
+		return "КОЛЛЕКЦИЯ", "Любые убранные номера коллекции"
+	elseif rule.kind == "Region" then
 		local regName = PlateFormatter.getRegionName(rule.value)
 		return `РЕГИОН {rule.value}`, `Только 1 регион: {rule.value} ({regName})`
 	elseif rule.kind == "Letters" then

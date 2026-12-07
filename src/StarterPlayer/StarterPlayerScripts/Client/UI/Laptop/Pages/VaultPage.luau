@@ -392,7 +392,7 @@ function VaultPage.mount(parentScroll: ScrollingFrame)
 	emptySub.BackgroundTransparency = 1
 	emptySub.Size = UDim2.new(0.85, 0, 0, 42)
 	emptySub.TextWrapped = true
-	emptySub.Text = "Снимите номера на склад в «Гараже» и сложите их в ящики в подвале. Все сохранённые там номера появятся здесь."
+	emptySub.Text = "Нажмите «Убрать» на номере в «Гараже» — он сразу переместится в ящик подвала и появится здесь."
 	emptySub.TextColor3 = Theme.Colors.TextSecondary
 	emptySub.Font = Theme.Fonts.Regular
 	emptySub.TextSize = 13

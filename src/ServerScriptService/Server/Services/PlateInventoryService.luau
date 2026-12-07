@@ -14,6 +14,7 @@ local ConfigFolder = Shared:WaitForChild("Config")
 local NetFolder = Shared:WaitForChild("Net")
 
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
+local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
 local RemotesSchema = require(NetFolder:WaitForChild("RemotesSchema") :: ModuleScript)
 
@@ -25,6 +26,7 @@ local RemoteRegistry = require(NetServerFolder:WaitForChild("RemoteRegistry") ::
 local RateLimiter = require(NetServerFolder:WaitForChild("RateLimiter") :: ModuleScript)
 local InputValidator = require(NetServerFolder:WaitForChild("InputValidator") :: ModuleScript)
 
+local BasementService = require(ServicesFolder:WaitForChild("BasementService") :: ModuleScript)
 local PlayerDataService = require(ServicesFolder:WaitForChild("PlayerDataService") :: ModuleScript)
 local EconomyService = require(ServicesFolder:WaitForChild("EconomyService") :: ModuleScript)
 local GarageOwnershipService = require(ServicesFolder:WaitForChild("GarageOwnershipService") :: ModuleScript)
@@ -60,6 +62,7 @@ export type PlacementResult = {
 	plate: PlateRecord?,
 	slotKind: SlotKind?,
 	slotIndex: number?,
+	storedCrateIndex: number?,
 }
 
 export type LockPlateResult = {
@@ -389,7 +392,53 @@ function PlateInventoryService.placePlate(
 	}
 end
 
---- Removes `plateId` from its current garage Rack or Wall slot back into unplaced collection state.
+local function findTargetBasementCrate(
+	profile: PlayerProfile,
+	plate: PlateRecord
+): (number?, GameTypes.BasementCrateData?)
+	if not profile.basementCrates then
+		profile.basementCrates = {}
+	end
+
+	-- Pass 1: Matching specific-rule crate (e.g. Region, Letters, Digits, Triple*)
+	for idx = 1, ProfileConfig.MAX_BASEMENT_CRATES do
+		local crate = profile.basementCrates[tostring(idx)]
+		if
+			crate
+			and crate.rule
+			and crate.rule.kind ~= "Any"
+			and #crate.plates < ProfileConfig.MAX_PLATES_PER_CRATE
+			and BasementConfig.doesPlateMatchRule(plate, crate.rule)
+		then
+			return idx, crate
+		end
+	end
+
+	-- Pass 2: Existing general collection crate ("Any") with free space
+	for idx = 1, ProfileConfig.MAX_BASEMENT_CRATES do
+		local crate = profile.basementCrates[tostring(idx)]
+		if crate and crate.rule and crate.rule.kind == "Any" and #crate.plates < ProfileConfig.MAX_PLATES_PER_CRATE then
+			return idx, crate
+		end
+	end
+
+	-- Pass 3: First empty crate becomes a general collection crate ("Any")
+	for idx = 1, ProfileConfig.MAX_BASEMENT_CRATES do
+		local key = tostring(idx)
+		local crate = profile.basementCrates[key]
+		if not crate or #crate.plates == 0 then
+			local resolved: GameTypes.BasementCrateData = crate or { rule = nil, plates = {} }
+			resolved.rule = { kind = "Any" :: GameTypes.CrateRuleKind, value = "*" }
+			profile.basementCrates[key] = resolved
+			return idx, resolved
+		end
+	end
+
+	return nil, nil
+end
+
+--- Removes `plateId` from its current garage Rack or Wall slot and stores it directly
+--- into an available basement collection crate (or leaves it unplaced in storage if crates are full).
 function PlateInventoryService.removePlateFromGarage(player: Player, plateId: string): PlacementResult
 	local validId = InputValidator.sanitizeRequestId(plateId, 48)
 	if not validId then
@@ -407,10 +456,11 @@ function PlateInventoryService.removePlateFromGarage(player: Player, plateId: st
 	local removedKind: SlotKind? = nil
 	local removedSlot: number? = nil
 	local updatedPlate: PlateRecord? = nil
+	local storedCrateIndex: number? = nil
 
 	local ok, reason = PlayerDataService.updateProfile(player, function(profile: PlayerProfile): (boolean, string?)
-		local _, plate = findPlateIndex(profile.plates, validId)
-		if not plate then
+		local plateIdx, plate = findPlateIndex(profile.plates, validId)
+		if not plateIdx or not plate then
 			return false, "PlateNotFound"
 		end
 
@@ -440,6 +490,13 @@ function PlateInventoryService.removePlateFromGarage(player: Player, plateId: st
 		end
 		plate.placement = nil
 
+		local targetCrateIdx, targetCrate = findTargetBasementCrate(profile, plate)
+		if targetCrateIdx and targetCrate then
+			table.remove(profile.plates, plateIdx)
+			table.insert(targetCrate.plates, plate)
+			storedCrateIndex = targetCrateIdx
+		end
+
 		removedKind = foundKind
 		removedSlot = foundSlot
 		updatedPlate = plate
@@ -453,12 +510,16 @@ function PlateInventoryService.removePlateFromGarage(player: Player, plateId: st
 	end
 
 	emitPlacementChanged(player, removedKind, removedSlot, nil)
+	if storedCrateIndex ~= nil then
+		BasementService.syncPlayerBasement(player)
+	end
 
 	return {
 		ok = true,
 		plate = updatedPlate,
 		slotKind = removedKind,
 		slotIndex = removedSlot,
+		storedCrateIndex = storedCrateIndex,
 	}
 end
 

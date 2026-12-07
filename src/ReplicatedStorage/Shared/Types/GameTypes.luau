@@ -61,7 +61,8 @@ export type AutomationSettings = {
 }
 
 export type CrateRuleKind =
-	"Region"
+	"Any"
+	| "Region"
 	| "Letters"
 	| "Digits"
 	| "TripleLetters"
