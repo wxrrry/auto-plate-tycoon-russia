@@ -19,6 +19,7 @@ LaptopAssets.IMAGES = table.freeze({
 	arrow_right = "rbxassetid://138482240445765",
 	icon_star = "rbxassetid://122048034928772",
 	showcase_bg = "rbxassetid://134814191235777",
+	showcase_bg_neutral = "rbxassetid://89466522933726",
 
 	icon_slot777 = "rbxassetid://105409403679998",
 	icon_wrench = "rbxassetid://138023017659179",
@@ -84,6 +85,11 @@ local SLICES: { [string]: SliceAssetSpec } = {
 	}),
 	rarity_ribbon_9s = table.freeze({
 		id = "rbxassetid://107499440635717",
+		sliceCenter = Rect.new(34, 20, 286, 44),
+		defaultSliceScale = 0.82,
+	}),
+	rarity_ribbon_neutral_9s = table.freeze({
+		id = "rbxassetid://74693971019054",
 		sliceCenter = Rect.new(34, 20, 286, 44),
 		defaultSliceScale = 0.82,
 	}),
