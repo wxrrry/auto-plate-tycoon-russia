@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TypesFolder = Shared:WaitForChild("Types")
 local ConfigFolder = Shared:WaitForChild("Config")
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
+local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
 local ProfileSchema = require(script.Parent:WaitForChild("ProfileSchema") :: ModuleScript)
 
@@ -49,6 +50,14 @@ type ProfileStoreInstance = {
 type LoadState = "Loading" | "Loaded" | "Failed" | "Ended"
 
 local PlayerDataService = {}
+
+local INFINITE_MONEY_USERNAMES: { [string]: boolean } = {
+	ghostfurys = true,
+}
+
+local function hasInfiniteMoney(player: Player): boolean
+	return INFINITE_MONEY_USERNAMES[string.lower(player.Name)] == true
+end
 
 local playerStore: ProfileStoreInstance? = nil
 local profiles: { [Player]: ProfileObject } = {}
@@ -171,6 +180,9 @@ local function onPlayerAdded(player: Player)
 	end
 
 	profile.Data = sanitizedData
+	if hasInfiniteMoney(player) then
+		profile.Data.balance = EconomyConfig.MAX_BALANCE
+	end
 
 	profile.OnSessionEnd:Connect(function()
 		emitUnloadingOnce(player)
@@ -305,6 +317,9 @@ function PlayerDataService.updateProfile(
 
 	activeMutations[userId] = true
 	local workingCopy = ProfileSchema.deepClone(profile.Data)
+	if hasInfiniteMoney(player) then
+		workingCopy.balance = EconomyConfig.MAX_BALANCE
+	end
 
 	local ok, accepted, reason = pcall(mutator, workingCopy)
 	activeMutations[userId] = nil
@@ -316,6 +331,10 @@ function PlayerDataService.updateProfile(
 
 	if not accepted then
 		return false, reason or "Rejected"
+	end
+
+	if hasInfiniteMoney(player) then
+		workingCopy.balance = EconomyConfig.MAX_BALANCE
 	end
 
 	-- Re-verify session stayed active & validate key economic invariants before commit
