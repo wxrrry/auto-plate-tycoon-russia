@@ -24,7 +24,6 @@ local PlateStyles = require(PlatesFolder:WaitForChild("PlateStyles") :: ModuleSc
 
 local Theme = require(script.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
 local AutoIcons = require(script.Parent:WaitForChild("AutoIcons") :: ModuleScript)
-local GostPlateWidget = require(script.Parent:WaitForChild("GostPlateWidget") :: ModuleScript)
 local UiIcons = require(script.Parent:WaitForChild("UiIcons") :: ModuleScript)
 
 type PlateRecord = GameTypes.PlateRecord
@@ -73,40 +72,45 @@ function PlateCard.getApproxSellPrice(plate: PlateRecord): (number, { string })
 	return price, eval.tags
 end
 
---- Builds an authentic Russian GOST-style license plate miniature UI element using GostPlateWidget.
+--- Builds an authentic Russian GOST-style license plate miniature UI element.
 function PlateCard.createGostPlateStrip(
 	letters: string,
 	digits: string,
 	region: string,
 	compact: boolean?,
 	largeOrPlateType: (boolean | string)?,
-	_plateTypeArg: string?
+	plateTypeArg: string?
 ): Frame
 	local isCompact = compact == true
 	local isLarge = largeOrPlateType == true
-	local height = if isLarge then 104 elseif isCompact then 52 else 62
+	local plateType: string? = if typeof(largeOrPlateType) == "string" then largeOrPlateType else plateTypeArg
 
-	local handle = GostPlateWidget.create({
-		size = UDim2.new(1, 0, 0, height),
+	local plateFrame = Instance.new("Frame")
+	plateFrame.Name = "GostPlate"
+	plateFrame.BackgroundTransparency = 1
+	plateFrame.BorderSizePixel = 0
+	plateFrame.Size = UDim2.new(1, 0, 0, if isLarge then 104 elseif isCompact then 52 else 62)
+
+	local face = PlateGuiBuilder.buildFace(plateFrame, {
 		letters = letters,
 		digits = digits,
 		region = region,
-		showFooter = false,
-		showStarBadge = false,
-		zIndex = 2,
+		plateType = plateType,
+		renderMode = "Full",
+		glyphStrokeThickness = 0,
+		showBoltHoles = false,
+		showHolograms = not isCompact,
+		borderThicknessScale = if isLarge then 2.2 elseif isCompact then 1.8 else 2.0,
 	})
+	face.AnchorPoint = Vector2.new(0.5, 0.5)
+	face.Position = UDim2.fromScale(0.5, 0.5)
 
-	local face = handle.root:FindFirstChild("GostPlateFace")
-	if face and face:IsA("GuiObject") then
-		face.AnchorPoint = Vector2.new(0.5, 0.5)
-		face.Position = UDim2.fromScale(0.5, 0.5)
-		local aspect = Instance.new("UIAspectRatioConstraint")
-		aspect.AspectRatio = 512 / 124
-		aspect.AspectType = Enum.AspectType.FitWithinMaxSize
-		aspect.Parent = face
-	end
+	local aspect = Instance.new("UIAspectRatioConstraint")
+	aspect.AspectRatio = PlateStyles.ASPECT_RATIO
+	aspect.AspectType = Enum.AspectType.FitWithinMaxSize
+	aspect.Parent = face
 
-	return handle.root
+	return plateFrame
 end
 
 --- Builds an interactive plate card with rarity visuals, status pill, and reveal animation hook.
