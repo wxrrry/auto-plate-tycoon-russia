@@ -63,6 +63,7 @@ export type HudRenderModel = {
 
 export type HudCallbacks = {
 	onTileClicked: ((pageId: string) -> ())?,
+	onProfileClicked: (() -> ())?,
 	onTeleportClicked: (() -> ())?,
 	onToggleAutoRoll: (() -> ())?,
 }
@@ -154,6 +155,7 @@ local balanceConn: RBXScriptConnection? = nil
 -- Viewport & callbacks
 local unbindViewport: (() -> ())? = nil
 local onTileClicked: ((pageId: string) -> ())? = nil
+local onProfileClicked: (() -> ())? = nil
 local onTeleportClicked: (() -> ())? = nil
 local onToggleAutoRoll: (() -> ())? = nil
 
@@ -278,6 +280,7 @@ local TILE_THEME_COLORS: { [string]: Color3 } = {
 	Collection = Theme.Colors.Primary,
 	Upgrades = Theme.Colors.AccentAmber,
 	Stats = Color3.fromRGB(162, 92, 246),
+	Profile = Color3.fromRGB(168, 36, 56),
 }
 
 local function createNavTile(
@@ -402,7 +405,13 @@ local function createNavTile(
 		animateScale(1)
 	end)
 	btn.Activated:Connect(function()
-		if onTileClicked then
+		if pageId == "Profile" then
+			if onProfileClicked then
+				onProfileClicked()
+			elseif onTileClicked then
+				onTileClicked(pageId)
+			end
+		elseif onTileClicked then
 			onTileClicked(pageId)
 		end
 	end)
@@ -862,6 +871,9 @@ function HudView.setCallbacks(cb: HudCallbacks)
 	if cb.onTileClicked ~= nil then
 		onTileClicked = cb.onTileClicked
 	end
+	if cb.onProfileClicked ~= nil then
+		onProfileClicked = cb.onProfileClicked
+	end
 	if cb.onTeleportClicked ~= nil then
 		onTeleportClicked = cb.onTeleportClicked
 	end
@@ -1001,6 +1013,9 @@ function HudView.mount()
 
 	local statTile, _ = createNavTile("Stats", "Инфо", "icon_stats_chart", 4)
 	statTile.Parent = tileDock
+
+	local profileTile, _ = createNavTile("Profile", "Профиль", "icon_passport", 5)
+	profileTile.Parent = tileDock
 
 	-- 3. Bottom-Center Stack (LastDropWidget + AutomotiveHudDock)
 	local bStack = Instance.new("Frame")

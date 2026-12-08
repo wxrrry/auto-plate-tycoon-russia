@@ -16,6 +16,7 @@ export type UiAssetKey =
 	| "icon_lock"
 	| "icon_question"
 	| "icon_teleport"
+	| "icon_passport"
 	| "fx_sunburst"
 	| "illus_empty_rack"
 
@@ -62,6 +63,10 @@ local ENTRIES: { [UiAssetKey]: UiAssetEntry } = table.freeze({
 		size = Vector2.new(256, 256),
 	}),
 	icon_teleport = table.freeze({
+		assetId = "",
+		size = Vector2.new(256, 256),
+	}),
+	icon_passport = table.freeze({
 		assetId = "",
 		size = Vector2.new(256, 256),
 	}),

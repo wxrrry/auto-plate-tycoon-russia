@@ -26,6 +26,7 @@ export type IconKind =
 	| "Play"
 	| "Info"
 	| "Star"
+	| "Passport"
 
 local AutoIcons = {}
 
@@ -502,6 +503,26 @@ function AutoIcons.create(kind: IconKind, size: number, accentColor: Color3?): F
 		local d1 = addBox(root, "D1", UDim2.fromScale(0.66, 0.66), UDim2.fromScale(0.5, 0.5), accent, 0.14, 0, Vector2.new(0.5, 0.5))
 		addBox(root, "D2", UDim2.fromScale(0.66, 0.66), UDim2.fromScale(0.5, 0.5), accent, 0.14, 45, Vector2.new(0.5, 0.5))
 		d1.BorderSizePixel = 0
+	elseif kind == "Passport" then
+		-- Russian burgundy passport booklet with spine crease and gold emblem
+		local cover = addBox(
+			root,
+			"PassportCover",
+			UDim2.fromScale(0.68, 0.88),
+			UDim2.fromScale(0.5, 0.5),
+			Color3.fromRGB(140, 29, 46),
+			0.14,
+			0,
+			Vector2.new(0.5, 0.5)
+		)
+		addDarkOutline(cover, strokeThick, Color3.fromRGB(58, 11, 20))
+		addBox(cover, "SpineCrease", UDim2.fromScale(0.08, 0.92), UDim2.fromScale(0.07, 0.04), Color3.fromRGB(92, 16, 28), 0.1)
+		local gold = Color3.fromRGB(240, 199, 94)
+		addBox(cover, "TopBar", UDim2.fromScale(0.58, 0.08), UDim2.fromScale(0.55, 0.20), gold, 0.4, 0, Vector2.new(0.5, 0.5))
+		local emblem = addBox(cover, "Emblem", UDim2.fromScale(0.32, 0.28), UDim2.fromScale(0.55, 0.48), gold, 0.25, 0, Vector2.new(0.5, 0.5))
+		addBox(emblem, "EmblemInner", UDim2.fromScale(0.52, 0.52), UDim2.fromScale(0.5, 0.5), Color3.fromRGB(140, 29, 46), 0.3, 0, Vector2.new(0.5, 0.5))
+		addBox(cover, "BottomBar1", UDim2.fromScale(0.52, 0.07), UDim2.fromScale(0.55, 0.74), gold, 0.4, 0, Vector2.new(0.5, 0.5))
+		addBox(cover, "BottomBar2", UDim2.fromScale(0.38, 0.06), UDim2.fromScale(0.55, 0.85), gold, 0.4, 0, Vector2.new(0.5, 0.5))
 	elseif kind == "Teleport" then
 		-- Bright cyan portal swirl + white fast arrow
 		local portal = addBox(

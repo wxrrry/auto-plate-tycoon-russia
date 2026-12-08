@@ -27,6 +27,7 @@ local ASSET_TO_FALLBACK: { [string]: AutoIcons.IconKind } = table.freeze({
 	icon_lock = "Key",
 	icon_question = "Question",
 	icon_teleport = "Teleport",
+	icon_passport = "Passport",
 })
 
 local BASE_VECTOR_PX = 64
