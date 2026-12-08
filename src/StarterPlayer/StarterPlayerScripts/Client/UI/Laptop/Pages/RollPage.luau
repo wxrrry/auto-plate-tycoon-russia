@@ -1,10 +1,17 @@
 --!strict
 --[[
-	RollPage: Strict 1:1 Stage 1 Empty 3-Column Skeleton ("ВЫБИВАНИЕ / ROLL").
-	Renders ONLY the 3 proportional empty column containers matching the reference grid:
-	- Left (~25%): "ШАНСЫ ВЫБИВАНИЯ" card + bottom "Коллекция номеров: N/200" label
-	- Center (~50%): empty central workspace container
-	- Right (~25%): "УЛУЧШЕНИЯ И КРАФТ" card
+	RollPage: Strict 1:1 Stage 1 Skeleton ("ВЫБИВАНИЕ / ROLL").
+	Renders ONLY the empty structural boxes matching reference geometry and palette:
+	- Left (~25%): "ШАНСЫ ВЫБИВАНИЯ" card (#131B2E, border #2D3B55) + bottom "Коллекция номеров: N/200"
+	- Center (~50%): transparent wrapper (no outer background/border) containing 5 empty boxes:
+	  1) HeroPreviewBox (~50.5% height, #0F1626, light-gray border #64748B)
+	  2) RouletteStripBox (13% height, #0D1321, border #2D3B55)
+	  3) Roll1xBox (48.8% width, #131B2E, border #2D3B55)
+	  4) Roll2xBox (48.8% width, #131B2E, border #2D3B55)
+	  5) AutoRollBox (45% centered width, #131B2E, border #2D3B55)
+	- Right (~25%): "УЛУЧШЕНИЯ И КРАФТ" card (#131B2E, border #2D3B55) containing:
+	  - Nested CraftInnerBox (#0F1626, border #2D3B55)
+	  - Bottom UpgradeActionBox (#18233A, border #3B5278)
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,10 +35,13 @@ export type RollCallbacks = {
 	onToggleAutoRoll: (nextEnabled: boolean) -> (),
 }
 
-local COLOR_PANEL_BG = Color3.fromRGB(19, 28, 46) -- #131C2E
-local COLOR_PANEL_BORDER = Color3.fromRGB(59, 82, 120) -- #3B5278
-local COLOR_DIVIDER = Color3.fromRGB(42, 59, 88) -- #2A3B58
-local COLOR_CENTER_BG = Color3.fromRGB(14, 21, 37) -- #0E1525
+local COLOR_WINDOW_BG = Color3.fromRGB(13, 19, 33) -- #0D1321
+local COLOR_PANEL_BG = Color3.fromRGB(19, 27, 46) -- #131B2E
+local COLOR_INNER_BG = Color3.fromRGB(15, 22, 38) -- #0F1626
+local COLOR_ACTION_BG = Color3.fromRGB(24, 35, 58) -- #18233A
+local COLOR_BORDER = Color3.fromRGB(45, 59, 85) -- #2D3B55
+local COLOR_BORDER_LIGHT = Color3.fromRGB(59, 82, 120) -- #3B5278
+local COLOR_HERO_BORDER = Color3.fromRGB(100, 116, 139) -- #64748B
 
 local RollPage = {}
 
@@ -53,7 +63,7 @@ local function createHeaderPanel(
 	panel.BorderSizePixel = 0
 	panel.ZIndex = 4
 	Theme.addCorner(panel, UDim.new(0, 10))
-	Theme.addStroke(panel, COLOR_PANEL_BORDER, 1, 0)
+	Theme.addStroke(panel, COLOR_BORDER, 1, 0)
 	panel.Parent = parent
 
 	local headerLbl = Instance.new("TextLabel")
@@ -73,7 +83,7 @@ local function createHeaderPanel(
 	divider.Name = "HeaderDivider"
 	divider.Position = UDim2.fromOffset(12, 36)
 	divider.Size = UDim2.new(1, -24, 0, 1)
-	divider.BackgroundColor3 = COLOR_DIVIDER
+	divider.BackgroundColor3 = COLOR_BORDER
 	divider.BorderSizePixel = 0
 	divider.ZIndex = 5
 	divider.Parent = panel
@@ -81,7 +91,34 @@ local function createHeaderPanel(
 	return panel
 end
 
---- Mounts the Stage 1 empty 3-column grid inside `parentFrame`.
+local function createEmptyBox(
+	parent: Instance,
+	name: string,
+	pos: UDim2,
+	size: UDim2,
+	bgColor: Color3,
+	borderColor: Color3,
+	borderThickness: number,
+	cornerRadius: number,
+	anchor: Vector2?
+): Frame
+	local box = Instance.new("Frame")
+	box.Name = name
+	if anchor then
+		box.AnchorPoint = anchor
+	end
+	box.Position = pos
+	box.Size = size
+	box.BackgroundColor3 = bgColor
+	box.BorderSizePixel = 0
+	box.ZIndex = 5
+	Theme.addCorner(box, UDim.new(0, cornerRadius))
+	Theme.addStroke(box, borderColor, borderThickness, 0)
+	box.Parent = parent
+	return box
+end
+
+--- Mounts the Stage 1 empty multi-box structural skeleton inside `parentFrame`.
 function RollPage.mount(parentFrame: ScrollingFrame, _cb: RollCallbacks)
 	if mounted then
 		return
@@ -95,7 +132,9 @@ function RollPage.mount(parentFrame: ScrollingFrame, _cb: RollCallbacks)
 	root.ZIndex = 3
 	root.Parent = parentFrame
 
-	-- Left Column (~25% width: X=0.016, W=0.242)
+	-- =========================================================================
+	-- LEFT COLUMN (~25% width: X=0.016, W=0.242)
+	-- =========================================================================
 	local leftWrapper = Instance.new("Frame")
 	leftWrapper.Name = "LeftColumn"
 	leftWrapper.BackgroundTransparency = 1
@@ -126,26 +165,112 @@ function RollPage.mount(parentFrame: ScrollingFrame, _cb: RollCallbacks)
 	colFoot.Parent = leftWrapper
 	collectionCounterLabel = colFoot
 
-	-- Center Column (~50% width: X=0.270, W=0.460) — completely empty skeleton container
+	-- =========================================================================
+	-- CENTER COLUMN (~50% width: X=0.270, W=0.460) — NO background or outer border
+	-- Contains 5 distinct empty structural boxes matching reference layout
+	-- =========================================================================
 	local centerCol = Instance.new("Frame")
 	centerCol.Name = "CenterColumn"
+	centerCol.BackgroundTransparency = 1
+	centerCol.BorderSizePixel = 0
 	centerCol.Position = UDim2.fromScale(0.270, 0)
 	centerCol.Size = UDim2.fromScale(0.460, 0.985)
-	centerCol.BackgroundColor3 = COLOR_CENTER_BG
-	centerCol.BackgroundTransparency = 0.35
-	centerCol.BorderSizePixel = 0
 	centerCol.ZIndex = 4
-	Theme.addCorner(centerCol, UDim.new(0, 10))
-	Theme.addStroke(centerCol, COLOR_DIVIDER, 1, 0.4)
 	centerCol.Parent = root
 
-	-- Right Column (~25% width: X=0.742, W=0.242)
-	createHeaderPanel(
+	-- 1) Top large Hero Preview box (~50.5% height) with prominent light-gray #64748B frame
+	createEmptyBox(
+		centerCol,
+		"HeroPreviewBox",
+		UDim2.fromScale(0, 0),
+		UDim2.fromScale(1, 0.505),
+		COLOR_INNER_BG,
+		COLOR_HERO_BORDER,
+		1.5,
+		10
+	)
+
+	-- 2) Narrow horizontal Roulette Strip box (13% height)
+	createEmptyBox(
+		centerCol,
+		"RouletteStripBox",
+		UDim2.fromScale(0, 0.527),
+		UDim2.fromScale(1, 0.130),
+		COLOR_WINDOW_BG,
+		COLOR_BORDER,
+		1,
+		8
+	)
+
+	-- 3 & 4) Two equal side-by-side button boxes ("КРУТИТЬ 1X" / "КРУТИТЬ 2X")
+	createEmptyBox(
+		centerCol,
+		"Roll1xBox",
+		UDim2.fromScale(0, 0.679),
+		UDim2.fromScale(0.488, 0.145),
+		COLOR_PANEL_BG,
+		COLOR_BORDER,
+		1,
+		8
+	)
+
+	createEmptyBox(
+		centerCol,
+		"Roll2xBox",
+		UDim2.fromScale(0.512, 0.679),
+		UDim2.fromScale(0.488, 0.145),
+		COLOR_PANEL_BG,
+		COLOR_BORDER,
+		1,
+		8
+	)
+
+	-- 5) Centered bottom button box ("АВТОКРУТКА", 45% of center width)
+	createEmptyBox(
+		centerCol,
+		"AutoRollBox",
+		UDim2.fromScale(0.5, 0.848),
+		UDim2.fromScale(0.450, 0.138),
+		COLOR_PANEL_BG,
+		COLOR_BORDER,
+		1,
+		8,
+		Vector2.new(0.5, 0)
+	)
+
+	-- =========================================================================
+	-- RIGHT COLUMN (~25% width: X=0.742, W=0.242)
+	-- Nested inner craft box + bottom upgrade button box
+	-- =========================================================================
+	local rightPanel = createHeaderPanel(
 		root,
 		"CraftPanel",
 		UDim2.fromScale(0.742, 0),
 		UDim2.fromScale(0.242, 0.985),
 		"УЛУЧШЕНИЯ И КРАФТ"
+	)
+
+	createEmptyBox(
+		rightPanel,
+		"CraftInnerBox",
+		UDim2.new(0, 12, 0, 46),
+		UDim2.new(1, -24, 1, -124),
+		COLOR_INNER_BG,
+		COLOR_BORDER,
+		1,
+		8
+	)
+
+	createEmptyBox(
+		rightPanel,
+		"UpgradeActionBox",
+		UDim2.new(0, 12, 1, -12),
+		UDim2.new(1, -24, 0, 56),
+		COLOR_ACTION_BG,
+		COLOR_BORDER_LIGHT,
+		1,
+		8,
+		Vector2.new(0, 1)
 	)
 end
 

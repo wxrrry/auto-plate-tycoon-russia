@@ -1,8 +1,9 @@
 --!strict
 --[[
 	LaptopWindow: Strict 1:1 Stage 1 Computer Shell & Header ("МЕНЮ НОМЕРОВ • ВЫБИВАНИЕ И УЛУЧШЕНИЕ РФ").
-	Preserves MonitorScreen SurfaceGui (1120x630) camera-zoom rendering and scaled ScreenGui fallback,
-	top gradient title bar, clean ₽/LVL chips, red "X" close button, and 3 centered tabs.
+	Preserves MonitorScreen SurfaceGui (1120x630, LightInfluence = 0, Brightness = 1) and scaled
+	ScreenGui fallback, flush top-left gradient ribbon (bottom-right rounded, no stroke),
+	yellow ₽ coin + white balance chip, LVL chip, red "X" close button, and 3 left-aligned icon tabs.
 ]]
 
 local GuiService = game:GetService("GuiService")
@@ -16,6 +17,8 @@ local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 
 local UIFolder = script.Parent.Parent
 local Theme = require(UIFolder:WaitForChild("Theme") :: ModuleScript)
+local ComponentsFolder = UIFolder:WaitForChild("Components")
+local AutoIcons = require(ComponentsFolder:WaitForChild("AutoIcons") :: ModuleScript)
 
 export type ProfileSnapshot = GameTypes.ProfileSnapshot
 
@@ -48,15 +51,32 @@ type TabButtonHandle = {
 local CANVAS_WIDTH = 1120
 local CANVAS_HEIGHT = 630
 
-local COLOR_WINDOW_BG = Color3.fromRGB(11, 16, 30) -- #0B101E
-local COLOR_BORDER = Color3.fromRGB(59, 82, 120) -- #3B5278
-local COLOR_CHIP_BG = Color3.fromRGB(18, 27, 46) -- #121B2E
-local COLOR_TAB_INACTIVE = Color3.fromRGB(27, 38, 59) -- #1B263B
+local COLOR_WINDOW_BG = Color3.fromRGB(13, 19, 33) -- #0D1321
+local COLOR_PANEL_BG = Color3.fromRGB(19, 27, 46) -- #131B2E
+local COLOR_BORDER = Color3.fromRGB(45, 59, 85) -- #2D3B55
 
-local NAV_TABS: { { id: CanonicalTabId, title: string, sub: string } } = {
-	{ id = "Roll", title = "ВЫБИВАНИЕ", sub = "(ROLL)" },
-	{ id = "Upgrade", title = "УЛУЧШЕНИЕ", sub = "(UPGRADE)" },
-	{ id = "Inventory", title = "МОИ НОМЕРА", sub = "(INVENTORY)" },
+local NAV_TABS: { { id: CanonicalTabId, title: string, sub: string, iconKind: AutoIcons.IconKind, accent: Color3 } } = {
+	{
+		id = "Roll",
+		title = "ВЫБИВАНИЕ",
+		sub = "(ROLL)",
+		iconKind = "Gauge",
+		accent = Color3.fromRGB(251, 146, 60),
+	},
+	{
+		id = "Upgrade",
+		title = "УЛУЧШЕНИЕ",
+		sub = "(UPGRADE)",
+		iconKind = "Wrench",
+		accent = Color3.fromRGB(148, 163, 184),
+	},
+	{
+		id = "Inventory",
+		title = "МОИ НОМЕРА",
+		sub = "(INVENTORY)",
+		iconKind = "Garage",
+		accent = Color3.fromRGB(245, 158, 11),
+	},
 }
 
 local OPEN_TWEEN = TweenInfo.new(0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -130,7 +150,7 @@ local function styleTabButton(handle: TabButtonHandle, selected: boolean)
 		handle.subLabel.TextColor3 = Color3.fromRGB(254, 243, 199) -- #FEF3C7
 	else
 		handle.bgGrad.Enabled = false
-		handle.bgFrame.BackgroundColor3 = COLOR_TAB_INACTIVE
+		handle.bgFrame.BackgroundColor3 = COLOR_PANEL_BG
 		handle.stroke.Color = COLOR_BORDER
 		handle.stroke.Thickness = 1
 		handle.stroke.Transparency = 0
@@ -325,6 +345,7 @@ function LaptopWindow.mount()
 	sGui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 	sGui.CanvasSize = Vector2.new(CANVAS_WIDTH, CANVAS_HEIGHT)
 	sGui.LightInfluence = 0
+	sGui.Brightness = 1
 	sGui.AlwaysOnTop = false
 	sGui.Active = true
 	sGui.Enabled = false
@@ -346,37 +367,28 @@ function LaptopWindow.mount()
 	scale.Scale = 1
 	scale.Parent = win
 
-	-- Flat Dark-Navy Shell Backdrop (#0B101E, thin 1.2px #3B5278 border, 12px corner)
+	-- Flat Dark-Navy Shell Backdrop (#0D1321, muted 1.2px #2D3B55 border, 12px corner, ClipsDescendants for flush ribbon)
 	local shellBack = Instance.new("Frame")
 	shellBack.Name = "ShellBackdrop"
 	shellBack.Size = UDim2.fromScale(1, 1)
 	shellBack.BackgroundColor3 = COLOR_WINDOW_BG
 	shellBack.BorderSizePixel = 0
+	shellBack.ClipsDescendants = true
 	shellBack.ZIndex = 1
 	Theme.addCorner(shellBack, UDim.new(0, 12))
 	Theme.addStroke(shellBack, COLOR_BORDER, 1.2, 0)
 	shellBack.Parent = win
 
-	-- 1. Top Header Bar (Y: 0..0.095)
-	local header = Instance.new("Frame")
-	header.Name = "TopHeader"
-	header.BackgroundTransparency = 1
-	header.Position = UDim2.fromScale(0, 0)
-	header.Size = UDim2.fromScale(1, 0.095)
-	header.ZIndex = 5
-	header.Parent = win
-
-	-- Top-left Gradient Title Bar (X: 0..0.60, H: 46px)
+	-- Flush Top-Left Gradient Title Bar inside ShellBackdrop (top-left + bottom-right rounded 12px, NO UIStroke)
 	local ribbon = Instance.new("Frame")
 	ribbon.Name = "HeaderRibbon"
 	ribbon.Position = UDim2.fromOffset(0, 0)
 	ribbon.Size = UDim2.new(0.60, 0, 0, 46)
 	ribbon.BackgroundColor3 = Color3.new(1, 1, 1)
 	ribbon.BorderSizePixel = 0
-	ribbon.ZIndex = 6
-	Theme.addCorner(ribbon, UDim.new(0, 8))
-	Theme.addStroke(ribbon, Color3.fromRGB(139, 233, 253), 1, 0.15)
-	ribbon.Parent = header
+	ribbon.ZIndex = 3
+	Theme.addCorner(ribbon, UDim.new(0, 12))
+	ribbon.Parent = shellBack
 
 	local ribbonGrad = Instance.new("UIGradient")
 	ribbonGrad.Rotation = 0
@@ -386,6 +398,27 @@ function LaptopWindow.mount()
 		ColorSequenceKeypoint.new(1, Color3.fromRGB(91, 234, 214)), -- #5BEAD6
 	})
 	ribbonGrad.Parent = ribbon
+
+	-- Fill top-right & bottom-left inner corners so ONLY top-left (matching window) & bottom-right stay rounded
+	local topRightPatch = Instance.new("Frame")
+	topRightPatch.Name = "TopRightCornerPatch"
+	topRightPatch.AnchorPoint = Vector2.new(1, 0)
+	topRightPatch.Position = UDim2.fromScale(1, 0)
+	topRightPatch.Size = UDim2.fromOffset(12, 12)
+	topRightPatch.BackgroundColor3 = Color3.fromRGB(91, 234, 214)
+	topRightPatch.BorderSizePixel = 0
+	topRightPatch.ZIndex = 3
+	topRightPatch.Parent = ribbon
+
+	local bottomLeftPatch = Instance.new("Frame")
+	bottomLeftPatch.Name = "BottomLeftCornerPatch"
+	bottomLeftPatch.AnchorPoint = Vector2.new(0, 1)
+	bottomLeftPatch.Position = UDim2.fromScale(0, 1)
+	bottomLeftPatch.Size = UDim2.fromOffset(12, 12)
+	bottomLeftPatch.BackgroundColor3 = Color3.fromRGB(139, 66, 245)
+	bottomLeftPatch.BorderSizePixel = 0
+	bottomLeftPatch.ZIndex = 3
+	bottomLeftPatch.Parent = ribbon
 
 	local titleLbl = Instance.new("TextLabel")
 	titleLbl.Name = "HeaderTitle"
@@ -398,16 +431,25 @@ function LaptopWindow.mount()
 	titleLbl.TextSize = 20
 	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
 	titleLbl.TextTruncate = Enum.TextTruncate.AtEnd
-	titleLbl.ZIndex = 7
+	titleLbl.ZIndex = 4
 	titleLbl.Parent = ribbon
 
-	-- Top-right Status Chips: "0 ₽", "LVL 1", and Red Close "X"
+	-- 1. Top Header Bar (Y: 0..0.095)
+	local header = Instance.new("Frame")
+	header.Name = "TopHeader"
+	header.BackgroundTransparency = 1
+	header.Position = UDim2.fromScale(0, 0)
+	header.Size = UDim2.fromScale(1, 0.095)
+	header.ZIndex = 5
+	header.Parent = win
+
+	-- Top-right Status Chips: Yellow "₽" coin + light Balance, "LVL 1", and Red Close "X"
 	local rightCluster = Instance.new("Frame")
 	rightCluster.Name = "RightStatusCluster"
 	rightCluster.BackgroundTransparency = 1
 	rightCluster.AnchorPoint = Vector2.new(1, 0.5)
 	rightCluster.Position = UDim2.new(1, -14, 0.5, 0)
-	rightCluster.Size = UDim2.fromOffset(390, 38)
+	rightCluster.Size = UDim2.fromOffset(410, 38)
 	rightCluster.ZIndex = 6
 	rightCluster.Parent = header
 
@@ -419,19 +461,48 @@ function LaptopWindow.mount()
 	rightLayout.Padding = UDim.new(0, 8)
 	rightLayout.Parent = rightCluster
 
-	-- Balance Chip (Text only, no extra icon)
+	-- Balance Chip (Circular yellow ₽ coin on left + white/light amount text)
 	local balChip = Instance.new("Frame")
 	balChip.Name = "BalanceChip"
 	balChip.AutomaticSize = Enum.AutomaticSize.X
-	balChip.Size = UDim2.fromOffset(96, 34)
-	balChip.BackgroundColor3 = COLOR_CHIP_BG
+	balChip.Size = UDim2.fromOffset(104, 34)
+	balChip.BackgroundColor3 = COLOR_PANEL_BG
 	balChip.BorderSizePixel = 0
 	balChip.LayoutOrder = 1
 	balChip.ZIndex = 6
 	Theme.addCorner(balChip, UDim.new(0, 6))
 	Theme.addStroke(balChip, COLOR_BORDER, 1, 0)
-	Theme.addPadding(balChip, 4, 14)
+	Theme.addPadding(balChip, 4, 10)
 	balChip.Parent = rightCluster
+
+	local balLayout = Instance.new("UIListLayout")
+	balLayout.FillDirection = Enum.FillDirection.Horizontal
+	balLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	balLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	balLayout.Padding = UDim.new(0, 7)
+	balLayout.Parent = balChip
+
+	local coinIcon = Instance.new("Frame")
+	coinIcon.Name = "CoinIcon"
+	coinIcon.Size = UDim2.fromOffset(20, 20)
+	coinIcon.BackgroundColor3 = Color3.fromRGB(250, 204, 21) -- #FACC15
+	coinIcon.BorderSizePixel = 0
+	coinIcon.LayoutOrder = 1
+	coinIcon.ZIndex = 7
+	Theme.addCorner(coinIcon, Theme.Radii.Pill)
+	Theme.addStroke(coinIcon, Color3.fromRGB(202, 138, 4), 1, 0) -- #CA8A04
+	coinIcon.Parent = balChip
+
+	local coinGlyph = Instance.new("TextLabel")
+	coinGlyph.Name = "RubleSymbol"
+	coinGlyph.BackgroundTransparency = 1
+	coinGlyph.Size = UDim2.fromScale(1, 1)
+	coinGlyph.Font = Enum.Font.GothamBlack
+	coinGlyph.Text = "₽"
+	coinGlyph.TextColor3 = Color3.fromRGB(38, 24, 4)
+	coinGlyph.TextSize = 12
+	coinGlyph.ZIndex = 8
+	coinGlyph.Parent = coinIcon
 
 	local balLbl = Instance.new("TextLabel")
 	balLbl.Name = "BalanceText"
@@ -440,8 +511,9 @@ function LaptopWindow.mount()
 	balLbl.Size = UDim2.fromScale(0, 1)
 	balLbl.Font = Theme.Fonts.Bold
 	balLbl.Text = "0 ₽"
-	balLbl.TextColor3 = Color3.fromRGB(110, 231, 160) -- #6EE7A0
+	balLbl.TextColor3 = Color3.fromRGB(241, 245, 249) -- #F1F5F9
 	balLbl.TextSize = 15
+	balLbl.LayoutOrder = 2
 	balLbl.ZIndex = 7
 	balLbl.Parent = balChip
 	balanceValueLabel = balLbl
@@ -451,7 +523,7 @@ function LaptopWindow.mount()
 	lvlChip.Name = "LevelChip"
 	lvlChip.AutomaticSize = Enum.AutomaticSize.X
 	lvlChip.Size = UDim2.fromOffset(82, 34)
-	lvlChip.BackgroundColor3 = COLOR_CHIP_BG
+	lvlChip.BackgroundColor3 = COLOR_PANEL_BG
 	lvlChip.BorderSizePixel = 0
 	lvlChip.LayoutOrder = 2
 	lvlChip.ZIndex = 6
@@ -514,7 +586,7 @@ function LaptopWindow.mount()
 		end
 	end)
 
-	-- 2. Top Centered 3-Tab Navigation Strip (Y: 0.098..0.195)
+	-- 2. Top Centered 3-Tab Navigation Strip (Y: 0.098..0.195), Left-Aligned Icon + Left-Aligned Text
 	local tabBar = Instance.new("Frame")
 	tabBar.Name = "TopNavTabs"
 	tabBar.BackgroundTransparency = 1
@@ -555,7 +627,7 @@ function LaptopWindow.mount()
 		local bgFrame = Instance.new("Frame")
 		bgFrame.Name = "Bg"
 		bgFrame.Size = UDim2.fromScale(1, 1)
-		bgFrame.BackgroundColor3 = COLOR_TAB_INACTIVE
+		bgFrame.BackgroundColor3 = COLOR_PANEL_BG
 		bgFrame.BorderSizePixel = 0
 		bgFrame.ZIndex = 5
 		Theme.addCorner(bgFrame, UDim.new(0, 8))
@@ -567,27 +639,34 @@ function LaptopWindow.mount()
 		bgGrad.Enabled = false
 		bgGrad.Parent = bgFrame
 
+		local iconSlot = AutoIcons.create(tabSpec.iconKind, 28, tabSpec.accent)
+		iconSlot.Name = "TabIcon"
+		iconSlot.AnchorPoint = Vector2.new(0, 0.5)
+		iconSlot.Position = UDim2.new(0, 12, 0.5, 0)
+		iconSlot.ZIndex = 6
+		iconSlot.Parent = bgFrame
+
 		local tLbl = Instance.new("TextLabel")
 		tLbl.Name = "Title"
 		tLbl.BackgroundTransparency = 1
-		tLbl.Position = UDim2.fromOffset(8, 6)
-		tLbl.Size = UDim2.new(1, -16, 0, 20)
+		tLbl.Position = UDim2.fromOffset(50, 6)
+		tLbl.Size = UDim2.new(1, -58, 0, 20)
 		tLbl.Font = Enum.Font.GothamBlack
 		tLbl.Text = tabSpec.title
 		tLbl.TextSize = 14
-		tLbl.TextXAlignment = Enum.TextXAlignment.Center
+		tLbl.TextXAlignment = Enum.TextXAlignment.Left
 		tLbl.ZIndex = 6
 		tLbl.Parent = bgFrame
 
 		local sLbl = Instance.new("TextLabel")
 		sLbl.Name = "SubTitle"
 		sLbl.BackgroundTransparency = 1
-		sLbl.Position = UDim2.fromOffset(8, 26)
-		sLbl.Size = UDim2.new(1, -16, 0, 15)
+		sLbl.Position = UDim2.fromOffset(50, 26)
+		sLbl.Size = UDim2.new(1, -58, 0, 15)
 		sLbl.Font = Theme.Fonts.SemiBold
 		sLbl.Text = tabSpec.sub
 		sLbl.TextSize = 11
-		sLbl.TextXAlignment = Enum.TextXAlignment.Center
+		sLbl.TextXAlignment = Enum.TextXAlignment.Left
 		sLbl.ZIndex = 6
 		sLbl.Parent = bgFrame
 
@@ -627,7 +706,7 @@ function LaptopWindow.mount()
 	uiScale = scale
 	contentHost = host
 
-	-- Register clean empty frames for Upcoming Tabs (no invented placeholders)
+	-- Register clean empty frames for Upcoming Tabs
 	LaptopWindow.registerPage("Upgrade", function() end)
 	LaptopWindow.registerPage("Inventory", function() end)
 
@@ -637,7 +716,7 @@ function LaptopWindow.mount()
 	unbindViewport = Theme.bindViewportChanged(updateResponsiveLayout)
 end
 
---- Status helper kept for controller compatibility (flat shell without overlays).
+--- Status helper kept for controller compatibility.
 function LaptopWindow.showStatusMessage(_message: string, _isError: boolean?)
 end
 
