@@ -23,6 +23,7 @@ local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local LevelConfig = require(ConfigFolder:WaitForChild("LevelConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
 local ShopConfig = require(ConfigFolder:WaitForChild("ShopConfig") :: ModuleScript)
+local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 local RemotesSchema = require(NetFolder:WaitForChild("RemotesSchema") :: ModuleScript)
 
 local ServerFolder = script.Parent.Parent
@@ -159,8 +160,8 @@ local function isNearTeaShop(player: Player): boolean
 	return false
 end
 
-local function findFreeRackSlot(garageRackPlacements: { [string]: string }): number?
-	for slot = 1, ProfileConfig.MAX_RACK_SLOTS do
+local function findFreeRackSlot(garageRackPlacements: { [string]: string }, maxRackSlots: number): number?
+	for slot = 1, maxRackSlots do
 		if garageRackPlacements[tostring(slot)] == nil then
 			return slot
 		end
@@ -363,7 +364,7 @@ function ShopService.useItem(player: Player, itemId: string): ShopActionResult
 			if #profile.plates >= ProfileConfig.MAX_COLLECTION_SIZE then
 				return false, "CollectionFull"
 			end
-			local freeSlot = findFreeRackSlot(profile.garageRackPlacements)
+			local freeSlot = findFreeRackSlot(profile.garageRackPlacements, UpgradeConfig.getUnlockedRackSlots(profile))
 			if not freeSlot then
 				return false, "NoFreeRackSlot"
 			end

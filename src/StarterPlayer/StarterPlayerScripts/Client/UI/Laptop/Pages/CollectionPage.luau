@@ -19,6 +19,7 @@ local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local PlateEvaluator = require(PlatesFolder:WaitForChild("PlateEvaluator") :: ModuleScript)
 local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
+local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 
 local Theme = require(script.Parent.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
 local LaptopWindow = require(script.Parent.Parent:WaitForChild("LaptopWindow") :: ModuleScript)
@@ -222,8 +223,10 @@ local function refreshInspector()
 	preview3DHandle.setActive(isCollectionVisible)
 
 	local rackCount, wallCount = countPlacements(cachedSnapshot.plates)
-	local rackFull = rackCount >= ProfileConfig.MAX_RACK_SLOTS
-	local wallFull = wallCount >= ProfileConfig.MAX_WALL_SLOTS
+	local unlockedRackSlots = UpgradeConfig.getUnlockedRackSlots(cachedSnapshot)
+	local unlockedWallSlots = UpgradeConfig.getUnlockedWallSlots(cachedSnapshot)
+	local rackFull = rackCount >= unlockedRackSlots
+	local wallFull = wallCount >= unlockedWallSlots
 
 	local raritySpec = EconomyConfig.RARITIES[plate.rarity]
 	local rarityName = if raritySpec then raritySpec.displayName else plate.rarity
@@ -287,7 +290,7 @@ local function refreshInspector()
 				not cachedBusy
 			)
 			inspectorWallBtn.setStyle(
-				if wallFull then `{wallCount}/{ProfileConfig.MAX_WALL_SLOTS}` else "Стена",
+				if wallFull then `{wallCount}/{unlockedWallSlots}` else "Стена",
 				if wallFull then Theme.Colors.LockedBg else Theme.Colors.InfoBg,
 				if wallFull then Theme.Colors.Locked else Theme.Colors.Info,
 				if wallFull then Theme.Colors.Border else Theme.Colors.Info,
@@ -295,7 +298,7 @@ local function refreshInspector()
 			)
 		else
 			inspectorPlaceBtn.setStyle(
-				if rackFull then `{rackCount}/{ProfileConfig.MAX_RACK_SLOTS}` else "Стеллаж",
+				if rackFull then `{rackCount}/{unlockedRackSlots}` else "Стеллаж",
 				if rackFull then Theme.Colors.LockedBg else Theme.Colors.Primary,
 				if rackFull then Theme.Colors.Locked else Theme.Colors.TextPrimary,
 				if rackFull then Theme.Colors.Border else Theme.Colors.PrimaryAccent,
@@ -311,14 +314,14 @@ local function refreshInspector()
 		end
 	else
 		inspectorPlaceBtn.setStyle(
-			if rackFull then `{rackCount}/{ProfileConfig.MAX_RACK_SLOTS}` else "Стеллаж",
+			if rackFull then `{rackCount}/{unlockedRackSlots}` else "Стеллаж",
 			if rackFull then Theme.Colors.LockedBg else Theme.Colors.Primary,
 			if rackFull then Theme.Colors.Locked else Theme.Colors.TextPrimary,
 			if rackFull then Theme.Colors.Border else Theme.Colors.PrimaryAccent,
 			(not cachedBusy) and (not rackFull)
 		)
 		inspectorWallBtn.setStyle(
-			if wallFull then `{wallCount}/{ProfileConfig.MAX_WALL_SLOTS}` else "Стена",
+			if wallFull then `{wallCount}/{unlockedWallSlots}` else "Стена",
 			if wallFull then Theme.Colors.LockedBg else Theme.Colors.InfoBg,
 			if wallFull then Theme.Colors.Locked else Theme.Colors.Info,
 			if wallFull then Theme.Colors.Border else Theme.Colors.Info,
@@ -476,9 +479,10 @@ local function rebuildCatalog()
 
 	local plates = cachedSnapshot.plates
 	local _, wallCount = countPlacements(plates)
+	local unlockedWallSlots = UpgradeConfig.getUnlockedWallSlots(cachedSnapshot)
 
-	wallCounterLabel.Text = `Стена {wallCount}/{ProfileConfig.MAX_WALL_SLOTS}`
-	if wallCount >= ProfileConfig.MAX_WALL_SLOTS then
+	wallCounterLabel.Text = `Стена {wallCount}/{unlockedWallSlots}`
+	if wallCount >= unlockedWallSlots then
 		wallCounterBadge.BackgroundColor3 = Theme.Colors.WarningBg
 		wallCounterLabel.TextColor3 = Theme.Colors.AccentAmber
 	else
@@ -706,7 +710,7 @@ function CollectionPage.mount(parentScroll: ScrollingFrame, cb: CollectionCallba
 	countLbl.Parent = topMetaRow
 	countHeaderLabel = countLbl
 
-	local wBadge, wLbl = UiWidgets.createBadge("WallCounterBadge", "Стена 0/6", Theme.Colors.InfoBg, Theme.Colors.Info)
+	local wBadge, wLbl = UiWidgets.createBadge("WallCounterBadge", "Стена 0/1", Theme.Colors.InfoBg, Theme.Colors.Info)
 	wBadge.AnchorPoint = Vector2.new(1, 0.5)
 	wBadge.Position = UDim2.new(1, 0, 0.5, 0)
 	wBadge.Parent = topMetaRow

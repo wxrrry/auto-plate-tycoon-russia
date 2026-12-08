@@ -15,17 +15,20 @@ local PlatesFolder = Shared:WaitForChild("Plates")
 
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
+local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 local PlateModelBuilder = require(PlatesFolder:WaitForChild("PlateModelBuilder") :: ModuleScript)
 local PlateStyles = require(PlatesFolder:WaitForChild("PlateStyles") :: ModuleScript)
 
 local ServerFolder = script.Parent.Parent
 local ServicesFolder = ServerFolder:WaitForChild("Services")
+local WorldFolder = ServerFolder:WaitForChild("World")
 
 local PlayerDataService = require(ServicesFolder:WaitForChild("PlayerDataService") :: ModuleScript)
 local GarageOwnershipService = require(ServicesFolder:WaitForChild("GarageOwnershipService") :: ModuleScript)
 local PlateInventoryService = require(ServicesFolder:WaitForChild("PlateInventoryService") :: ModuleScript)
 local PlateRollService = require(ServicesFolder:WaitForChild("PlateRollService") :: ModuleScript)
 local ShopService = require(ServicesFolder:WaitForChild("ShopService") :: ModuleScript)
+local RussianGarageBuilder = require(WorldFolder:WaitForChild("RussianGarageBuilder") :: ModuleScript)
 
 type PlateRecord = GameTypes.PlateRecord
 type SlotKind = GameTypes.SlotKind
@@ -52,13 +55,17 @@ local function setWallPlaceholderVisible(garage: Model, slotIndex: number, visib
 	if not wallMounts then
 		return
 	end
-	local wallSlot = wallMounts:FindFirstChild(string.format("WallSlot_%d", slotIndex))
+	local wallSlot = wallMounts:FindFirstChild(string.format("WallSlot_%d", slotIndex), true)
 	if not wallSlot then
 		return
 	end
 	local placeholderGui = wallSlot:FindFirstChildOfClass("SurfaceGui")
 	if placeholderGui then
-		placeholderGui.Enabled = visible
+		if visible and wallSlot:IsA("BasePart") and wallSlot.Transparency >= 0.99 then
+			placeholderGui.Enabled = false
+		else
+			placeholderGui.Enabled = visible
+		end
 	end
 end
 
@@ -112,7 +119,7 @@ local function renderSingleSlot(garage: Model, slotKind: SlotKind, slotIndex: nu
 		plateModel:SetAttribute("PlateId", plate.id)
 	else
 		local wallMounts = garage:FindFirstChild("WallPlateMounts")
-		local wallSlot = if wallMounts then wallMounts:FindFirstChild(string.format("WallSlot_%d", slotIndex)) else nil
+		local wallSlot = if wallMounts then wallMounts:FindFirstChild(string.format("WallSlot_%d", slotIndex), true) else nil
 		if not (wallSlot and wallSlot:IsA("BasePart")) then
 			return
 		end
@@ -165,6 +172,17 @@ function GaragePlateService.syncPlayerGarage(player: Player)
 
 	GaragePlateService.clearGarageDisplay(garage)
 
+	local unlockedRackSlots = UpgradeConfig.getUnlockedRackSlots(snapshot)
+	local unlockedWallSlots = UpgradeConfig.getUnlockedWallSlots(snapshot)
+	RussianGarageBuilder.applyGarageUpgrades(garage, {
+		isOwned = true,
+		rackSections = UpgradeConfig.getUnlockedRackSections(snapshot),
+		wallSlots = unlockedWallSlots,
+		basementUnlocked = UpgradeConfig.isBasementUnlocked(snapshot),
+		preservesUnlocked = UpgradeConfig.isPreservesUnlocked(snapshot),
+		crateCount = UpgradeConfig.getUnlockedCrateCount(snapshot),
+	})
+
 	local plateById: { [string]: PlateRecord } = {}
 	for _, plate in snapshot.plates do
 		plateById[plate.id] = plate
@@ -173,7 +191,7 @@ function GaragePlateService.syncPlayerGarage(player: Player)
 	for slotKey, plateId in snapshot.garageRackPlacements do
 		local slotNum = tonumber(slotKey)
 		local plate = plateById[plateId]
-		if slotNum and plate then
+		if slotNum and slotNum <= unlockedRackSlots and plate then
 			renderSingleSlot(garage, "Rack", slotNum, plate)
 		end
 	end
@@ -181,7 +199,7 @@ function GaragePlateService.syncPlayerGarage(player: Player)
 	for slotKey, plateId in snapshot.wallPlacements do
 		local slotNum = tonumber(slotKey)
 		local plate = plateById[plateId]
-		if slotNum and plate then
+		if slotNum and slotNum <= unlockedWallSlots and plate then
 			renderSingleSlot(garage, "Wall", slotNum, plate)
 		end
 	end

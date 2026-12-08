@@ -23,6 +23,7 @@ local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local PlateRarityConfig = require(ConfigFolder:WaitForChild("PlateRarityConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
+local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
 
 local ControllersFolder = script.Parent
@@ -670,7 +671,8 @@ local function mountPages()
 				if slotKind == "Wall" then
 					local snap = StateController.getSnapshot()
 					if snap then
-						for i = 1, ProfileConfig.MAX_WALL_SLOTS do
+						local unlockedWallSlots = UpgradeConfig.getUnlockedWallSlots(snap)
+						for i = 1, unlockedWallSlots do
 							if snap.wallPlacements[tostring(i)] == nil then
 								slotIndex = i
 								break
@@ -713,8 +715,12 @@ local function mountPages()
 							false
 						)
 					else
+						local snap = StateController.getSnapshot()
+						local hasCrates = snap ~= nil and UpgradeConfig.getUnlockedCrateCount(snap) > 0
 						LaptopWindow.showStatusMessage(
-							"Все ящики заполнены — номер убран на склад (вниз списка).",
+							if hasCrates
+								then "Все ящики заполнены — номер убран на склад (вниз списка)."
+								else "Номер убран со стенда на склад.",
 							false
 						)
 					end

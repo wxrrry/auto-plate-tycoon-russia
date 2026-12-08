@@ -18,6 +18,7 @@ local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local PlateEvaluator = require(PlatesFolder:WaitForChild("PlateEvaluator") :: ModuleScript)
 local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
+local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 
 local Theme = require(script.Parent.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
 local LaptopWindow = require(script.Parent.Parent:WaitForChild("LaptopWindow") :: ModuleScript)
@@ -170,6 +171,7 @@ local function refreshInspector(entries: { VaultEntry })
 					rackCount += 1
 				end
 			end
+			local unlockedRackSlots = UpgradeConfig.getUnlockedRackSlots(cachedSnapshot)
 			if cachedBusy then
 				returnToRackBtn.setStyle(
 					"Выполнение...",
@@ -178,9 +180,9 @@ local function refreshInspector(entries: { VaultEntry })
 					Theme.Colors.Border,
 					false
 				)
-			elseif rackCount >= ProfileConfig.MAX_RACK_SLOTS then
+			elseif rackCount >= unlockedRackSlots then
 				returnToRackBtn.setStyle(
-					`Стеллаж заполнен ({rackCount}/{ProfileConfig.MAX_RACK_SLOTS})`,
+					`Стеллаж заполнен ({rackCount}/{unlockedRackSlots})`,
 					Theme.Colors.LockedBg,
 					Theme.Colors.TextMuted,
 					Theme.Colors.Border,

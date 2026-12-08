@@ -12,7 +12,15 @@ export type RarityId =
 	| "Legendary"
 	| "Mythic"
 
-export type UpgradeKind = "multiRoll" | "autoRoll" | "autoSell"
+export type UpgradeKind =
+	"multiRoll"
+	| "autoRoll"
+	| "autoSell"
+	| "rackSections"
+	| "wallSlots"
+	| "basement"
+	| "preserves"
+	| "collectionCrates"
 
 export type SlotKind = "Rack" | "Wall"
 
@@ -47,6 +55,11 @@ export type UpgradeLevels = {
 	multiRoll: number,
 	autoRoll: number,
 	autoSell: number,
+	rackSections: number,
+	wallSlots: number,
+	basement: number,
+	preserves: number,
+	collectionCrates: number,
 }
 
 export type PlayerUnlocks = {

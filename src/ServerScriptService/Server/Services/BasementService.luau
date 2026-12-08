@@ -20,6 +20,7 @@ local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
+local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 local PlateModelBuilder = require(PlatesFolder:WaitForChild("PlateModelBuilder") :: ModuleScript)
 local RemotesSchema = require(NetFolder:WaitForChild("RemotesSchema") :: ModuleScript)
 
@@ -154,6 +155,7 @@ function BasementService.syncPlayerBasement(player: Player)
 
 	BasementService.clearGarageDisplay(garage)
 	local displayFolder = getOrCreateDisplayFolder(basement)
+	local unlockedCrates = UpgradeConfig.getUnlockedCrateCount(snapshot)
 
 	for idx = 1, ProfileConfig.MAX_BASEMENT_CRATES do
 		local crate = snapshot.basementCrates[tostring(idx)]
@@ -161,7 +163,7 @@ function BasementService.syncPlayerBasement(player: Player)
 		if crateModel then
 			updateCratePlaqueText(crateModel, idx, crate)
 
-			if crate and #crate.plates > 0 then
+			if idx <= unlockedCrates and crate and #crate.plates > 0 then
 				local mountPart = crateModel:FindFirstChild("CrateSampleMount")
 				if mountPart and mountPart:IsA("BasePart") then
 					local samplePlate = crate.plates[#crate.plates]
@@ -245,6 +247,9 @@ function BasementService.activatePreserve(player: Player, preserveId: string): B
 
 	local finalExpiresAt = 0
 	local ok, reason = PlayerDataService.updateProfile(player, function(profile: PlayerProfile): (boolean, string?)
+		if not UpgradeConfig.isPreservesUnlocked(profile) then
+			return false, "PreservesLocked"
+		end
 		local now = os.time()
 		local buffs = profile.cellarBuffs
 		local cooldownUntil = buffs.cooldowns[spec.id] or 0
@@ -306,6 +311,9 @@ function BasementService.storePlateInCrate(
 	local finalCount = 0
 
 	local ok, reason = PlayerDataService.updateProfile(player, function(profile: PlayerProfile): (boolean, string?)
+		if validCrate > UpgradeConfig.getUnlockedCrateCount(profile) then
+			return false, "CrateLocked"
+		end
 		local crateKey = tostring(validCrate)
 		local crate = profile.basementCrates[crateKey]
 		if not crate then
@@ -387,6 +395,9 @@ function BasementService.storeMatchingInCrate(player: Player, crateIndex: number
 	local finalCount = 0
 
 	local ok, reason = PlayerDataService.updateProfile(player, function(profile: PlayerProfile): (boolean, string?)
+		if validCrate > UpgradeConfig.getUnlockedCrateCount(profile) then
+			return false, "CrateLocked"
+		end
 		local crate = profile.basementCrates[tostring(validCrate)]
 		if not crate or not crate.rule then
 			return false, "CrateRuleNotSet"
@@ -456,6 +467,9 @@ function BasementService.withdrawPlateFromCrate(player: Player, crateIndex: numb
 	local finalCount = 0
 
 	local ok, reason = PlayerDataService.updateProfile(player, function(profile: PlayerProfile): (boolean, string?)
+		if validCrate > UpgradeConfig.getUnlockedCrateCount(profile) then
+			return false, "CrateLocked"
+		end
 		local crate = profile.basementCrates[tostring(validCrate)]
 		if not crate then
 			return false, "PlateNotFound"

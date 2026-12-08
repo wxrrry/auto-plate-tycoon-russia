@@ -67,6 +67,17 @@ type RarityRowRefs = {
 	readOnlyLabel: TextLabel,
 }
 
+type GarageCardRefs = {
+	upgradeId: UpgradeKind,
+	card: Frame,
+	stroke: UIStroke,
+	badge: Frame,
+	badgeLabel: TextLabel,
+	effectLabel: TextLabel,
+	priceLabel: TextLabel,
+	buyButton: UiWidgets.ButtonHandle,
+}
+
 local TRACKS: { TrackMeta } = {
 	{
 		id = "multiRoll",
@@ -153,6 +164,7 @@ local asFarBadge: Frame? = nil
 local asFarLabel: TextLabel? = nil
 
 local rarityRows: { RarityRowRefs } = {}
+local garageCardRefs: { GarageCardRefs } = {}
 
 -- Level & Perks UI
 local levelTitleLabel: TextLabel? = nil
@@ -909,11 +921,133 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, cb: UpgradesCallbacks)
 	end)
 	inspBuyBtn = buyBtn
 
-	-- 3. Merged Automation Console
+	-- 3. Garage Infrastructure & Expansion Upgrades
+	local garageCard, garageBody = UiWidgets.createSectionCard(
+		"GarageUpgradesCard",
+		"Обустройство гаража",
+		3,
+		"Расширяйте стеллаж, Стену Почёта и открывайте подвал с закатками и ящиками",
+		"Wrench",
+		Theme.Colors.PrimaryAccent
+	)
+	garageCard.Parent = parentScroll
+
+	local garageGrid = Instance.new("Frame")
+	garageGrid.Name = "GarageUpgradesGrid"
+	garageGrid.BackgroundTransparency = 1
+	garageGrid.Size = UDim2.new(1, 0, 0, 0)
+	garageGrid.AutomaticSize = Enum.AutomaticSize.Y
+	garageGrid.LayoutOrder = 1
+	garageGrid.Parent = garageBody
+
+	local garageGridLayout = Instance.new("UIGridLayout")
+	garageGridLayout.CellSize = UDim2.new(0.5, -5, 0, 128)
+	garageGridLayout.CellPadding = UDim2.fromOffset(8, 8)
+	garageGridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	garageGridLayout.Parent = garageGrid
+
+	for idx, upgradeId in UpgradeConfig.GARAGE_UPGRADE_ORDER do
+		local def = UpgradeConfig.DEFINITIONS[upgradeId]
+		if not def then
+			continue
+		end
+
+		local card = Instance.new("Frame")
+		card.Name = `GarageUpgrade_{upgradeId}`
+		card.BackgroundColor3 = Theme.Colors.SurfaceElevated
+		card.BorderSizePixel = 0
+		card.LayoutOrder = idx
+		Theme.addCorner(card, Theme.Radii.Small)
+		local cardStroke = Theme.addStroke(card, Theme.Colors.Border, 1.2, 0.2)
+		Theme.addPadding(card, 8, 10)
+		card.Parent = garageGrid
+
+		local titleLbl = Instance.new("TextLabel")
+		titleLbl.Name = "UpgradeTitle"
+		titleLbl.BackgroundTransparency = 1
+		titleLbl.Position = UDim2.fromOffset(0, 0)
+		titleLbl.Size = UDim2.new(1, -86, 0, 18)
+		titleLbl.Text = def.title
+		titleLbl.TextColor3 = Theme.Colors.TextPrimary
+		titleLbl.Font = Theme.Fonts.Bold
+		titleLbl.TextSize = 13
+		titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+		titleLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		titleLbl.Parent = card
+
+		local badgeFrame, badgeLbl = UiWidgets.createBadge(
+			`GarageBadge_{upgradeId}`,
+			"—",
+			Theme.Colors.SurfaceMuted,
+			Theme.Colors.TextSecondary
+		)
+		badgeFrame.AnchorPoint = Vector2.new(1, 0)
+		badgeFrame.Position = UDim2.fromScale(1, 0)
+		badgeFrame.Parent = card
+
+		local effectLbl = Instance.new("TextLabel")
+		effectLbl.Name = "UpgradeEffect"
+		effectLbl.BackgroundTransparency = 1
+		effectLbl.Position = UDim2.fromOffset(0, 22)
+		effectLbl.Size = UDim2.new(1, 0, 0, 32)
+		effectLbl.Text = ""
+		effectLbl.TextColor3 = Theme.Colors.TextSecondary
+		effectLbl.Font = Theme.Fonts.Regular
+		effectLbl.TextSize = 11
+		effectLbl.TextWrapped = true
+		effectLbl.TextXAlignment = Enum.TextXAlignment.Left
+		effectLbl.TextYAlignment = Enum.TextYAlignment.Top
+		effectLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		effectLbl.Parent = card
+
+		local priceLbl = Instance.new("TextLabel")
+		priceLbl.Name = "UpgradePrice"
+		priceLbl.BackgroundTransparency = 1
+		priceLbl.Position = UDim2.fromOffset(0, 56)
+		priceLbl.Size = UDim2.new(1, 0, 0, 16)
+		priceLbl.Text = ""
+		priceLbl.TextColor3 = Theme.Colors.AccentAmber
+		priceLbl.Font = Theme.Fonts.Bold
+		priceLbl.TextSize = 12
+		priceLbl.TextXAlignment = Enum.TextXAlignment.Left
+		priceLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		priceLbl.Parent = card
+
+		local actionBtn = UiWidgets.createButton({
+			name = `BuyGarageUpgrade_{upgradeId}`,
+			text = "Купить",
+			size = UDim2.new(1, 0, 0, 34),
+			bgColor = Theme.Colors.Success,
+			textColor = Theme.Colors.TextDark,
+			borderColor = Theme.darkenColor(Theme.Colors.Success, 0.25),
+			textSize = 12,
+		})
+		actionBtn.button.AnchorPoint = Vector2.new(0, 1)
+		actionBtn.button.Position = UDim2.new(0, 0, 1, 0)
+		actionBtn.button.Parent = card
+		actionBtn.button.Activated:Connect(function()
+			if callbacks and cachedNearComputer and not cachedBusy then
+				callbacks.onPurchaseUpgrade(upgradeId)
+			end
+		end)
+
+		table.insert(garageCardRefs, {
+			upgradeId = upgradeId,
+			card = card,
+			stroke = cardStroke,
+			badge = badgeFrame,
+			badgeLabel = badgeLbl,
+			effectLabel = effectLbl,
+			priceLabel = priceLbl,
+			buyButton = actionBtn,
+		})
+	end
+
+	-- 4. Merged Automation Console
 	local autoCard, autoBody = UiWidgets.createSectionCard(
 		"AutomationConsoleCard",
 		"Авто",
-		3,
+		4,
 		nil,
 		"Turbo",
 		Theme.Colors.Success
@@ -1199,11 +1333,11 @@ function UpgradesPage.mount(parentScroll: ScrollingFrame, cb: UpgradesCallbacks)
 		})
 	end
 
-	-- 4. Tea Shop Inventory Card (usable anytime from anywhere)
+	-- 5. Tea Shop Inventory Card (usable anytime from anywhere)
 	local shopCard, shopBody = UiWidgets.createSectionCard(
 		"TeaShopInventoryCard",
 		"ИНВЕНТАРЬ ЧАЙНОЙ ЛАВКИ",
-		4,
+		5,
 		"Активируйте купленные баффы и билеты из любой точки",
 		"Star",
 		Theme.Colors.AccentAmber
@@ -1294,6 +1428,117 @@ function UpgradesPage.render(
 	cachedGarageNumber = garageNumber
 
 	refreshInspectorAndTree()
+
+	-- Garage expansion & infrastructure cards
+	for _, item in garageCardRefs do
+		local status = UpgradeConfig.getStatusForProfile(snapshot :: any, item.upgradeId)
+		if not status then
+			continue
+		end
+
+		if status.maxLevel <= 1 then
+			if status.isMaxLevel then
+				item.badgeLabel.Text = "Открыто"
+				item.badge.BackgroundColor3 = Theme.Colors.SuccessBg
+				item.badgeLabel.TextColor3 = Theme.Colors.Success
+			elseif not status.isUnlocked then
+				item.badgeLabel.Text = "Подвал"
+				item.badge.BackgroundColor3 = Theme.Colors.LockedBg
+				item.badgeLabel.TextColor3 = Theme.Colors.Locked
+			else
+				item.badgeLabel.Text = "Закрыто"
+				item.badge.BackgroundColor3 = Theme.Colors.SurfaceMuted
+				item.badgeLabel.TextColor3 = Theme.Colors.TextSecondary
+			end
+		else
+			item.badgeLabel.Text = `{status.currentLevel}/{status.maxLevel}`
+			if status.isMaxLevel then
+				item.badge.BackgroundColor3 = Theme.Colors.SuccessBg
+				item.badgeLabel.TextColor3 = Theme.Colors.Success
+			elseif not status.isUnlocked then
+				item.badge.BackgroundColor3 = Theme.Colors.LockedBg
+				item.badgeLabel.TextColor3 = Theme.Colors.Locked
+			else
+				item.badge.BackgroundColor3 = Theme.Colors.InfoBg
+				item.badgeLabel.TextColor3 = Theme.Colors.Info
+			end
+		end
+
+		if status.isMaxLevel then
+			item.effectLabel.Text = status.currentEffectText
+			item.priceLabel.Text = "Максимум"
+			item.priceLabel.TextColor3 = Theme.Colors.Success
+			item.stroke.Color = Theme.Colors.Success
+		elseif not status.isUnlocked then
+			item.effectLabel.Text = "Требуется открыть подвал гаража"
+			local costVal = status.nextCost or 0
+			item.priceLabel.Text = `Цена: {Theme.formatCurrency(costVal)}`
+			item.priceLabel.TextColor3 = Theme.Colors.TextMuted
+			item.stroke.Color = Theme.Colors.Border
+		else
+			item.effectLabel.Text = if status.nextEffectText
+				then `{status.currentEffectText} -> {status.nextEffectText}`
+				else status.currentEffectText
+			local costVal = status.nextCost or 0
+			local canAfford = snapshot.balance >= costVal
+			item.priceLabel.Text = `Стоимость: {Theme.formatCurrency(costVal)}`
+			item.priceLabel.TextColor3 = if canAfford then Theme.Colors.AccentAmber else Theme.Colors.Danger
+			item.stroke.Color = if canAfford then Theme.Colors.PrimaryAccent else Theme.Colors.Border
+		end
+
+		if not cachedNearComputer then
+			item.buyButton.setStyle(
+				"К ПК!",
+				Theme.Colors.WarningBg,
+				Theme.Colors.AccentAmber,
+				Theme.Colors.AccentAmber,
+				false
+			)
+		elseif isBusy then
+			item.buyButton.setStyle(
+				"...",
+				Theme.Colors.SurfaceMuted,
+				Theme.Colors.TextMuted,
+				Theme.Colors.Border,
+				false
+			)
+		elseif status.isMaxLevel then
+			item.buyButton.setStyle(
+				"Открыто",
+				Theme.Colors.SuccessBg,
+				Theme.Colors.Success,
+				Theme.Colors.Success,
+				false
+			)
+		elseif not status.isUnlocked then
+			item.buyButton.setStyle(
+				"Нужен подвал",
+				Theme.Colors.LockedBg,
+				Theme.Colors.Locked,
+				Theme.Colors.Border,
+				false
+			)
+		else
+			local costVal = status.nextCost or 0
+			if snapshot.balance >= costVal then
+				item.buyButton.setStyle(
+					`Купить · {Theme.formatCurrency(costVal)}`,
+					Theme.Colors.Success,
+					Theme.Colors.TextDark,
+					Theme.darkenColor(Theme.Colors.Success, 0.25),
+					true
+				)
+			else
+				item.buyButton.setStyle(
+					`Мало ₽ · {Theme.formatCurrency(costVal)}`,
+					Theme.Colors.DangerBg,
+					Theme.Colors.Danger,
+					Theme.Colors.Danger,
+					false
+				)
+			end
+		end
+	end
 
 	-- Level & permanent milestone perks
 	local level = math.max(1, math.floor(snapshot.level or 1))

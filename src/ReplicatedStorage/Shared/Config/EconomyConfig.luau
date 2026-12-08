@@ -58,6 +58,13 @@ EconomyConfig.MAX_MULTI_ROLL_LEVEL = 5
 EconomyConfig.MAX_AUTO_ROLL_LEVEL = 5
 EconomyConfig.MAX_AUTO_SELL_LEVEL = 3
 
+EconomyConfig.SLOTS_PER_RACK_SECTION = 25
+EconomyConfig.MAX_RACK_SECTIONS = 5
+EconomyConfig.MAX_WALL_SLOTS_LEVEL = 6
+EconomyConfig.MAX_BASEMENT_LEVEL = 1
+EconomyConfig.MAX_PRESERVES_LEVEL = 1
+EconomyConfig.MAX_COLLECTION_CRATES_LEVEL = 4
+
 local RARITY_ORDER: { string } = {
 	"Common",
 	"Uncommon",
@@ -187,6 +194,46 @@ local AUTO_SELL_LEVELS: { [number]: AutoSellLevelSpec } = {
 	}),
 }
 EconomyConfig.AUTO_SELL_LEVELS = table.freeze(AUTO_SELL_LEVELS)
+
+local RACK_SECTION_LEVELS: { [number]: { level: number, sections: number, slots: number, cost: number } } = {
+	[1] = table.freeze({ level = 1, sections = 1, slots = 25, cost = 0 }),
+	[2] = table.freeze({ level = 2, sections = 2, slots = 50, cost = 12000 }),
+	[3] = table.freeze({ level = 3, sections = 3, slots = 75, cost = 35000 }),
+	[4] = table.freeze({ level = 4, sections = 4, slots = 100, cost = 90000 }),
+	[5] = table.freeze({ level = 5, sections = 5, slots = 125, cost = 220000 }),
+}
+EconomyConfig.RACK_SECTION_LEVELS = table.freeze(RACK_SECTION_LEVELS)
+
+local WALL_SLOT_LEVELS: { [number]: { level: number, slots: number, cost: number } } = {
+	[1] = table.freeze({ level = 1, slots = 1, cost = 0 }),
+	[2] = table.freeze({ level = 2, slots = 2, cost = 10000 }),
+	[3] = table.freeze({ level = 3, slots = 3, cost = 25000 }),
+	[4] = table.freeze({ level = 4, slots = 4, cost = 60000 }),
+	[5] = table.freeze({ level = 5, slots = 5, cost = 140000 }),
+	[6] = table.freeze({ level = 6, slots = 6, cost = 300000 }),
+}
+EconomyConfig.WALL_SLOT_LEVELS = table.freeze(WALL_SLOT_LEVELS)
+
+local BASEMENT_LEVELS: { [number]: { level: number, cost: number } } = {
+	[0] = table.freeze({ level = 0, cost = 0 }),
+	[1] = table.freeze({ level = 1, cost = 45000 }),
+}
+EconomyConfig.BASEMENT_LEVELS = table.freeze(BASEMENT_LEVELS)
+
+local PRESERVES_LEVELS: { [number]: { level: number, cost: number } } = {
+	[0] = table.freeze({ level = 0, cost = 0 }),
+	[1] = table.freeze({ level = 1, cost = 30000 }),
+}
+EconomyConfig.PRESERVES_LEVELS = table.freeze(PRESERVES_LEVELS)
+
+local COLLECTION_CRATE_LEVELS: { [number]: { level: number, crates: number, cost: number } } = {
+	[0] = table.freeze({ level = 0, crates = 0, cost = 0 }),
+	[1] = table.freeze({ level = 1, crates = 1, cost = 20000 }),
+	[2] = table.freeze({ level = 2, crates = 2, cost = 45000 }),
+	[3] = table.freeze({ level = 3, crates = 3, cost = 95000 }),
+	[4] = table.freeze({ level = 4, crates = 4, cost = 180000 }),
+}
+EconomyConfig.COLLECTION_CRATE_LEVELS = table.freeze(COLLECTION_CRATE_LEVELS)
 
 --- Calculates roll cost for `rollCount` (returns nil if invalid), applying optional buff discount.
 function EconomyConfig.getRollCost(rollCount: number, costMultiplier: number?): number?
@@ -342,6 +389,21 @@ function EconomyConfig.getUpgradeCost(upgradeKind: string, targetLevel: number):
 		return if spec and targetLevel >= 1 then spec.cost else nil
 	elseif upgradeKind == "autoSell" then
 		local spec = AUTO_SELL_LEVELS[targetLevel]
+		return if spec and targetLevel >= 1 then spec.cost else nil
+	elseif upgradeKind == "rackSections" then
+		local spec = RACK_SECTION_LEVELS[targetLevel]
+		return if spec and targetLevel >= 2 then spec.cost else nil
+	elseif upgradeKind == "wallSlots" then
+		local spec = WALL_SLOT_LEVELS[targetLevel]
+		return if spec and targetLevel >= 2 then spec.cost else nil
+	elseif upgradeKind == "basement" then
+		local spec = BASEMENT_LEVELS[targetLevel]
+		return if spec and targetLevel >= 1 then spec.cost else nil
+	elseif upgradeKind == "preserves" then
+		local spec = PRESERVES_LEVELS[targetLevel]
+		return if spec and targetLevel >= 1 then spec.cost else nil
+	elseif upgradeKind == "collectionCrates" then
+		local spec = COLLECTION_CRATE_LEVELS[targetLevel]
 		return if spec and targetLevel >= 1 then spec.cost else nil
 	end
 	return nil

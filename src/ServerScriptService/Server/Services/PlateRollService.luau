@@ -19,6 +19,7 @@ local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: Mo
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local LevelConfig = require(ConfigFolder:WaitForChild("LevelConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
+local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 local RemotesSchema = require(NetFolder:WaitForChild("RemotesSchema") :: ModuleScript)
 
 local ServerFolder = script.Parent.Parent
@@ -72,8 +73,8 @@ local requestDedup = InputValidator.createRequestDeduplicator(32)
 local rackPlacedListeners: { RackPlacedListener } = {}
 local started = false
 
-local function findFreeRackSlot(garageRackPlacements: { [string]: string }): number?
-	for slot = 1, ProfileConfig.MAX_RACK_SLOTS do
+local function findFreeRackSlot(garageRackPlacements: { [string]: string }, maxRackSlots: number): number?
+	for slot = 1, maxRackSlots do
 		if garageRackPlacements[tostring(slot)] == nil then
 			return slot
 		end
@@ -191,7 +192,8 @@ local function executeRollInternal(player: Player, explicitCount: number?, useSe
 					soldPrice = credited,
 				})
 			else
-				local freeSlot = findFreeRackSlot(profile.garageRackPlacements)
+				local maxRackSlots = UpgradeConfig.getUnlockedRackSlots(profile)
+				local freeSlot = findFreeRackSlot(profile.garageRackPlacements, maxRackSlots)
 				if freeSlot then
 					profile.garageRackPlacements[tostring(freeSlot)] = plate.id
 					plate.placement = {

@@ -22,14 +22,17 @@ local RemotesSchema = require(NetFolder:WaitForChild("RemotesSchema") :: ModuleS
 local ServerFolder = script.Parent.Parent
 local NetServerFolder = ServerFolder:WaitForChild("Net")
 local ServicesFolder = ServerFolder:WaitForChild("Services")
+local WorldFolder = ServerFolder:WaitForChild("World")
 
 local RemoteRegistry = require(NetServerFolder:WaitForChild("RemoteRegistry") :: ModuleScript)
 local RateLimiter = require(NetServerFolder:WaitForChild("RateLimiter") :: ModuleScript)
 local InputValidator = require(NetServerFolder:WaitForChild("InputValidator") :: ModuleScript)
 
+local BasementService = require(ServicesFolder:WaitForChild("BasementService") :: ModuleScript)
 local PlayerDataService = require(ServicesFolder:WaitForChild("PlayerDataService") :: ModuleScript)
 local EconomyService = require(ServicesFolder:WaitForChild("EconomyService") :: ModuleScript)
 local GarageOwnershipService = require(ServicesFolder:WaitForChild("GarageOwnershipService") :: ModuleScript)
+local RussianGarageBuilder = require(WorldFolder:WaitForChild("RussianGarageBuilder") :: ModuleScript)
 
 export type PlayerProfile = GameTypes.PlayerProfile
 export type UpgradeKind = GameTypes.UpgradeKind
@@ -166,6 +169,30 @@ function UpgradeService.purchaseUpgrade(player: Player, upgradeId: UpgradeKind |
 			ok = false,
 			error = reason or "PurchaseFailed",
 		}
+	end
+
+	if
+		upgradeId == "rackSections"
+		or upgradeId == "wallSlots"
+		or upgradeId == "basement"
+		or upgradeId == "preserves"
+		or upgradeId == "collectionCrates"
+	then
+		local ownedGarage = GarageOwnershipService.getPlayerGarage(player)
+		local snapshot = PlayerDataService.getProfileSnapshot(player)
+		if ownedGarage and snapshot then
+			RussianGarageBuilder.applyGarageUpgrades(ownedGarage, {
+				isOwned = true,
+				rackSections = UpgradeConfig.getUnlockedRackSections(snapshot),
+				wallSlots = UpgradeConfig.getUnlockedWallSlots(snapshot),
+				basementUnlocked = UpgradeConfig.isBasementUnlocked(snapshot),
+				preservesUnlocked = UpgradeConfig.isPreservesUnlocked(snapshot),
+				crateCount = UpgradeConfig.getUnlockedCrateCount(snapshot),
+			})
+			if upgradeId == "basement" or upgradeId == "collectionCrates" then
+				BasementService.syncPlayerBasement(player)
+			end
+		end
 	end
 
 	return {

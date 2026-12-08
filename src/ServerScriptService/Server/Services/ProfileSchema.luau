@@ -100,6 +100,11 @@ function ProfileSchema.createDefault(now: number): PlayerProfile
 			multiRoll = 1,
 			autoRoll = 0,
 			autoSell = 0,
+			rackSections = 1,
+			wallSlots = 1,
+			basement = 0,
+			preserves = 0,
+			collectionCrates = 0,
 		},
 		unlocks = {
 			autoRoll = false,
@@ -448,6 +453,14 @@ function ProfileSchema.reconcileAndSanitize(raw: unknown, now: number): PlayerPr
 	local multiRollLevel = sanitizeNumber(rawUpgrades.multiRoll, 1, 1, EconomyConfig.MAX_MULTI_ROLL_LEVEL, true)
 	local autoRollLevel = sanitizeNumber(rawUpgrades.autoRoll, 0, 0, EconomyConfig.MAX_AUTO_ROLL_LEVEL, true)
 	local autoSellLevel = sanitizeNumber(rawUpgrades.autoSell, 0, 0, EconomyConfig.MAX_AUTO_SELL_LEVEL, true)
+	local rackSectionsLevel = sanitizeNumber(rawUpgrades.rackSections, 1, 1, EconomyConfig.MAX_RACK_SECTIONS, true)
+	local wallSlotsLevel = sanitizeNumber(rawUpgrades.wallSlots, 1, 1, EconomyConfig.MAX_WALL_SLOTS_LEVEL, true)
+	local basementLevel = sanitizeNumber(rawUpgrades.basement, 0, 0, EconomyConfig.MAX_BASEMENT_LEVEL, true)
+	local preservesLevel = sanitizeNumber(rawUpgrades.preserves, 0, 0, EconomyConfig.MAX_PRESERVES_LEVEL, true)
+	local collectionCratesLevel = sanitizeNumber(rawUpgrades.collectionCrates, 0, 0, EconomyConfig.MAX_COLLECTION_CRATES_LEVEL, true)
+	if (preservesLevel > 0 or collectionCratesLevel > 0) and basementLevel < 1 then
+		basementLevel = 1
+	end
 
 	local rawUnlocks = if typeof(src.unlocks) == "table" then (src.unlocks :: { [string]: unknown }) else {}
 	local autoRollUnlocked = (rawUnlocks.autoRoll == true) or (autoRollLevel >= 1)
@@ -509,6 +522,11 @@ function ProfileSchema.reconcileAndSanitize(raw: unknown, now: number): PlayerPr
 			multiRoll = multiRollLevel,
 			autoRoll = autoRollLevel,
 			autoSell = autoSellLevel,
+			rackSections = rackSectionsLevel,
+			wallSlots = wallSlotsLevel,
+			basement = basementLevel,
+			preserves = preservesLevel,
+			collectionCrates = collectionCratesLevel,
 		},
 		unlocks = {
 			autoRoll = autoRollUnlocked,

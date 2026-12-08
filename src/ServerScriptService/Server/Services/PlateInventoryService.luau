@@ -16,6 +16,7 @@ local NetFolder = Shared:WaitForChild("Net")
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
+local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 local RemotesSchema = require(NetFolder:WaitForChild("RemotesSchema") :: ModuleScript)
 
 local ServerFolder = script.Parent.Parent
@@ -345,11 +346,14 @@ function PlateInventoryService.placePlate(
 			return false, "PlateAlreadyPlaced"
 		end
 
+		local unlockedMax = if slotKind == "Rack"
+			then UpgradeConfig.getUnlockedRackSlots(profile)
+			else UpgradeConfig.getUnlockedWallSlots(profile)
 		local targetMap = if slotKind == "Rack" then profile.garageRackPlacements else profile.wallPlacements
 		local resolvedSlot = validatedSlot
 
 		if resolvedSlot == nil then
-			for i = 1, maxSlots do
+			for i = 1, unlockedMax do
 				if targetMap[tostring(i)] == nil then
 					resolvedSlot = i
 					break
@@ -359,6 +363,9 @@ function PlateInventoryService.placePlate(
 				return false, "NoFreeRackSlot"
 			end
 		else
+			if resolvedSlot > unlockedMax then
+				return false, "SlotLocked"
+			end
 			if targetMap[tostring(resolvedSlot)] ~= nil then
 				return false, "SlotOccupied"
 			end
@@ -396,12 +403,16 @@ local function findTargetBasementCrate(
 	profile: PlayerProfile,
 	plate: PlateRecord
 ): (number?, GameTypes.BasementCrateData?)
+	local unlockedCrates = UpgradeConfig.getUnlockedCrateCount(profile)
+	if unlockedCrates <= 0 then
+		return nil, nil
+	end
 	if not profile.basementCrates then
 		profile.basementCrates = {}
 	end
 
 	-- Pass 1: Matching specific-rule crate (e.g. Region, Letters, Digits, Triple*)
-	for idx = 1, ProfileConfig.MAX_BASEMENT_CRATES do
+	for idx = 1, unlockedCrates do
 		local crate = profile.basementCrates[tostring(idx)]
 		if
 			crate
@@ -415,7 +426,7 @@ local function findTargetBasementCrate(
 	end
 
 	-- Pass 2: Existing general collection crate ("Any") with free space
-	for idx = 1, ProfileConfig.MAX_BASEMENT_CRATES do
+	for idx = 1, unlockedCrates do
 		local crate = profile.basementCrates[tostring(idx)]
 		if crate and crate.rule and crate.rule.kind == "Any" and #crate.plates < ProfileConfig.MAX_PLATES_PER_CRATE then
 			return idx, crate
@@ -423,7 +434,7 @@ local function findTargetBasementCrate(
 	end
 
 	-- Pass 3: First empty crate becomes a general collection crate ("Any")
-	for idx = 1, ProfileConfig.MAX_BASEMENT_CRATES do
+	for idx = 1, unlockedCrates do
 		local key = tostring(idx)
 		local crate = profile.basementCrates[key]
 		if not crate or #crate.plates == 0 then
@@ -567,8 +578,9 @@ function PlateInventoryService.returnPlateFromCrateToRack(
 			return false, "PlateNotFound"
 		end
 
+		local unlockedRackSlots = UpgradeConfig.getUnlockedRackSlots(profile)
 		local freeSlot: number? = nil
-		for i = 1, ProfileConfig.MAX_RACK_SLOTS do
+		for i = 1, unlockedRackSlots do
 			if profile.garageRackPlacements[tostring(i)] == nil then
 				freeSlot = i
 				break
@@ -665,11 +677,14 @@ function PlateInventoryService.movePlate(
 			oldKind, oldSlot = findPlateInPlacementMaps(profile, validId)
 		end
 
+		local unlockedMax = if targetKind == "Rack"
+			then UpgradeConfig.getUnlockedRackSlots(profile)
+			else UpgradeConfig.getUnlockedWallSlots(profile)
 		local targetMap = if targetKind == "Rack" then profile.garageRackPlacements else profile.wallPlacements
 		local resolvedSlot = validatedSlot
 
 		if resolvedSlot == nil then
-			for i = 1, maxSlots do
+			for i = 1, unlockedMax do
 				if targetMap[tostring(i)] == nil then
 					resolvedSlot = i
 					break
@@ -679,6 +694,9 @@ function PlateInventoryService.movePlate(
 				return false, if targetKind == "Wall" then "NoFreeWallSlot" else "NoFreeRackSlot"
 			end
 		else
+			if resolvedSlot > unlockedMax then
+				return false, "SlotLocked"
+			end
 			local currentOccupant = targetMap[tostring(resolvedSlot)]
 			if currentOccupant ~= nil and currentOccupant ~= validId then
 				return false, "SlotOccupied"

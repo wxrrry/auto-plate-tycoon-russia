@@ -38,6 +38,24 @@ export type GarageOptions = {
 	Parent: Instance?,
 }
 
+export type GarageUpgradeVisualState = {
+	isOwned: boolean,
+	rackSections: number,
+	wallSlots: number,
+	basementUnlocked: boolean,
+	preservesUnlocked: boolean,
+	crateCount: number,
+}
+
+local DEFAULT_STARTER_STATE: GarageUpgradeVisualState = {
+	isOwned = false,
+	rackSections = 1,
+	wallSlots = 1,
+	basementUnlocked = false,
+	preservesUnlocked = false,
+	crateCount = 0,
+}
+
 local WALL_THICKNESS = 1.0
 local OUTER_WIDTH = 30.0
 local OUTER_DEPTH = 34.0
@@ -74,14 +92,15 @@ local function buildSlabAndPit(model: Model, origin: Vector3)
 		})
 	end
 
-	-- Steel guardrail around the basement stairwell opening
+	-- Steel guardrail around the basement stairwell opening (hidden when basement is locked)
+	local railsFolder = BuildUtils.getOrCreateFolder(model, "BasementStairwellRails")
 	BuildUtils.createPart({
 		Name = "StairwellRailTopSide",
 		Size = Vector3.new(0.14, 0.12, 12.7),
 		Position = origin + Vector3.new(-6.75, SLAB_TOP_Y + 2.8, -8.1),
 		Color = DARK_STEEL_COLOR,
 		Material = Enum.Material.Metal,
-		Parent = model,
+		Parent = railsFolder,
 	})
 	BuildUtils.createPart({
 		Name = "StairwellRailTopBack",
@@ -89,7 +108,7 @@ local function buildSlabAndPit(model: Model, origin: Vector3)
 		Position = origin + Vector3.new(-8.7, SLAB_TOP_Y + 2.8, -14.4),
 		Color = DARK_STEEL_COLOR,
 		Material = Enum.Material.Metal,
-		Parent = model,
+		Parent = railsFolder,
 	})
 	for _, postZ in { -1.85, -6.05, -10.25, -14.35 } do
 		BuildUtils.createPart({
@@ -98,9 +117,19 @@ local function buildSlabAndPit(model: Model, origin: Vector3)
 			Position = origin + Vector3.new(-6.75, SLAB_TOP_Y + 1.4, postZ),
 			Color = DARK_STEEL_COLOR,
 			Material = Enum.Material.Metal,
-			Parent = model,
+			Parent = railsFolder,
 		})
 	end
+
+	-- Solid concrete floor cap sealing the stairwell opening until basement is unlocked
+	BuildUtils.createPart({
+		Name = "BasementHatchCover",
+		Size = Vector3.new(3.8, 0.55, 12.6),
+		Position = origin + Vector3.new(-8.7, 0.275, -8.1),
+		Color = CONCRETE_COLOR,
+		Material = Enum.Material.Concrete,
+		Parent = model,
+	})
 
 	-- Entrance concrete ramp (пандус) at Z = +13.4 to +15.4
 	BuildUtils.createWedge({
@@ -1432,6 +1461,7 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 
 	local slotIndex = 0
 	for section = 1, 5 do
+		local sectionFolder = BuildUtils.getOrCreateFolder(rackFolder, string.format("RackSection_%d", section))
 		local isBackWall = (section == 5)
 		local sectionCF = if isBackWall
 			then CFrame.lookAt(
@@ -1453,7 +1483,7 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 					CFrame = sectionCF * CFrame.new(xOff, SLAB_TOP_Y + rackHeight / 2, zOff),
 					Color = DARK_STEEL_COLOR,
 					Material = Enum.Material.Metal,
-					Parent = rackFolder,
+					Parent = sectionFolder,
 				})
 			end
 		end
@@ -1466,7 +1496,7 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 			Color = Color3.fromRGB(32, 36, 44),
 			Material = Enum.Material.Metal,
 			CastShadow = false,
-			Parent = rackFolder,
+			Parent = sectionFolder,
 		})
 
 		-- Top cornice plate & crisp 1:1-aspect section label facing into the garage (-Z in sectionCF)
@@ -1476,7 +1506,7 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 			CFrame = sectionCF * CFrame.new(0, SLAB_TOP_Y + rackHeight - 0.15, -rackDepth / 2 + 0.06),
 			Color = Color3.fromRGB(42, 68, 108),
 			Material = Enum.Material.Metal,
-			Parent = rackFolder,
+			Parent = sectionFolder,
 		})
 		local headerGui = Instance.new("SurfaceGui")
 		headerGui.Name = "SectionHeaderGui"
@@ -1507,7 +1537,7 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 			Material = Enum.Material.Neon,
 			CanCollide = false,
 			CastShadow = false,
-			Parent = rackFolder,
+			Parent = sectionFolder,
 		})
 
 		for tierIdx, levelY in tierLevels do
@@ -1517,7 +1547,7 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 				CFrame = sectionCF * CFrame.new(0, SLAB_TOP_Y + levelY, 0),
 				Color = Color3.fromRGB(82, 86, 92),
 				Material = Enum.Material.Metal,
-				Parent = rackFolder,
+				Parent = sectionFolder,
 			})
 
 			local shelfTopY = SLAB_TOP_Y + levelY + 0.05
@@ -1532,7 +1562,7 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 				Color = Color3.fromRGB(54, 58, 66),
 				Material = Enum.Material.Metal,
 				CastShadow = false,
-				Parent = rackFolder,
+				Parent = sectionFolder,
 			})
 
 			-- 5 front-facing plate slots per shelf bay (25 per section, Slot_001 .. Slot_125)
@@ -1848,6 +1878,7 @@ local function buildBasement(model: Model, origin: Vector3)
 	})
 
 	-- Preserves & jars rack (полка "Закатки удачи") along back wall
+	local preservesFolder = BuildUtils.getOrCreateFolder(basementFolder, "CellarPreservesGroup")
 	local cellarRackX = 2.0
 	local cellarRackZ = -12.6
 	for _, xPost in { cellarRackX - 3.35, cellarRackX + 3.35 } do
@@ -1857,7 +1888,7 @@ local function buildBasement(model: Model, origin: Vector3)
 			Position = origin + Vector3.new(xPost, floorY + 2.6, cellarRackZ),
 			Color = Color3.fromRGB(92, 68, 46),
 			Material = Enum.Material.WoodPlanks,
-			Parent = basementFolder,
+			Parent = preservesFolder,
 		})
 	end
 	local midShelf: Part? = nil
@@ -1868,7 +1899,7 @@ local function buildBasement(model: Model, origin: Vector3)
 			Position = origin + Vector3.new(cellarRackX, floorY + levelY, cellarRackZ),
 			Color = Color3.fromRGB(116, 88, 60),
 			Material = Enum.Material.WoodPlanks,
-			Parent = basementFolder,
+			Parent = preservesFolder,
 		})
 		if idx == 2 then
 			midShelf = shelfPart
@@ -1881,7 +1912,7 @@ local function buildBasement(model: Model, origin: Vector3)
 		Position = origin + Vector3.new(cellarRackX, floorY + 5.15, cellarRackZ + 0.72),
 		Color = Color3.fromRGB(48, 34, 24),
 		Material = Enum.Material.Wood,
-		Parent = basementFolder,
+		Parent = preservesFolder,
 	})
 	BuildUtils.attachSignGui(
 		shelfHeader,
@@ -1911,7 +1942,7 @@ local function buildBasement(model: Model, origin: Vector3)
 			jarPos,
 			jar.Color,
 			Enum.Material.Glass,
-			basementFolder,
+			preservesFolder,
 			false,
 			false
 		)
@@ -1922,7 +1953,7 @@ local function buildBasement(model: Model, origin: Vector3)
 			jarPos + Vector3.new(0, 0.44, 0),
 			Color3.fromRGB(218, 184, 92),
 			Enum.Material.Metal,
-			basementFolder,
+			preservesFolder,
 			false,
 			false
 		)
@@ -1935,7 +1966,7 @@ local function buildBasement(model: Model, origin: Vector3)
 		Transparency = 1,
 		CanCollide = false,
 		CastShadow = false,
-		Parent = basementFolder,
+		Parent = preservesFolder,
 	})
 	local preservesPrompt = Instance.new("ProximityPrompt")
 	preservesPrompt.Name = "CellarPreservesPrompt"
@@ -2163,6 +2194,7 @@ local function buildWallPlateMounts(model: Model, origin: Vector3)
 	for _, posY in rowYPositions do
 		for _, posZ in colZPositions do
 			slotIndex += 1
+			local mountFolder = BuildUtils.getOrCreateFolder(wallFolder, string.format("WallMount_%d", slotIndex))
 
 			-- Backing plaque on the wall (matched to GOST 520:112 proportions)
 			BuildUtils.createPart({
@@ -2171,7 +2203,7 @@ local function buildWallPlateMounts(model: Model, origin: Vector3)
 				Position = origin + Vector3.new(wallX, posY, posZ),
 				Color = Color3.fromRGB(48, 44, 40),
 				Material = Enum.Material.Wood,
-				Parent = wallFolder,
+				Parent = mountFolder,
 			})
 
 			-- Inner mount slot (anchor for hanging a custom/favorite license plate)
@@ -2181,7 +2213,7 @@ local function buildWallPlateMounts(model: Model, origin: Vector3)
 				Position = origin + Vector3.new(wallX + 0.06, posY, posZ),
 				Color = Color3.fromRGB(64, 68, 74),
 				Material = Enum.Material.SmoothPlastic,
-				Parent = wallFolder,
+				Parent = mountFolder,
 			})
 			mountSlot:SetAttribute("WallSlotIndex", slotIndex)
 
@@ -2311,6 +2343,118 @@ function RussianGarageBuilder.closeGates(model: Model)
 	end
 end
 
+local function setContainerVisible(container: Instance, visible: boolean)
+	local function applyToPart(part: BasePart)
+		local origTrans = part:GetAttribute("OrigTransparency")
+		if typeof(origTrans) ~= "number" then
+			origTrans = part.Transparency
+			part:SetAttribute("OrigTransparency", origTrans)
+		end
+		local origCollide = part:GetAttribute("OrigCanCollide")
+		if typeof(origCollide) ~= "boolean" then
+			origCollide = part.CanCollide
+			part:SetAttribute("OrigCanCollide", origCollide)
+		end
+
+		if visible then
+			part.Transparency = origTrans :: number
+			part.CanCollide = origCollide :: boolean
+		else
+			part.Transparency = 1
+			part.CanCollide = false
+		end
+	end
+
+	if container:IsA("BasePart") then
+		applyToPart(container)
+	end
+
+	for _, desc in container:GetDescendants() do
+		if desc:IsA("BasePart") then
+			applyToPart(desc)
+		elseif
+			desc:IsA("SurfaceGui")
+			or desc:IsA("PointLight")
+			or desc:IsA("ParticleEmitter")
+			or desc:IsA("Sparkles")
+			or desc:IsA("Beam")
+			or desc:IsA("Trail")
+		then
+			desc.Enabled = visible
+			if not visible and desc:IsA("ParticleEmitter") then
+				desc:Clear()
+			end
+		end
+	end
+end
+
+--- Applies unlocked progression visibility and prompt states to a garage model.
+function RussianGarageBuilder.applyGarageUpgrades(model: Model, state: GarageUpgradeVisualState)
+	local rackSections = math.clamp(math.floor(state.rackSections), 1, 5)
+	local wallSlots = math.clamp(math.floor(state.wallSlots), 1, 6)
+	local basementUnlocked = state.basementUnlocked == true
+	local preservesUnlocked = basementUnlocked and (state.preservesUnlocked == true)
+	local crateCount = if basementUnlocked then math.clamp(math.floor(state.crateCount), 0, 4) else 0
+
+	local racksFolder = model:FindFirstChild("PlateStorageRacks")
+	if racksFolder then
+		for section = 1, 5 do
+			local sectionFolder = racksFolder:FindFirstChild(string.format("RackSection_%d", section))
+			if sectionFolder then
+				setContainerVisible(sectionFolder, section <= rackSections)
+			end
+		end
+	end
+
+	local wallFolder = model:FindFirstChild("WallPlateMounts")
+	if wallFolder then
+		for slotIdx = 1, 6 do
+			local mountFolder = wallFolder:FindFirstChild(string.format("WallMount_%d", slotIdx))
+			if mountFolder then
+				setContainerVisible(mountFolder, slotIdx <= wallSlots)
+			end
+		end
+	end
+
+	local hatchCover = model:FindFirstChild("BasementHatchCover")
+	if hatchCover then
+		setContainerVisible(hatchCover, not basementUnlocked)
+	end
+
+	local railsFolder = model:FindFirstChild("BasementStairwellRails")
+	if railsFolder then
+		setContainerVisible(railsFolder, basementUnlocked)
+	end
+
+	local basementFolder = model:FindFirstChild("Basement")
+	if basementFolder then
+		for _, child in basementFolder:GetChildren() do
+			if child.Name == "BasementCrateDisplays" then
+				continue
+			elseif child.Name == "CellarPreservesGroup" then
+				setContainerVisible(child, preservesUnlocked)
+				local preservesPrompt = child:FindFirstChild("CellarPreservesPrompt", true)
+				if preservesPrompt and preservesPrompt:IsA("ProximityPrompt") then
+					preservesPrompt.Enabled = state.isOwned and preservesUnlocked
+				end
+			else
+				local crateStr = string.match(child.Name, "^CollectionCrate_(%d+)$")
+				if crateStr then
+					local crateIdx = tonumber(crateStr) or 0
+					local showCrate = basementUnlocked and (crateIdx <= crateCount)
+					setContainerVisible(child, showCrate)
+					local cratePrompt = child:FindFirstChild("CratePrompt", true)
+					if cratePrompt and cratePrompt:IsA("ProximityPrompt") then
+						cratePrompt.Enabled = state.isOwned and showCrate
+					end
+				else
+					setContainerVisible(child, basementUnlocked)
+				end
+			end
+		end
+	end
+end
+
 --- Shows or hides the decorative sample plates in `PlateStorageRacks` (hidden when owned).
 function RussianGarageBuilder.setSamplePlatesVisible(model: Model, visible: boolean)
 	local racks = model:FindFirstChild("PlateStorageRacks")
@@ -2326,8 +2470,18 @@ function RussianGarageBuilder.setSamplePlatesVisible(model: Model, visible: bool
 						if desc:GetAttribute("PlateCanvas") ~= true then
 							desc.Transparency = if visible then 0 else 1
 						end
-					elseif desc:IsA("SurfaceGui") or desc:IsA("PointLight") then
+					elseif
+						desc:IsA("SurfaceGui")
+						or desc:IsA("PointLight")
+						or desc:IsA("ParticleEmitter")
+						or desc:IsA("Sparkles")
+						or desc:IsA("Beam")
+						or desc:IsA("Trail")
+					then
 						desc.Enabled = visible
+						if not visible and desc:IsA("ParticleEmitter") then
+							desc:Clear()
+						end
 					end
 				end
 			elseif child:IsA("BasePart") then
@@ -2381,17 +2535,17 @@ function RussianGarageBuilder.setOwner(model: Model, player: Player?)
 		end
 	end
 
-	local basementFolder = model:FindFirstChild("Basement")
-	if basementFolder then
-		local preservesPrompt = basementFolder:FindFirstChild("CellarPreservesPrompt", true) :: ProximityPrompt?
-		if preservesPrompt then
-			preservesPrompt.Enabled = (player ~= nil)
-		end
-		for _, desc in basementFolder:GetDescendants() do
-			if desc:IsA("ProximityPrompt") and desc.Name == "CratePrompt" then
-				desc.Enabled = (player ~= nil)
-			end
-		end
+	if player == nil then
+		RussianGarageBuilder.applyGarageUpgrades(model, DEFAULT_STARTER_STATE)
+	else
+		RussianGarageBuilder.applyGarageUpgrades(model, {
+			isOwned = true,
+			rackSections = 1,
+			wallSlots = 1,
+			basementUnlocked = false,
+			preservesUnlocked = false,
+			crateCount = 0,
+		})
 	end
 
 	-- Update overhead blue sign
@@ -2800,6 +2954,8 @@ function RussianGarageBuilder.build(options: GarageOptions?): Model
 	buildBasement(model, localOrigin)
 	buildWallPlateMounts(model, localOrigin)
 	buildOwnerPortrait(model, localOrigin)
+
+	RussianGarageBuilder.applyGarageUpgrades(model, DEFAULT_STARTER_STATE)
 
 	model.WorldPivot = CFrame.new(0, 0, 0)
 	model:PivotTo(worldCFrame)
