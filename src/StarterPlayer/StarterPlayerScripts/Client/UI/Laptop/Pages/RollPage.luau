@@ -92,6 +92,9 @@ local cachedBusy = false
 local fastRollMode = false
 
 local heroPlateHandle: GostPlateHandle? = nil
+local heroShowcaseImg: ImageLabel? = nil
+local heroShowcaseTint: Frame? = nil
+local heroShowcaseStroke: UIStroke? = nil
 local heroRarityImg: ImageLabel? = nil
 local heroRarityText: TextLabel? = nil
 local heroRarityShadow: TextLabel? = nil
@@ -126,8 +129,8 @@ local rightUpgradeNameVal: TextLabel? = nil
 local rightUpgradeCostVal: TextLabel? = nil
 
 local function updateHeroShowcase(letters: string, digits: string, region: string, rarityId: string, popAnim: boolean)
+	local rColor = Theme.getRarityColor(rarityId)
 	if heroPlateHandle then
-		local rColor = Theme.getRarityColor(rarityId)
 		heroPlateHandle.setPlate(letters, digits, region, rarityId, "О Р И Г И Н А Л", rColor)
 
 		if popAnim then
@@ -142,6 +145,22 @@ local function updateHeroShowcase(letters: string, digits: string, region: strin
 				}
 			):Play()
 		end
+	end
+
+	if heroShowcaseImg and heroShowcaseTint then
+		if rarityId == "Legendary" then
+			heroShowcaseImg.ImageColor3 = Color3.new(1, 1, 1)
+			heroShowcaseImg.ImageTransparency = 0
+			heroShowcaseTint.BackgroundTransparency = 1
+		else
+			heroShowcaseImg.ImageColor3 = Color3.fromRGB(215, 224, 238)
+			heroShowcaseImg.ImageTransparency = 0.28
+			heroShowcaseTint.BackgroundColor3 = rColor
+			heroShowcaseTint.BackgroundTransparency = 0.42
+		end
+	end
+	if heroShowcaseStroke then
+		heroShowcaseStroke.Color = rColor
 	end
 
 	if heroRarityImg then
@@ -476,7 +495,7 @@ function RollPage.mount(parentFrame: ScrollingFrame, cb: RollCallbacks)
 	centerCol.ZIndex = 5
 	centerCol.Parent = root
 
-	-- A. Golden Sunburst Hero Showcase (508 x 214)
+	-- A. Rarity Sunburst Hero Showcase (508 x 214)
 	local showcase = Instance.new("ImageLabel")
 	showcase.Name = "HeroShowcaseBackdrop"
 	showcase.BackgroundTransparency = 1
@@ -486,6 +505,36 @@ function RollPage.mount(parentFrame: ScrollingFrame, cb: RollCallbacks)
 	showcase.ScaleType = Enum.ScaleType.Stretch
 	showcase.ZIndex = 5
 	showcase.Parent = centerCol
+	heroShowcaseImg = showcase
+
+	local showcaseTint = Instance.new("Frame")
+	showcaseTint.Name = "HeroRarityTint"
+	showcaseTint.Position = UDim2.fromOffset(2, 2)
+	showcaseTint.Size = UDim2.new(1, -4, 1, -4)
+	showcaseTint.BackgroundColor3 = COLOR_GOLD
+	showcaseTint.BackgroundTransparency = 1
+	showcaseTint.BorderSizePixel = 0
+	showcaseTint.ZIndex = 6
+	showcaseTint.Parent = showcase
+	Theme.addCorner(showcaseTint, UDim.new(0, 12))
+	heroShowcaseTint = showcaseTint
+
+	local tintGrad = Instance.new("UIGradient")
+	tintGrad.Rotation = 90
+	tintGrad.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.25),
+		NumberSequenceKeypoint.new(0.5, 0.0),
+		NumberSequenceKeypoint.new(1, 0.35),
+	})
+	tintGrad.Parent = showcaseTint
+
+	local scStroke = Instance.new("UIStroke")
+	scStroke.Color = COLOR_GOLD
+	scStroke.Thickness = 2
+	scStroke.Transparency = 0.15
+	scStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	scStroke.Parent = showcaseTint
+	heroShowcaseStroke = scStroke
 
 	local heroPlate = GostPlateWidget.create({
 		width = 358,

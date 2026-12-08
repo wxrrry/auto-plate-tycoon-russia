@@ -88,17 +88,62 @@ function GostPlateWidget.create(options: GostPlateOptions): GostPlateHandle
 	root.ZIndex = baseZ
 
 	local plateHeightFrac = if showFooter then 0.77 else 1.0
+	local initGlowColor = options.glowColor or STAR_BADGE_COLORS[initRarity] or STAR_BADGE_COLORS.Common
+
+	-- Soft rarity aura behind the plate ("эффект сзади номера")
+	local backGlowOuter: Frame? = nil
+	local backGlowInner: Frame? = nil
+	if options.glowColor then
+		local padOutX = if isLarge then 18 else 8
+		local padOutY = if isLarge then 14 else 6
+		local gOuter = Instance.new("Frame")
+		gOuter.Name = "BackGlowOuter"
+		gOuter.AnchorPoint = Vector2.new(0.5, 0.5)
+		gOuter.Position = UDim2.fromScale(0.5, plateHeightFrac * 0.5)
+		gOuter.Size = UDim2.new(1, padOutX, plateHeightFrac, padOutY)
+		gOuter.BackgroundColor3 = initGlowColor
+		gOuter.BackgroundTransparency = if isLarge then 0.66 else 0.76
+		gOuter.BorderSizePixel = 0
+		gOuter.ZIndex = math.max(1, baseZ - 1)
+		gOuter.Parent = root
+
+		local oc = Instance.new("UICorner")
+		oc.CornerRadius = UDim.new(0.24, 0)
+		oc.Parent = gOuter
+
+		local padInX = if isLarge then 8 else 4
+		local padInY = if isLarge then 6 else 3
+		local gInner = Instance.new("Frame")
+		gInner.Name = "BackGlowInner"
+		gInner.AnchorPoint = Vector2.new(0.5, 0.5)
+		gInner.Position = UDim2.fromScale(0.5, plateHeightFrac * 0.5)
+		gInner.Size = UDim2.new(1, padInX, plateHeightFrac, padInY)
+		gInner.BackgroundColor3 = initGlowColor
+		gInner.BackgroundTransparency = if isLarge then 0.44 else 0.58
+		gInner.BorderSizePixel = 0
+		gInner.ZIndex = baseZ
+		gInner.Parent = root
+
+		local ic = Instance.new("UICorner")
+		ic.CornerRadius = UDim.new(0.20, 0)
+		ic.Parent = gInner
+
+		backGlowOuter = gOuter
+		backGlowInner = gInner
+	end
 
 	-- Optional bottom rounded plate-holder bar ("О Р И Г И Н А Л")
 	local footerBar: Frame? = nil
 	local footerLabel: TextLabel? = nil
+	local footerStroke: UIStroke? = nil
 	if showFooter then
 		local lip = Instance.new("Frame")
 		lip.Name = "PlateHolderLip"
 		lip.AnchorPoint = Vector2.new(0.5, 1)
 		lip.Position = UDim2.fromScale(0.5, 1)
 		lip.Size = UDim2.fromScale(0.975, 0.34)
-		lip.BackgroundColor3 = FOOTER_COLORS[initRarity] or FOOTER_COLORS.Common
+		local baseFooter = FOOTER_COLORS[initRarity] or FOOTER_COLORS.Common
+		lip.BackgroundColor3 = baseFooter:Lerp(initGlowColor, 0.25)
 		lip.BorderSizePixel = 0
 		lip.ZIndex = baseZ
 		lip.Parent = root
@@ -106,6 +151,16 @@ function GostPlateWidget.create(options: GostPlateOptions): GostPlateHandle
 		local lipCorner = Instance.new("UICorner")
 		lipCorner.CornerRadius = UDim.new(0.32, 0)
 		lipCorner.Parent = lip
+
+		if options.glowColor then
+			local lSt = Instance.new("UIStroke")
+			lSt.Color = initGlowColor
+			lSt.Thickness = if isLarge then 2.0 else 1.2
+			lSt.Transparency = 0.22
+			lSt.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			lSt.Parent = lip
+			footerStroke = lSt
+		end
 
 		local lipText = Instance.new("TextLabel")
 		lipText.Name = "FooterText"
@@ -144,7 +199,7 @@ function GostPlateWidget.create(options: GostPlateOptions): GostPlateHandle
 		glowFrame.BackgroundTransparency = 1
 		glowFrame.Position = UDim2.fromScale(0, 0)
 		glowFrame.Size = UDim2.fromScale(1, 1)
-		glowFrame.ZIndex = baseZ + 1
+		glowFrame.ZIndex = baseZ + 3
 		glowFrame.Parent = plateHost
 
 		local gc = Instance.new("UICorner")
@@ -152,9 +207,9 @@ function GostPlateWidget.create(options: GostPlateOptions): GostPlateHandle
 		gc.Parent = glowFrame
 
 		local st = Instance.new("UIStroke")
-		st.Color = options.glowColor
-		st.Thickness = if isLarge then 2.6 else 1.6
-		st.Transparency = 0.15
+		st.Color = initGlowColor
+		st.Thickness = if isLarge then 3.2 else 2.0
+		st.Transparency = 0.05
 		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		st.Parent = glowFrame
 		glowStroke = st
@@ -217,8 +272,13 @@ function GostPlateWidget.create(options: GostPlateOptions): GostPlateHandle
 		renderFace(letters, digits, region)
 
 		local rKey = rarityId or initRarity
+		local activeCol = glowColorOverride or STAR_BADGE_COLORS[rKey] or initGlowColor
 		if footerBar then
-			footerBar.BackgroundColor3 = FOOTER_COLORS[rKey] or FOOTER_COLORS.Common
+			local baseFooter = FOOTER_COLORS[rKey] or FOOTER_COLORS.Common
+			footerBar.BackgroundColor3 = baseFooter:Lerp(activeCol, 0.25)
+		end
+		if footerStroke then
+			footerStroke.Color = activeCol
 		end
 		if footerLabel and footerText then
 			footerLabel.Text = footerText
@@ -226,8 +286,14 @@ function GostPlateWidget.create(options: GostPlateOptions): GostPlateHandle
 		if starBadge then
 			starBadge.ImageColor3 = STAR_BADGE_COLORS[rKey] or STAR_BADGE_COLORS.Common
 		end
-		if glowStroke and glowColorOverride then
-			glowStroke.Color = glowColorOverride
+		if glowStroke then
+			glowStroke.Color = activeCol
+		end
+		if backGlowOuter then
+			backGlowOuter.BackgroundColor3 = activeCol
+		end
+		if backGlowInner then
+			backGlowInner.BackgroundColor3 = activeCol
 		end
 	end
 
