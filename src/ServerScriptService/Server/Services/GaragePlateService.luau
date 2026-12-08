@@ -181,6 +181,7 @@ function GaragePlateService.syncPlayerGarage(player: Player)
 		basementUnlocked = UpgradeConfig.isBasementUnlocked(snapshot),
 		preservesUnlocked = UpgradeConfig.isPreservesUnlocked(snapshot),
 		crateCount = UpgradeConfig.getUnlockedCrateCount(snapshot),
+		secondFloorUnlocked = UpgradeConfig.isSecondFloorUnlocked(snapshot),
 	})
 
 	local plateById: { [string]: PlateRecord } = {}

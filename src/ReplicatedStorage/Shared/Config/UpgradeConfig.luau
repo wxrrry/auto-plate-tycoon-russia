@@ -58,6 +58,7 @@ local UPGRADE_ORDER: { UpgradeKind } = {
 	"basement",
 	"preserves",
 	"collectionCrates",
+	"secondFloor",
 }
 UpgradeConfig.UPGRADE_ORDER = table.freeze(UPGRADE_ORDER)
 
@@ -67,6 +68,7 @@ local GARAGE_UPGRADE_ORDER: { UpgradeKind } = {
 	"basement",
 	"preserves",
 	"collectionCrates",
+	"secondFloor",
 }
 UpgradeConfig.GARAGE_UPGRADE_ORDER = table.freeze(GARAGE_UPGRADE_ORDER)
 
@@ -192,6 +194,20 @@ local DEFINITIONS: { [UpgradeKind]: UpgradeDefinition } = {
 			return `{crates} ящ. ({crates * 100} мест)`
 		end,
 	}),
+	secondFloor = table.freeze({
+		id = "secondFloor" :: UpgradeKind,
+		title = "Второй этаж",
+		description = "Надстраивает VIP-мансарду над гаражом с бильярдом, баром, лаунж-зоной и +25% к доходу со Стены Почёта.",
+		minLevel = 0,
+		maxLevel = EconomyConfig.MAX_SECOND_FLOOR_LEVEL,
+		unlockRequirement = nil,
+		describeLevel = function(level: number): string
+			if level >= 1 then
+				return "VIP-этаж открыт (+25% к стене)"
+			end
+			return "1 этаж (обычная крыша)"
+		end,
+	}),
 }
 UpgradeConfig.DEFINITIONS = table.freeze(DEFINITIONS)
 
@@ -241,6 +257,13 @@ function UpgradeConfig.getUnlockedCrateCount(profile: ProfileWithUpgrades?): num
 	local upgrades = if profile and profile.upgrades then profile.upgrades else nil
 	local raw = if upgrades and typeof(upgrades.collectionCrates) == "number" then upgrades.collectionCrates else 0
 	return math.clamp(math.floor(raw), 0, EconomyConfig.MAX_COLLECTION_CRATES_LEVEL)
+end
+
+--- Returns true if the garage's furnished VIP 2nd floor is unlocked.
+function UpgradeConfig.isSecondFloorUnlocked(profile: ProfileWithUpgrades?): boolean
+	local upgrades = if profile and profile.upgrades then profile.upgrades else nil
+	local raw = if upgrades and typeof(upgrades.secondFloor) == "number" then upgrades.secondFloor else 0
+	return raw >= 1
 end
 
 --- Checks whether an upgrade's unlock prerequisite is satisfied for `profile`.

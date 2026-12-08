@@ -21,6 +21,7 @@ export type UpgradeKind =
 	| "basement"
 	| "preserves"
 	| "collectionCrates"
+	| "secondFloor"
 
 export type SlotKind = "Rack" | "Wall"
 
@@ -60,6 +61,7 @@ export type UpgradeLevels = {
 	basement: number,
 	preserves: number,
 	collectionCrates: number,
+	secondFloor: number,
 }
 
 export type PlayerUnlocks = {

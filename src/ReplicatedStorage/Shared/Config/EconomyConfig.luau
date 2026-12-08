@@ -64,6 +64,7 @@ EconomyConfig.MAX_WALL_SLOTS_LEVEL = 6
 EconomyConfig.MAX_BASEMENT_LEVEL = 1
 EconomyConfig.MAX_PRESERVES_LEVEL = 1
 EconomyConfig.MAX_COLLECTION_CRATES_LEVEL = 4
+EconomyConfig.MAX_SECOND_FLOOR_LEVEL = 1
 
 local RARITY_ORDER: { string } = {
 	"Common",
@@ -235,6 +236,12 @@ local COLLECTION_CRATE_LEVELS: { [number]: { level: number, crates: number, cost
 }
 EconomyConfig.COLLECTION_CRATE_LEVELS = table.freeze(COLLECTION_CRATE_LEVELS)
 
+local SECOND_FLOOR_LEVELS: { [number]: { level: number, cost: number } } = {
+	[0] = table.freeze({ level = 0, cost = 0 }),
+	[1] = table.freeze({ level = 1, cost = 120000 }),
+}
+EconomyConfig.SECOND_FLOOR_LEVELS = table.freeze(SECOND_FLOOR_LEVELS)
+
 --- Calculates roll cost for `rollCount` (returns nil if invalid), applying optional buff discount.
 function EconomyConfig.getRollCost(rollCount: number, costMultiplier: number?): number?
 	if typeof(rollCount) ~= "number" or rollCount ~= math.floor(rollCount) then
@@ -404,6 +411,9 @@ function EconomyConfig.getUpgradeCost(upgradeKind: string, targetLevel: number):
 		return if spec and targetLevel >= 1 then spec.cost else nil
 	elseif upgradeKind == "collectionCrates" then
 		local spec = COLLECTION_CRATE_LEVELS[targetLevel]
+		return if spec and targetLevel >= 1 then spec.cost else nil
+	elseif upgradeKind == "secondFloor" then
+		local spec = SECOND_FLOOR_LEVELS[targetLevel]
 		return if spec and targetLevel >= 1 then spec.cost else nil
 	end
 	return nil

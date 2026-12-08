@@ -45,6 +45,7 @@ export type GarageUpgradeVisualState = {
 	basementUnlocked: boolean,
 	preservesUnlocked: boolean,
 	crateCount: number,
+	secondFloorUnlocked: boolean,
 }
 
 local DEFAULT_STARTER_STATE: GarageUpgradeVisualState = {
@@ -54,6 +55,7 @@ local DEFAULT_STARTER_STATE: GarageUpgradeVisualState = {
 	basementUnlocked = false,
 	preservesUnlocked = false,
 	crateCount = 0,
+	secondFloorUnlocked = false,
 }
 
 local WALL_THICKNESS = 1.0
@@ -247,6 +249,7 @@ local function buildWalls(model: Model, origin: Vector3)
 	local halfW = OUTER_WIDTH / 2
 	local halfD = OUTER_DEPTH / 2
 	local slopeDelta = FRONT_HEIGHT - BACK_HEIGHT
+	local roofGroup = BuildUtils.getOrCreateFolder(model, "RoofGroup")
 
 	-- Side walls (rectangular base + sloped wedge top)
 	for _, sideSign in { -1, 1 } do
@@ -268,7 +271,7 @@ local function buildWalls(model: Model, origin: Vector3)
 			Position = origin + Vector3.new(wallX, SLAB_TOP_Y + BACK_HEIGHT + slopeDelta / 2, 0),
 			Color = BRICK_COLOR,
 			Material = Enum.Material.Brick,
-			Parent = model,
+			Parent = roofGroup,
 		})
 
 		-- Interior two-tone paint ("сапожок" + разделительный кант + побелка)
@@ -413,6 +416,7 @@ local function buildWalls(model: Model, origin: Vector3)
 end
 
 local function buildRoof(model: Model, origin: Vector3)
+	local roofGroup = BuildUtils.getOrCreateFolder(model, "RoofGroup")
 	local slopeDelta = FRONT_HEIGHT - BACK_HEIGHT
 	local slopeAngle = math.atan2(slopeDelta, OUTER_DEPTH)
 	local roofMidY = SLAB_TOP_Y + (FRONT_HEIGHT + BACK_HEIGHT) / 2 + 0.25
@@ -428,7 +432,7 @@ local function buildRoof(model: Model, origin: Vector3)
 		CFrame = roofCFrame,
 		Color = ROOF_COLOR,
 		Material = Enum.Material.Metal,
-		Parent = model,
+		Parent = roofGroup,
 	})
 
 	-- Winter snow blanket on the sloped garage roof & icicles along the front gutter
@@ -440,7 +444,7 @@ local function buildRoof(model: Model, origin: Vector3)
 		Material = Enum.Material.Snow,
 		CanCollide = false,
 		CastShadow = false,
-		Parent = model,
+		Parent = roofGroup,
 	})
 	local garlandPalette = {
 		Color3.fromRGB(255, 78, 72),
@@ -458,7 +462,7 @@ local function buildRoof(model: Model, origin: Vector3)
 			Material = Enum.Material.Metal,
 			CanCollide = false,
 			CastShadow = false,
-			Parent = model,
+			Parent = roofGroup,
 		})
 	end
 	local garlandAnchorXs = { -13.2, -12.8, -9.6, -6.4, -3.2, 0, 3.2, 6.4, 9.6, 12.8, 13.2 }
@@ -483,7 +487,7 @@ local function buildRoof(model: Model, origin: Vector3)
 				Material = Enum.Material.Metal,
 				CanCollide = false,
 				CastShadow = false,
-				Parent = model,
+				Parent = roofGroup,
 			})
 		end
 	end
@@ -497,7 +501,7 @@ local function buildRoof(model: Model, origin: Vector3)
 			Material = Enum.Material.Metal,
 			CanCollide = false,
 			CastShadow = false,
-			Parent = model,
+			Parent = roofGroup,
 		})
 		BuildUtils.createBall({
 			Name = string.format("FacadeGarland_%d", gIdx),
@@ -507,7 +511,7 @@ local function buildRoof(model: Model, origin: Vector3)
 			Material = Enum.Material.Neon,
 			CanCollide = false,
 			CastShadow = false,
-			Parent = model,
+			Parent = roofGroup,
 		})
 		if gIdx % 2 == 1 then
 			BuildUtils.createPart({
@@ -519,7 +523,7 @@ local function buildRoof(model: Model, origin: Vector3)
 				Transparency = 0.28,
 				CanCollide = false,
 				CastShadow = false,
-				Parent = model,
+				Parent = roofGroup,
 			})
 		end
 	end
@@ -531,7 +535,7 @@ local function buildRoof(model: Model, origin: Vector3)
 		CFrame = roofCFrame * CFrame.new(0, 0.02, roofDepth / 2),
 		Color = DARK_STEEL_COLOR,
 		Material = Enum.Material.Metal,
-		Parent = model,
+		Parent = roofGroup,
 	})
 	BuildUtils.createPart({
 		Name = "RoofGutter",
@@ -539,7 +543,7 @@ local function buildRoof(model: Model, origin: Vector3)
 		CFrame = roofCFrame * CFrame.new(0, -0.32, roofDepth / 2 - 0.1),
 		Color = Color3.fromRGB(84, 88, 94),
 		Material = Enum.Material.Metal,
-		Parent = model,
+		Parent = roofGroup,
 	})
 	for _, sideSign in { -1, 1 } do
 		BuildUtils.createPart({
@@ -548,7 +552,7 @@ local function buildRoof(model: Model, origin: Vector3)
 			CFrame = roofCFrame * CFrame.new(sideSign * (OUTER_WIDTH / 2 + 0.6), 0.02, 0),
 			Color = DARK_STEEL_COLOR,
 			Material = Enum.Material.Metal,
-			Parent = model,
+			Parent = roofGroup,
 		})
 	end
 
@@ -560,7 +564,7 @@ local function buildRoof(model: Model, origin: Vector3)
 			CFrame = roofCFrame * CFrame.new(rX, -0.35, -0.4),
 			Color = Color3.fromRGB(96, 74, 52),
 			Material = Enum.Material.WoodPlanks,
-			Parent = model,
+			Parent = roofGroup,
 		})
 	end
 
@@ -574,7 +578,7 @@ local function buildRoof(model: Model, origin: Vector3)
 			Position = origin + Vector3.new(0, beamY, zPos),
 			Color = Color3.fromRGB(68, 62, 56),
 			Material = Enum.Material.Metal,
-			Parent = model,
+			Parent = roofGroup,
 		})
 	end
 
@@ -588,7 +592,7 @@ local function buildRoof(model: Model, origin: Vector3)
 		Position = origin + Vector3.new(ventX, ventBaseY + 1.1, ventZ),
 		Color = Color3.fromRGB(120, 124, 128),
 		Material = Enum.Material.Metal,
-		Parent = model,
+		Parent = roofGroup,
 	})
 	BuildUtils.createPart({
 		Name = "VentCap",
@@ -596,7 +600,7 @@ local function buildRoof(model: Model, origin: Vector3)
 		Position = origin + Vector3.new(ventX, ventBaseY + 2.35, ventZ),
 		Color = DARK_STEEL_COLOR,
 		Material = Enum.Material.Metal,
-		Parent = model,
+		Parent = roofGroup,
 	})
 end
 
@@ -2343,6 +2347,610 @@ function RussianGarageBuilder.closeGates(model: Model)
 	end
 end
 
+--- Builds the furnished VIP 2nd floor ("Мансарда") with L-shaped staircase,
+--- panoramic window, billiard table, VIP lounge + 65" TV, mini-bar, and trophy display.
+local function buildSecondFloor(model: Model, origin: Vector3)
+	local folder = BuildUtils.getOrCreateFolder(model, "SecondFloorGroup")
+
+	local floorTopY = SLAB_TOP_Y + BACK_HEIGHT -- 13.05
+	local floorThick = 0.40
+	local floorCenterY = floorTopY - floorThick / 2 -- 12.85 (bottom = 12.65)
+	local wallBackH = 10.0
+	local wallFrontH = 11.5
+	local slopeDelta2 = wallFrontH - wallBackH
+	local halfW = OUTER_WIDTH / 2
+	local halfD = OUTER_DEPTH / 2
+
+	-- 1. Walkable L-shaped staircase from 1st floor (0.55) to 2nd floor (13.05)
+	local landingY = 6.80
+	local landingCenterZ = -14.3
+	local flight1X = -12.3
+	local flight1Steps = 11
+	local f1StartZ = -4.6
+	local f1EndZ = -12.8
+	for i = 1, flight1Steps do
+		local alpha = i / (flight1Steps + 1)
+		local stepY = SLAB_TOP_Y + (landingY - SLAB_TOP_Y) * alpha
+		local stepZ = f1StartZ + (f1EndZ - f1StartZ) * alpha
+		BuildUtils.createPart({
+			Name = string.format("Floor2Stair1_%d", i),
+			Size = Vector3.new(3.1, 0.42, 0.92),
+			Position = origin + Vector3.new(flight1X, stepY - 0.18, stepZ),
+			Color = Color3.fromRGB(122, 88, 58),
+			Material = Enum.Material.WoodPlanks,
+			Parent = folder,
+		})
+	end
+
+	-- Mid-landing in back-left corner
+	BuildUtils.createPart({
+		Name = "Floor2StairLanding",
+		Size = Vector3.new(3.2, 0.40, 3.0),
+		Position = origin + Vector3.new(flight1X, landingY - 0.20, landingCenterZ),
+		Color = Color3.fromRGB(110, 78, 50),
+		Material = Enum.Material.WoodPlanks,
+		Parent = folder,
+	})
+
+	-- Flight 2 rising eastward along back wall
+	local flight2Steps = 10
+	local f2StartX = -10.5
+	local f2EndX = -2.5
+	for i = 1, flight2Steps do
+		local alpha = i / (flight2Steps + 1)
+		local stepX = f2StartX + (f2EndX - f2StartX) * alpha
+		local stepY = landingY + (floorTopY - landingY) * alpha
+		BuildUtils.createPart({
+			Name = string.format("Floor2Stair2_%d", i),
+			Size = Vector3.new(0.95, 0.42, 3.0),
+			Position = origin + Vector3.new(stepX, stepY - 0.18, landingCenterZ),
+			Color = Color3.fromRGB(122, 88, 58),
+			Material = Enum.Material.WoodPlanks,
+			Parent = folder,
+		})
+	end
+
+	-- Sloped stair handrails
+	local rail1Start = origin + Vector3.new(-10.75, SLAB_TOP_Y + 2.8, f1StartZ)
+	local rail1End = origin + Vector3.new(-10.75, landingY + 2.8, f1EndZ)
+	BuildUtils.createPart({
+		Name = "Floor2StairRail1",
+		Size = Vector3.new(0.12, 0.12, (rail1End - rail1Start).Magnitude),
+		CFrame = CFrame.lookAt((rail1Start + rail1End) / 2, rail1End),
+		Color = DARK_STEEL_COLOR,
+		Material = Enum.Material.Metal,
+		Parent = folder,
+	})
+	local rail2Start = origin + Vector3.new(f2StartX, landingY + 2.8, -12.75)
+	local rail2End = origin + Vector3.new(f2EndX, floorTopY + 2.8, -12.75)
+	BuildUtils.createPart({
+		Name = "Floor2StairRail2",
+		Size = Vector3.new(0.12, 0.12, (rail2End - rail2Start).Magnitude),
+		CFrame = CFrame.lookAt((rail2Start + rail2End) / 2, rail2End),
+		Color = DARK_STEEL_COLOR,
+		Material = Enum.Material.Metal,
+		Parent = folder,
+	})
+
+	-- 2. 2nd-floor wooden parquet deck around the L-shaped stairwell cutout
+	local parquetColor = Color3.fromRGB(118, 86, 58)
+	local floorSlabs = {
+		{ Name = "Floor2Deck_Right", Size = Vector3.new(16.5, floorThick, 32.0), Offset = Vector3.new(5.75, floorCenterY, 0) },
+		{ Name = "Floor2Deck_CenterFront", Size = Vector3.new(8.2, floorThick, 28.6), Offset = Vector3.new(-6.6, floorCenterY, 1.7) },
+		{ Name = "Floor2Deck_LeftFront", Size = Vector3.new(3.3, floorThick, 20.6), Offset = Vector3.new(-12.35, floorCenterY, 5.7) },
+	}
+	for _, spec in floorSlabs do
+		BuildUtils.createPart({
+			Name = spec.Name,
+			Size = spec.Size,
+			Position = origin + spec.Offset,
+			Color = parquetColor,
+			Material = Enum.Material.WoodPlanks,
+			Parent = folder,
+		})
+	end
+
+	-- Stairwell safety guardrails on 2nd floor
+	BuildUtils.createPart({
+		Name = "Floor2GuardRailSide",
+		Size = Vector3.new(0.14, 0.12, 8.6),
+		Position = origin + Vector3.new(-10.65, floorTopY + 2.8, -8.3),
+		Color = DARK_STEEL_COLOR,
+		Material = Enum.Material.Metal,
+		Parent = folder,
+	})
+	BuildUtils.createPart({
+		Name = "Floor2GuardRailBack",
+		Size = Vector3.new(8.3, 0.12, 0.14),
+		Position = origin + Vector3.new(-6.55, floorTopY + 2.8, -12.6),
+		Color = DARK_STEEL_COLOR,
+		Material = Enum.Material.Metal,
+		Parent = folder,
+	})
+	for _, postPos in {
+		Vector3.new(-10.65, floorTopY + 1.4, -4.05),
+		Vector3.new(-10.65, floorTopY + 1.4, -8.3),
+		Vector3.new(-10.65, floorTopY + 1.4, -12.6),
+		Vector3.new(-6.6, floorTopY + 1.4, -12.6),
+		Vector3.new(-2.45, floorTopY + 1.4, -12.6),
+	} do
+		BuildUtils.createPart({
+			Name = "Floor2GuardPost",
+			Size = Vector3.new(0.14, 2.8, 0.14),
+			Position = origin + postPos,
+			Color = DARK_STEEL_COLOR,
+			Material = Enum.Material.Metal,
+			Parent = folder,
+		})
+	end
+
+	-- 3. 2nd-floor exterior brick walls & warm loft interior paneling
+	for _, sideSign in { -1, 1 } do
+		local sideName = if sideSign < 0 then "Left" else "Right"
+		local wallX = sideSign * (halfW - WALL_THICKNESS / 2)
+		BuildUtils.createPart({
+			Name = "Floor2" .. sideName .. "WallBase",
+			Size = Vector3.new(WALL_THICKNESS, wallBackH, OUTER_DEPTH),
+			Position = origin + Vector3.new(wallX, floorTopY + wallBackH / 2, 0),
+			Color = BRICK_COLOR,
+			Material = Enum.Material.Brick,
+			Parent = folder,
+		})
+		BuildUtils.createWedge({
+			Name = "Floor2" .. sideName .. "WallSlope",
+			Size = Vector3.new(WALL_THICKNESS, slopeDelta2, OUTER_DEPTH),
+			Position = origin + Vector3.new(wallX, floorTopY + wallBackH + slopeDelta2 / 2, 0),
+			Color = BRICK_COLOR,
+			Material = Enum.Material.Brick,
+			Parent = folder,
+		})
+		BuildUtils.createPart({
+			Name = "Floor2" .. sideName .. "InnerPanel",
+			Size = Vector3.new(0.08, wallBackH - 0.4, OUTER_DEPTH - WALL_THICKNESS * 2),
+			Position = origin + Vector3.new(sideSign * (halfW - WALL_THICKNESS - 0.04), floorTopY + wallBackH / 2, 0),
+			Color = Color3.fromRGB(54, 58, 66),
+			Material = Enum.Material.SmoothPlastic,
+			CastShadow = false,
+			Parent = folder,
+		})
+	end
+
+	local backZ = -(halfD - WALL_THICKNESS / 2)
+	BuildUtils.createPart({
+		Name = "Floor2BackWall",
+		Size = Vector3.new(OUTER_WIDTH - WALL_THICKNESS * 2, wallBackH, WALL_THICKNESS),
+		Position = origin + Vector3.new(0, floorTopY + wallBackH / 2, backZ),
+		Color = BRICK_COLOR,
+		Material = Enum.Material.Brick,
+		Parent = folder,
+	})
+	BuildUtils.createPart({
+		Name = "Floor2BackInnerPanel",
+		Size = Vector3.new(OUTER_WIDTH - WALL_THICKNESS * 2, wallBackH - 0.4, 0.08),
+		Position = origin + Vector3.new(0, floorTopY + wallBackH / 2, backZ + WALL_THICKNESS / 2 + 0.04),
+		Color = Color3.fromRGB(54, 58, 66),
+		Material = Enum.Material.SmoothPlastic,
+		CastShadow = false,
+		Parent = folder,
+	})
+
+	-- Front facade (starts above 1st-floor front header Y = 15.05 to avoid Z-fighting)
+	local frontZ = halfD - WALL_THICKNESS / 2
+	local f1FrontTopY = SLAB_TOP_Y + FRONT_HEIGHT -- 15.05
+	local upperWallH = (floorTopY + wallFrontH) - f1FrontTopY -- 9.5
+	for _, sideSign in { -1, 1 } do
+		BuildUtils.createPart({
+			Name = if sideSign < 0 then "Floor2FrontPierLeft" else "Floor2FrontPierRight",
+			Size = Vector3.new(3.0, upperWallH, WALL_THICKNESS),
+			Position = origin + Vector3.new(sideSign * (halfW - WALL_THICKNESS - 1.5), f1FrontTopY + upperWallH / 2, frontZ),
+			Color = BRICK_COLOR,
+			Material = Enum.Material.Brick,
+			Parent = folder,
+		})
+		BuildUtils.createPart({
+			Name = if sideSign < 0 then "Floor2PilasterLeft" else "Floor2PilasterRight",
+			Size = Vector3.new(0.9, upperWallH, 0.16),
+			Position = origin + Vector3.new(sideSign * (halfW - 0.55), f1FrontTopY + upperWallH / 2, frontZ + WALL_THICKNESS / 2 + 0.06),
+			Color = TRIM_BRICK_COLOR,
+			Material = Enum.Material.Brick,
+			Parent = folder,
+		})
+	end
+
+	-- Panoramic window & upper front header (X = -11 .. +11)
+	local winSpan = 22.0
+	local winBottomY = f1FrontTopY + 0.45
+	local winTopY = f1FrontTopY + 6.95
+	local winH = winTopY - winBottomY
+	BuildUtils.createPart({
+		Name = "Floor2WindowSill",
+		Size = Vector3.new(winSpan + 0.4, 0.45, WALL_THICKNESS + 0.25),
+		Position = origin + Vector3.new(0, f1FrontTopY + 0.225, frontZ),
+		Color = CONCRETE_COLOR,
+		Material = Enum.Material.Concrete,
+		Parent = folder,
+	})
+	BuildUtils.createPart({
+		Name = "Floor2FrontHeader",
+		Size = Vector3.new(winSpan, (floorTopY + wallFrontH) - winTopY, WALL_THICKNESS),
+		Position = origin + Vector3.new(0, winTopY + ((floorTopY + wallFrontH) - winTopY) / 2, frontZ),
+		Color = TRIM_BRICK_COLOR,
+		Material = Enum.Material.Brick,
+		Parent = folder,
+	})
+	BuildUtils.createPart({
+		Name = "Floor2PanoramicGlass",
+		Size = Vector3.new(winSpan - 0.3, winH, 0.16),
+		Position = origin + Vector3.new(0, winBottomY + winH / 2, frontZ),
+		Color = Color3.fromRGB(168, 208, 236),
+		Material = Enum.Material.Glass,
+		Transparency = 0.65,
+		CastShadow = false,
+		Parent = folder,
+	})
+	for _, mX in { -10.85, -5.4, 0, 5.4, 10.85 } do
+		BuildUtils.createPart({
+			Name = "Floor2WindowMullion",
+			Size = Vector3.new(0.18, winH, 0.30),
+			Position = origin + Vector3.new(mX, winBottomY + winH / 2, frontZ),
+			Color = DARK_STEEL_COLOR,
+			Material = Enum.Material.Metal,
+			Parent = folder,
+		})
+	end
+
+	-- 4. 2nd-floor sloped roof, snow, festive garland, chimney & warm loft lighting
+	local slopeAngle2 = math.atan2(slopeDelta2, OUTER_DEPTH)
+	local roofMidY2 = floorTopY + (wallFrontH + wallBackH) / 2 + 0.25
+	local roofDepth2 = OUTER_DEPTH + 2.2
+	local roofCF2 = CFrame.new(origin + Vector3.new(0, roofMidY2, 0.4)) * CFrame.Angles(-slopeAngle2, 0, 0)
+
+	BuildUtils.createPart({
+		Name = "Floor2RoofDeck",
+		Size = Vector3.new(OUTER_WIDTH + 1.2, 0.45, roofDepth2),
+		CFrame = roofCF2,
+		Color = ROOF_COLOR,
+		Material = Enum.Material.Metal,
+		Parent = folder,
+	})
+	BuildUtils.createPart({
+		Name = "Floor2RoofSnow",
+		Size = Vector3.new(OUTER_WIDTH + 0.6, 0.42, roofDepth2 - 0.3),
+		CFrame = roofCF2 * CFrame.new(0, 0.42, 0),
+		Color = Color3.fromRGB(208, 218, 232),
+		Material = Enum.Material.Snow,
+		CanCollide = false,
+		CastShadow = false,
+		Parent = folder,
+	})
+	BuildUtils.createPart({
+		Name = "Floor2RoofFrontTrim",
+		Size = Vector3.new(OUTER_WIDTH + 1.3, 0.55, 0.25),
+		CFrame = roofCF2 * CFrame.new(0, 0.02, roofDepth2 / 2),
+		Color = DARK_STEEL_COLOR,
+		Material = Enum.Material.Metal,
+		Parent = folder,
+	})
+	local f2CordZ = roofDepth2 / 2 + 0.05
+	local f2GarlandPalette = {
+		Color3.fromRGB(255, 78, 72),
+		Color3.fromRGB(255, 212, 68),
+		Color3.fromRGB(74, 224, 134),
+		Color3.fromRGB(78, 178, 255),
+	}
+	for gIdx = 1, 9 do
+		local gx = -12.8 + (gIdx - 1) * 3.2
+		BuildUtils.createBall({
+			Name = string.format("Floor2Garland_%d", gIdx),
+			Size = Vector3.new(0.28, 0.28, 0.28),
+			CFrame = roofCF2 * CFrame.new(gx, -0.45, f2CordZ),
+			Color = f2GarlandPalette[((gIdx - 1) % #f2GarlandPalette) + 1],
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = folder,
+		})
+	end
+
+	-- Elevated chimney pipe & cap for 2nd floor
+	local chimPos2 = origin + Vector3.new(-10.2, floorTopY + wallBackH + 1.7, -11.4)
+	BuildUtils.createVerticalCylinder("Floor2ChimneyPipe", 0.34, 3.2, chimPos2, Color3.fromRGB(54, 58, 64), Enum.Material.Metal, folder)
+	local chimCap2 = BuildUtils.createVerticalCylinder(
+		"Floor2ChimneyCap",
+		0.52,
+		0.22,
+		chimPos2 + Vector3.new(0, 1.82, 0),
+		Color3.fromRGB(46, 50, 56),
+		Enum.Material.Metal,
+		folder
+	)
+	local smoke2 = Instance.new("ParticleEmitter")
+	smoke2.Name = "ChimneySmoke"
+	smoke2.Enabled = false
+	smoke2.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(224, 230, 238)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 198, 210)),
+	})
+	smoke2.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.55),
+		NumberSequenceKeypoint.new(0.5, 1.55),
+		NumberSequenceKeypoint.new(1, 2.65),
+	})
+	smoke2.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.72),
+		NumberSequenceKeypoint.new(0.35, 0.55),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	smoke2.Lifetime = NumberRange.new(3.2, 4.8)
+	smoke2.Rate = 4.5
+	smoke2.Speed = NumberRange.new(1.6, 2.5)
+	smoke2.SpreadAngle = Vector2.new(16, 16)
+	smoke2.Acceleration = Vector3.new(0.7, 0.35, 0.25)
+	smoke2.Parent = chimCap2
+
+	-- 2nd-floor ceiling pendant lights
+	for i, zLamp in { -6.0, 7.0 } do
+		local lamp = BuildUtils.createPart({
+			Name = string.format("Floor2CeilingLamp_%d", i),
+			Size = Vector3.new(4.2, 0.22, 0.9),
+			Position = origin + Vector3.new(1.5, floorTopY + wallBackH - 0.25, zLamp),
+			Color = Color3.fromRGB(255, 236, 196),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = folder,
+		})
+		local pLight = Instance.new("PointLight")
+		pLight.Color = Color3.fromRGB(255, 226, 178)
+		pLight.Brightness = 1.4
+		pLight.Range = 28
+		pLight.Shadows = false
+		pLight.Parent = lamp
+	end
+
+	-- 5. VIP Lounge (Front-Right, X = +3.5..+12.5, Z = +2.5..+13.5)
+	local rugCF = origin + Vector3.new(7.4, floorTopY + 0.02, 7.6)
+	BuildUtils.createPart({
+		Name = "Floor2LoungeRug",
+		Size = Vector3.new(7.8, 0.04, 9.2),
+		Position = rugCF,
+		Color = Color3.fromRGB(48, 62, 82),
+		Material = Enum.Material.Fabric,
+		CanCollide = false,
+		CastShadow = false,
+		Parent = folder,
+	})
+	-- Sofa facing right-wall TV
+	BuildUtils.createPart({
+		Name = "Floor2SofaBase",
+		Size = Vector3.new(2.8, 1.15, 7.2),
+		Position = origin + Vector3.new(4.8, floorTopY + 0.58, 7.6),
+		Color = Color3.fromRGB(52, 40, 34),
+		Material = Enum.Material.Fabric,
+		Parent = folder,
+	})
+	BuildUtils.createPart({
+		Name = "Floor2SofaBack",
+		Size = Vector3.new(0.6, 1.55, 7.2),
+		Position = origin + Vector3.new(3.7, floorTopY + 1.85, 7.6),
+		Color = Color3.fromRGB(52, 40, 34),
+		Material = Enum.Material.Fabric,
+		Parent = folder,
+	})
+	BuildUtils.createPart({
+		Name = "Floor2SofaChaise",
+		Size = Vector3.new(4.2, 1.15, 2.4),
+		Position = origin + Vector3.new(5.5, floorTopY + 0.58, 12.2),
+		Color = Color3.fromRGB(52, 40, 34),
+		Material = Enum.Material.Fabric,
+		Parent = folder,
+	})
+	for _, zP in { 5.4, 7.6, 9.8 } do
+		BuildUtils.createPart({
+			Name = "Floor2SofaPillow",
+			Size = Vector3.new(0.45, 0.85, 1.15),
+			CFrame = CFrame.new(origin + Vector3.new(4.15, floorTopY + 1.55, zP)) * CFrame.Angles(0, 0, math.rad(14)),
+			Color = Color3.fromRGB(204, 154, 74),
+			Material = Enum.Material.Fabric,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = folder,
+		})
+	end
+	-- Coffee table + tea set
+	BuildUtils.createPart({
+		Name = "Floor2CoffeeTable",
+		Size = Vector3.new(2.1, 1.1, 3.8),
+		Position = origin + Vector3.new(8.2, floorTopY + 0.55, 7.6),
+		Color = Color3.fromRGB(88, 62, 40),
+		Material = Enum.Material.Wood,
+		Parent = folder,
+	})
+	BuildUtils.createVerticalCylinder("Floor2Samovar", 0.36, 0.95, origin + Vector3.new(8.2, floorTopY + 1.58, 7.2), Color3.fromRGB(218, 178, 78), Enum.Material.Metal, folder, false, false)
+	-- Wall TV stand & 65" TV against right wall
+	BuildUtils.createPart({
+		Name = "Floor2TVConsole",
+		Size = Vector3.new(1.5, 1.6, 5.4),
+		Position = origin + Vector3.new(13.0, floorTopY + 0.8, 7.6),
+		Color = Color3.fromRGB(38, 40, 44),
+		Material = Enum.Material.Wood,
+		Parent = folder,
+	})
+	local tvBody = BuildUtils.createPart({
+		Name = "Floor2WallTV",
+		Size = Vector3.new(0.18, 2.8, 5.0),
+		Position = origin + Vector3.new(13.78, floorTopY + 3.8, 7.6),
+		Color = Color3.fromRGB(20, 22, 26),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = folder,
+	})
+	BuildUtils.attachSignGui(
+		tvBody,
+		Enum.NormalId.Left,
+		"VIP ГАРАЖ\nБИРЖА НОМЕРОВ РФ · LIVE",
+		Color3.fromRGB(16, 30, 54),
+		Color3.fromRGB(248, 212, 84),
+		Color3.fromRGB(78, 168, 244),
+		Vector2.new(440, 240)
+	)
+
+	-- 6. Russian Billiard Table (Back-Right, X = +6.5, Z = -8.5)
+	local bilX = 6.8
+	local bilZ = -8.5
+	for _, dx in { -2.2, 2.2 } do
+		for _, dz in { -3.8, 3.8 } do
+			BuildUtils.createPart({
+				Name = "BilliardLeg",
+				Size = Vector3.new(0.42, 2.4, 0.42),
+				Position = origin + Vector3.new(bilX + dx, floorTopY + 1.2, bilZ + dz),
+				Color = Color3.fromRGB(78, 44, 28),
+				Material = Enum.Material.Wood,
+				Parent = folder,
+			})
+		end
+	end
+	BuildUtils.createPart({
+		Name = "BilliardFrame",
+		Size = Vector3.new(5.2, 0.45, 8.8),
+		Position = origin + Vector3.new(bilX, floorTopY + 2.55, bilZ),
+		Color = Color3.fromRGB(88, 48, 30),
+		Material = Enum.Material.Wood,
+		Parent = folder,
+	})
+	BuildUtils.createPart({
+		Name = "BilliardCloth",
+		Size = Vector3.new(4.4, 0.14, 8.0),
+		Position = origin + Vector3.new(bilX, floorTopY + 2.82, bilZ),
+		Color = Color3.fromRGB(28, 114, 64),
+		Material = Enum.Material.Fabric,
+		Parent = folder,
+	})
+	local ballSpecs = {
+		{ X = 0, Z = -1.6, Color = Color3.fromRGB(245, 245, 240) },
+		{ X = 0, Z = 1.1, Color = Color3.fromRGB(242, 206, 52) },
+		{ X = -0.25, Z = 1.5, Color = Color3.fromRGB(48, 108, 224) },
+		{ X = 0.25, Z = 1.5, Color = Color3.fromRGB(218, 52, 48) },
+		{ X = -0.5, Z = 1.9, Color = Color3.fromRGB(152, 62, 198) },
+		{ X = 0, Z = 1.9, Color = Color3.fromRGB(32, 34, 38) },
+		{ X = 0.5, Z = 1.9, Color = Color3.fromRGB(42, 174, 84) },
+	}
+	for idx, b in ballSpecs do
+		BuildUtils.createBall({
+			Name = string.format("BilliardBall_%d", idx),
+			Size = Vector3.new(0.28, 0.28, 0.28),
+			Position = origin + Vector3.new(bilX + b.X, floorTopY + 3.03, bilZ + b.Z),
+			Color = b.Color,
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = folder,
+		})
+	end
+	BuildUtils.createPart({
+		Name = "BilliardCue",
+		Size = Vector3.new(0.10, 0.10, 4.4),
+		CFrame = CFrame.new(origin + Vector3.new(bilX + 1.8, floorTopY + 3.04, bilZ - 0.6)) * CFrame.Angles(0, math.rad(16), 0),
+		Color = Color3.fromRGB(204, 168, 112),
+		Material = Enum.Material.Wood,
+		CanCollide = false,
+		Parent = folder,
+	})
+	BuildUtils.createPart({
+		Name = "BilliardLampShade",
+		Size = Vector3.new(1.5, 0.45, 4.6),
+		Position = origin + Vector3.new(bilX, floorTopY + 6.8, bilZ),
+		Color = Color3.fromRGB(32, 98, 58),
+		Material = Enum.Material.Metal,
+		Parent = folder,
+	})
+
+	-- 7. Mini-Bar & Tea Counter (Front-Left, X = -12.6..-5.2, Z = +5.8..+13.4)
+	BuildUtils.createPart({
+		Name = "Floor2BarBody",
+		Size = Vector3.new(5.4, 3.0, 1.8),
+		Position = origin + Vector3.new(-8.6, floorTopY + 1.5, 8.2),
+		Color = Color3.fromRGB(72, 48, 34),
+		Material = Enum.Material.Wood,
+		Parent = folder,
+	})
+	BuildUtils.createPart({
+		Name = "Floor2BarCountertop",
+		Size = Vector3.new(5.8, 0.22, 2.2),
+		Position = origin + Vector3.new(-8.6, floorTopY + 3.1, 8.2),
+		Color = Color3.fromRGB(218, 214, 206),
+		Material = Enum.Material.Marble,
+		Parent = folder,
+	})
+	for sIdx, sx in { -10.4, -8.6, -6.8 } do
+		BuildUtils.createVerticalCylinder(string.format("Floor2BarStoolStem_%d", sIdx), 0.12, 2.0, origin + Vector3.new(sx, floorTopY + 1.0, 6.2), DARK_STEEL_COLOR, Enum.Material.Metal, folder)
+		BuildUtils.createVerticalCylinder(string.format("Floor2BarStoolSeat_%d", sIdx), 0.72, 0.24, origin + Vector3.new(sx, floorTopY + 2.1, 6.2), Color3.fromRGB(58, 46, 40), Enum.Material.Fabric, folder)
+	end
+	BuildUtils.createPart({
+		Name = "Floor2CoffeeMachine",
+		Size = Vector3.new(1.2, 1.1, 1.0),
+		Position = origin + Vector3.new(-10.2, floorTopY + 3.75, 8.2),
+		Color = Color3.fromRGB(36, 38, 44),
+		Material = Enum.Material.Metal,
+		Parent = folder,
+	})
+	local vipSign = BuildUtils.createPart({
+		Name = "Floor2VipNeonSign",
+		Size = Vector3.new(0.10, 1.4, 5.2),
+		Position = origin + Vector3.new(-13.86, floorTopY + 6.2, 9.2),
+		Color = Color3.fromRGB(28, 34, 48),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CastShadow = false,
+		Parent = folder,
+	})
+	BuildUtils.attachSignGui(
+		vipSign,
+		Enum.NormalId.Right,
+		"VIP ЛАУНЖ // 2 ЭТАЖ\nКЛУБ КОЛЛЕКЦИОНЕРОВ",
+		Color3.fromRGB(24, 30, 46),
+		Color3.fromRGB(248, 204, 72),
+		Color3.fromRGB(224, 168, 56),
+		Vector2.new(440, 120)
+	)
+
+	-- 8. Trophy Showcase Cabinet, Executive Armchair & Potted Plants
+	BuildUtils.createPart({
+		Name = "Floor2TrophyBase",
+		Size = Vector3.new(3.4, 2.4, 1.4),
+		Position = origin + Vector3.new(-5.8, floorTopY + 1.2, -5.8),
+		Color = Color3.fromRGB(64, 46, 34),
+		Material = Enum.Material.Wood,
+		Parent = folder,
+	})
+	BuildUtils.createPart({
+		Name = "Floor2TrophyGlass",
+		Size = Vector3.new(3.2, 3.0, 1.2),
+		Position = origin + Vector3.new(-5.8, floorTopY + 3.9, -5.8),
+		Color = Color3.fromRGB(196, 228, 248),
+		Material = Enum.Material.Glass,
+		Transparency = 0.65,
+		Parent = folder,
+	})
+	BuildUtils.createVerticalCylinder("Floor2GoldTrophy", 0.34, 0.95, origin + Vector3.new(-5.8, floorTopY + 2.9, -5.8), Color3.fromRGB(248, 198, 52), Enum.Material.Metal, folder, false, false)
+
+	for pIdx, pPos in {
+		Vector3.new(12.6, floorTopY, -14.4),
+		Vector3.new(12.6, floorTopY, 14.2),
+		Vector3.new(-12.6, floorTopY, 14.2),
+	} do
+		BuildUtils.createVerticalCylinder(string.format("Floor2PlantPot_%d", pIdx), 0.72, 1.4, origin + pPos + Vector3.new(0, 0.7, 0), Color3.fromRGB(132, 74, 48), Enum.Material.Concrete, folder)
+		BuildUtils.createBall({
+			Name = string.format("Floor2PlantCrown_%d", pIdx),
+			Size = Vector3.new(2.1, 2.4, 2.1),
+			Position = origin + pPos + Vector3.new(0, 2.4, 0),
+			Color = Color3.fromRGB(48, 118, 56),
+			Material = Enum.Material.Grass,
+			CanCollide = false,
+			Parent = folder,
+		})
+	end
+end
+
 local function setContainerVisible(container: Instance, visible: boolean)
 	local function applyToPart(part: BasePart)
 		local origTrans = part:GetAttribute("OrigTransparency")
@@ -2412,6 +3020,38 @@ function RussianGarageBuilder.applyGarageUpgrades(model: Model, state: GarageUpg
 			local mountFolder = wallFolder:FindFirstChild(string.format("WallMount_%d", slotIdx))
 			if mountFolder then
 				setContainerVisible(mountFolder, slotIdx <= wallSlots)
+			end
+		end
+	end
+
+	local secondFloorUnlocked = state.secondFloorUnlocked == true
+
+	local roofGroup = model:FindFirstChild("RoofGroup")
+	if roofGroup then
+		setContainerVisible(roofGroup, not secondFloorUnlocked)
+		local cap1 = roofGroup:FindFirstChild("StoveChimneyCap")
+		if cap1 then
+			local smoke1 = cap1:FindFirstChild("ChimneySmoke")
+			if smoke1 and smoke1:IsA("ParticleEmitter") then
+				smoke1.Enabled = state.isOwned and (not secondFloorUnlocked)
+				if not smoke1.Enabled then
+					smoke1:Clear()
+				end
+			end
+		end
+	end
+
+	local secondFloorGroup = model:FindFirstChild("SecondFloorGroup")
+	if secondFloorGroup then
+		setContainerVisible(secondFloorGroup, secondFloorUnlocked)
+		local cap2 = secondFloorGroup:FindFirstChild("Floor2ChimneyCap")
+		if cap2 then
+			local smoke2 = cap2:FindFirstChild("ChimneySmoke")
+			if smoke2 and smoke2:IsA("ParticleEmitter") then
+				smoke2.Enabled = state.isOwned and secondFloorUnlocked
+				if not smoke2.Enabled then
+					smoke2:Clear()
+				end
 			end
 		end
 	end
@@ -2509,15 +3149,6 @@ function RussianGarageBuilder.setOwner(model: Model, player: Player?)
 
 	RussianGarageBuilder.setSamplePlatesVisible(model, player == nil)
 
-	-- Toggle roof stove chimney smoke so occupied garages visibly puff cozy winter smoke
-	local chimneyCap = model:FindFirstChild("StoveChimneyCap")
-	if chimneyCap then
-		local smoke = chimneyCap:FindFirstChild("ChimneySmoke")
-		if smoke and smoke:IsA("ParticleEmitter") then
-			smoke.Enabled = (player ~= nil)
-		end
-	end
-
 	-- Enable/disable gate and computer ProximityPrompts based on ownership
 	local gateTrigger = model:FindFirstChild("GateTrigger")
 	if gateTrigger then
@@ -2545,6 +3176,7 @@ function RussianGarageBuilder.setOwner(model: Model, player: Player?)
 			basementUnlocked = false,
 			preservesUnlocked = false,
 			crateCount = 0,
+			secondFloorUnlocked = false,
 		})
 	end
 
@@ -2862,6 +3494,7 @@ end
 
 --- Adds a roof stove chimney ("буржуйка") with toggleable winter smoke and a parking anchor for the owner's car.
 local function buildRoofChimneyAndCarAnchor(model: Model, origin: Vector3)
+	local roofGroup = BuildUtils.getOrCreateFolder(model, "RoofGroup")
 	local pipeBaseY = SLAB_TOP_Y + 9.2
 	local pipePos = origin + Vector3.new(-10.2, pipeBaseY + 1.5, -11.4)
 
@@ -2872,7 +3505,7 @@ local function buildRoofChimneyAndCarAnchor(model: Model, origin: Vector3)
 		pipePos,
 		Color3.fromRGB(54, 58, 64),
 		Enum.Material.Metal,
-		model
+		roofGroup
 	)
 
 	local cap = BuildUtils.createVerticalCylinder(
@@ -2882,7 +3515,7 @@ local function buildRoofChimneyAndCarAnchor(model: Model, origin: Vector3)
 		pipePos + Vector3.new(0, 2.05, 0),
 		Color3.fromRGB(46, 50, 56),
 		Enum.Material.Metal,
-		model
+		roofGroup
 	)
 
 	local smoke = Instance.new("ParticleEmitter")
@@ -2954,6 +3587,7 @@ function RussianGarageBuilder.build(options: GarageOptions?): Model
 	buildBasement(model, localOrigin)
 	buildWallPlateMounts(model, localOrigin)
 	buildOwnerPortrait(model, localOrigin)
+	buildSecondFloor(model, localOrigin)
 
 	RussianGarageBuilder.applyGarageUpgrades(model, DEFAULT_STARTER_STATE)
 

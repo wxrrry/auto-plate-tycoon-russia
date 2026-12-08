@@ -308,6 +308,7 @@ function ShopService.buyItem(player: Player, itemId: string, skipProximityCheck:
 
 	local snapshot = ShopService.getShopStateSnapshot()
 	broadcastShopState()
+	PlayerDataService.forceSave(player)
 
 	return {
 		ok = true,
@@ -414,6 +415,7 @@ function ShopService.useItem(player: Player, itemId: string): ShopActionResult
 	if mintedPlate and placedSlot then
 		emitTicketPlaced(player, placedSlot, mintedPlate)
 	end
+	PlayerDataService.forceSave(player)
 
 	return {
 		ok = true,

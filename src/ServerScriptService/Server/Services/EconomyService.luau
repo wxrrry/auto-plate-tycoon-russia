@@ -16,6 +16,7 @@ local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: Mo
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local LevelConfig = require(ConfigFolder:WaitForChild("LevelConfig") :: ModuleScript)
 local ShopConfig = require(ConfigFolder:WaitForChild("ShopConfig") :: ModuleScript)
+local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 local PlateEvaluator = require(PlatesFolder:WaitForChild("PlateEvaluator") :: ModuleScript)
 local PlayerDataService = require(script.Parent:WaitForChild("PlayerDataService") :: ModuleScript)
 
@@ -136,6 +137,7 @@ function EconomyService.getCombinedModifiers(
 	local preserveSell = if preserve then preserve.sellBonusMultiplier else 0
 	local preserveCostMult = if preserve then preserve.rollCostMultiplier else 1.0
 	local preserveSpeedMult = if preserve then preserve.autoRollSpeedMultiplier else 1.0
+	local secondFloorWallBonus = if UpgradeConfig.isSecondFloorUnlocked(profile) then 0.25 else 0
 
 	return {
 		rareLuckMultiplier = math.max(1.0, 1 + levelBonuses.luckBonus + shopLuck + preserveRareDelta),
@@ -143,7 +145,7 @@ function EconomyService.getCombinedModifiers(
 		sellBonusMultiplier = math.max(0, levelBonuses.sellBonus + shopSell + preserveSell),
 		rollCostMultiplier = math.max(0.35, (1 - levelBonuses.rollDiscount - shopDiscount) * preserveCostMult),
 		autoRollSpeedMultiplier = math.max(0.30, (1 - shopSpeed) * preserveSpeedMult),
-		wallIncomeMultiplier = math.max(1.0, 1 + levelBonuses.wallIncomeBonus),
+		wallIncomeMultiplier = math.max(1.0, 1 + levelBonuses.wallIncomeBonus + secondFloorWallBonus),
 	}
 end
 

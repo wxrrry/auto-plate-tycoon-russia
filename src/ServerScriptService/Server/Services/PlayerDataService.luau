@@ -8,6 +8,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TypesFolder = Shared:WaitForChild("Types")
@@ -59,11 +60,54 @@ local function hasInfiniteMoney(player: Player): boolean
 	return INFINITE_MONEY_USERNAMES[string.lower(player.Name)] == true
 end
 
+local function cancelPendingSave(userId: number)
+	local pending = pendingSaveTasks[userId]
+	if pending then
+		pendingSaveTasks[userId] = nil
+		pcall(task.cancel, pending)
+	end
+end
+
+local function scheduleDebouncedSave(player: Player)
+	local userId = player.UserId
+	local profile = profiles[player]
+	if not profile or loadStates[userId] ~= "Loaded" or not profile:IsActive() then
+		return
+	end
+
+	local nowClock = os.clock()
+	local elapsed = nowClock - (lastSaveClock[userId] or 0)
+	if elapsed >= SAVE_DEBOUNCE_SECONDS then
+		cancelPendingSave(userId)
+		lastSaveClock[userId] = nowClock
+		profile:Save()
+		return
+	end
+
+	if pendingSaveTasks[userId] then
+		return
+	end
+
+	local delayTime = math.max(0.5, SAVE_DEBOUNCE_SECONDS - elapsed)
+	pendingSaveTasks[userId] = task.delay(delayTime, function()
+		pendingSaveTasks[userId] = nil
+		local activeProfile = profiles[player]
+		if activeProfile and loadStates[userId] == "Loaded" and activeProfile:IsActive() then
+			lastSaveClock[userId] = os.clock()
+			activeProfile:Save()
+		end
+	end)
+end
+
 local playerStore: ProfileStoreInstance? = nil
 local profiles: { [Player]: ProfileObject } = {}
 local loadStates: { [number]: LoadState } = {}
 local activeMutations: { [number]: boolean } = {}
 local unloadingEmitted: { [number]: boolean } = {}
+local pendingSaveTasks: { [number]: thread } = {}
+local lastSaveClock: { [number]: number } = {}
+
+local SAVE_DEBOUNCE_SECONDS = 15
 
 local loadedListeners: { (player: Player, snapshot: PlayerProfile) -> () } = {}
 local changedListeners: { (player: Player, snapshot: PlayerProfile) -> () } = {}
@@ -185,6 +229,8 @@ local function onPlayerAdded(player: Player)
 	end
 
 	profile.OnSessionEnd:Connect(function()
+		cancelPendingSave(userId)
+		lastSaveClock[userId] = nil
 		emitUnloadingOnce(player)
 		profiles[player] = nil
 		if player.Parent == Players then
@@ -209,6 +255,8 @@ end
 
 local function onPlayerRemoving(player: Player)
 	local userId = player.UserId
+	cancelPendingSave(userId)
+	lastSaveClock[userId] = nil
 	local profile = profiles[player]
 	if profile then
 		emitUnloadingOnce(player)
@@ -228,8 +276,51 @@ function PlayerDataService.start()
 	end
 	started = true
 
+	pcall(function()
+		ProfileStore.SetConstant("AUTO_SAVE_PERIOD", 60)
+	end)
+
 	-- Initialize store early so ProfileStore template & BindToClose are registered
 	getStore()
+
+	task.delay(4, function()
+		local dsState = ProfileStore.DataStoreState
+		if dsState ~= "Access" and RunService:IsStudio() then
+			warn(
+				`[PlayerDataService] ProfileStore DataStoreState="{dsState}". `
+					.. "В Studio прогресс сохраняется между перезаходами только после публикации плейса и включения Game Settings -> Security -> Enable Studio Access to API Services."
+			)
+		end
+	end)
+
+	game:BindToClose(function()
+		local tracked: { ProfileObject } = {}
+		for player, profile in table.clone(profiles) do
+			cancelPendingSave(player.UserId)
+			emitUnloadingOnce(player)
+			profiles[player] = nil
+			loadStates[player.UserId] = "Ended"
+			if profile:IsActive() then
+				table.insert(tracked, profile)
+				profile:EndSession()
+			end
+		end
+		local maxWait = if RunService:IsStudio() then 3.0 else 8.0
+		local startedWait = os.clock()
+		while os.clock() - startedWait < maxWait do
+			local anyActive = false
+			for _, profile in tracked do
+				if profile:IsActive() then
+					anyActive = true
+					break
+				end
+			end
+			if not anyActive then
+				break
+			end
+			task.wait(0.1)
+		end
+	end)
 
 	ProfileStore.OnError:Connect(function(message: string, storeName: string, profileKey: string)
 		warn(`[PlayerDataService / ProfileStore] Error ({storeName} / {profileKey}): {message}`)
@@ -347,6 +438,7 @@ function PlayerDataService.updateProfile(
 
 	profile.Data = workingCopy
 	emitChanged(player, profile.Data)
+	scheduleDebouncedSave(player)
 	return true, nil
 end
 
@@ -356,6 +448,9 @@ function PlayerDataService.forceSave(player: Player): boolean
 	if not profile or not profile:IsActive() then
 		return false
 	end
+	local userId = player.UserId
+	cancelPendingSave(userId)
+	lastSaveClock[userId] = os.clock()
 	profile:Save()
 	return true
 end

@@ -105,6 +105,7 @@ function ProfileSchema.createDefault(now: number): PlayerProfile
 			basement = 0,
 			preserves = 0,
 			collectionCrates = 0,
+			secondFloor = 0,
 		},
 		unlocks = {
 			autoRoll = false,
@@ -458,6 +459,7 @@ function ProfileSchema.reconcileAndSanitize(raw: unknown, now: number): PlayerPr
 	local basementLevel = sanitizeNumber(rawUpgrades.basement, 0, 0, EconomyConfig.MAX_BASEMENT_LEVEL, true)
 	local preservesLevel = sanitizeNumber(rawUpgrades.preserves, 0, 0, EconomyConfig.MAX_PRESERVES_LEVEL, true)
 	local collectionCratesLevel = sanitizeNumber(rawUpgrades.collectionCrates, 0, 0, EconomyConfig.MAX_COLLECTION_CRATES_LEVEL, true)
+	local secondFloorLevel = sanitizeNumber(rawUpgrades.secondFloor, 0, 0, EconomyConfig.MAX_SECOND_FLOOR_LEVEL, true)
 	if (preservesLevel > 0 or collectionCratesLevel > 0) and basementLevel < 1 then
 		basementLevel = 1
 	end
@@ -527,6 +529,7 @@ function ProfileSchema.reconcileAndSanitize(raw: unknown, now: number): PlayerPr
 			basement = basementLevel,
 			preserves = preservesLevel,
 			collectionCrates = collectionCratesLevel,
+			secondFloor = secondFloorLevel,
 		},
 		unlocks = {
 			autoRoll = autoRollUnlocked,

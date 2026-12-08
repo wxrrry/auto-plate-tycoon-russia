@@ -177,6 +177,7 @@ function UpgradeService.purchaseUpgrade(player: Player, upgradeId: UpgradeKind |
 		or upgradeId == "basement"
 		or upgradeId == "preserves"
 		or upgradeId == "collectionCrates"
+		or upgradeId == "secondFloor"
 	then
 		local ownedGarage = GarageOwnershipService.getPlayerGarage(player)
 		local snapshot = PlayerDataService.getProfileSnapshot(player)
@@ -188,12 +189,15 @@ function UpgradeService.purchaseUpgrade(player: Player, upgradeId: UpgradeKind |
 				basementUnlocked = UpgradeConfig.isBasementUnlocked(snapshot),
 				preservesUnlocked = UpgradeConfig.isPreservesUnlocked(snapshot),
 				crateCount = UpgradeConfig.getUnlockedCrateCount(snapshot),
+				secondFloorUnlocked = UpgradeConfig.isSecondFloorUnlocked(snapshot),
 			})
 			if upgradeId == "basement" or upgradeId == "collectionCrates" then
 				BasementService.syncPlayerBasement(player)
 			end
 		end
 	end
+
+	PlayerDataService.forceSave(player)
 
 	return {
 		ok = true,
