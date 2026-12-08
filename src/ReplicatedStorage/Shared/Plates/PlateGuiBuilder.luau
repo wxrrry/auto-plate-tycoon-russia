@@ -197,10 +197,15 @@ local function createTricolorFlag(parent: GuiObject, borderThick: number)
 	local flag = Instance.new("Frame")
 	flag.Name = "TricolorFlag"
 	flag.BackgroundTransparency = 1
-	flag.Position = UDim2.fromScale(0.49, 0.14)
-	flag.Size = UDim2.fromScale(0.47, 0.72)
+	flag.Position = UDim2.fromScale(0.56, 0.13)
+	flag.Size = UDim2.fromScale(0.36, 0.74)
 	flag.ZIndex = 3
 	flag.Parent = parent
+
+	local flagAspect = Instance.new("UIAspectRatioConstraint")
+	flagAspect.AspectRatio = 1.55
+	flagAspect.AspectType = Enum.AspectType.FitWithinMaxSize
+	flagAspect.Parent = flag
 
 	local frameStroke = Instance.new("UIStroke")
 	frameStroke.Color = Color3.fromRGB(18, 20, 24)
@@ -329,9 +334,9 @@ local function populateRegionBlock(
 	local regionAspect = PlateStyles.ASPECT_RATIO * (0.244 / 0.904)
 	local regionLen = #region
 	local isThreeDigit = regionLen >= 3
-	local digitH = if isThreeDigit then 0.48 else 0.56
+	local digitH = if isThreeDigit then 0.55 else 0.62
 	local xSquish = 1.0
-	local stepX = if isThreeDigit then 0.275 else 0.345
+	local stepX = if isThreeDigit then 0.29 else 0.37
 	local centerX = 0.50
 	local startX = centerX - ((regionLen - 1) * stepX) / 2
 	local anchor = Vector2.new(0.5, 1.0)
@@ -344,7 +349,7 @@ local function populateRegionBlock(
 			`RegionDigit_{i}`,
 			ch,
 			anchor,
-			UDim2.fromScale(cx, 0.61),
+			UDim2.fromScale(cx, 0.635),
 			digitH,
 			regionAspect,
 			xSquish,
@@ -357,15 +362,15 @@ local function populateRegionBlock(
 		local footer = Instance.new("Frame")
 		footer.Name = "RegionFooter"
 		footer.BackgroundTransparency = 1
-		footer.Position = UDim2.fromScale(0.05, 0.655)
-		footer.Size = UDim2.fromScale(0.89, 0.275)
+		footer.Position = UDim2.fromScale(0.05, 0.665)
+		footer.Size = UDim2.fromScale(0.89, 0.265)
 		footer.ZIndex = 3
 		footer.Parent = regionParent
 
 		if style.showRus then
-			local footerAspect = regionAspect * (0.89 / 0.275)
-			local rusCenter = if style.showFlag then 0.24 else 0.50
-			local rusStep = if style.showFlag then 0.145 else 0.22
+			local footerAspect = regionAspect * (0.89 / 0.265)
+			local rusCenter = if style.showFlag then 0.29 else 0.50
+			local rusStep = if style.showFlag then 0.14 else 0.22
 			local rusH = 0.72
 			local rusAnchor = Vector2.new(0.5, 0.5)
 			for idx, ch in { "R", "U", "S" } do
