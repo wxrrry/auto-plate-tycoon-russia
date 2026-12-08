@@ -21,6 +21,7 @@ local PlatesFolder = Shared:WaitForChild("Plates")
 
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
+local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
 
 local ControllersFolder = script.Parent
@@ -36,10 +37,14 @@ local HudView = require(ViewsFolder:WaitForChild("HudView") :: ModuleScript)
 local LaptopFolder = UIFolder:WaitForChild("Laptop")
 local LaptopWindow = require(LaptopFolder:WaitForChild("LaptopWindow") :: ModuleScript)
 local PagesFolder = LaptopFolder:WaitForChild("Pages")
+local InventoryPage = require(PagesFolder:WaitForChild("InventoryPage") :: ModuleScript)
 local RollPage = require(PagesFolder:WaitForChild("RollPage") :: ModuleScript)
+local UpgradePage = require(PagesFolder:WaitForChild("UpgradePage") :: ModuleScript)
 
 type ProfileSnapshot = GameTypes.ProfileSnapshot
 type PlateRecord = GameTypes.PlateRecord
+type SlotKind = GameTypes.SlotKind
+type UpgradeKind = GameTypes.UpgradeKind
 
 local LaptopController = {}
 
@@ -634,6 +639,151 @@ local function mountPages()
 			end)
 		end,
 	})
+
+	local upgradeScroll = LaptopWindow.registerPage("Upgrade", UpgradePage.render)
+	UpgradePage.mount(upgradeScroll, {
+		onPurchaseUpgrade = function(upgradeId: UpgradeKind)
+			runExclusiveAction(function()
+				local res = LaptopApi.purchaseUpgrade(upgradeId)
+				if res.ok then
+					local newLevel = if typeof(res.newLevel) == "number" then (res.newLevel :: number) else 1
+					NotificationController.notifyUpgradePurchased(upgradeId, newLevel)
+					LaptopWindow.showStatusMessage("Улучшение приобретено!", false)
+				else
+					reportApiError(res.error)
+				end
+			end)
+		end,
+		onSelectBatchCount = function(count: number)
+			runExclusiveAction(function()
+				local res = LaptopApi.updateAutomationSettings({ selectedRollCount = count })
+				if res.ok then
+					NotificationController.notifyMultiRollChanged(count)
+				else
+					reportApiError(res.error)
+				end
+			end)
+		end,
+		onToggleAutoRoll = function(nextEnabled: boolean)
+			runExclusiveAction(function()
+				local res = LaptopApi.setAutoRollEnabled(nextEnabled)
+				if not res.ok then
+					reportApiError(res.error)
+				end
+			end)
+		end,
+		onToggleAutoSell = function(nextEnabled: boolean)
+			runExclusiveAction(function()
+				local res = LaptopApi.updateAutomationSettings({ autoSellEnabled = nextEnabled })
+				if res.ok then
+					LaptopWindow.showStatusMessage(
+						if nextEnabled then "Автопродажа включена." else "Автопродажа выключена.",
+						false
+					)
+				else
+					reportApiError(res.error)
+				end
+			end)
+		end,
+		onBackToRoll = function()
+			LaptopWindow.setActivePage("Roll")
+			renderFromState()
+		end,
+	})
+
+	local inventoryScroll = LaptopWindow.registerPage("Inventory", InventoryPage.render)
+	InventoryPage.mount(inventoryScroll, {
+		onPlacePlate = function(plateId: string, slotKind: SlotKind)
+			runExclusiveAction(function()
+				local snap = StateController.getSnapshot()
+				local plateRecord: PlateRecord? = nil
+				if snap and snap.plates then
+					for _, p in snap.plates do
+						if p.id == plateId then
+							plateRecord = p
+							break
+						end
+					end
+				end
+
+				local targetSlot: number? = nil
+				if slotKind == "Wall" then
+					local maxWall = if snap then UpgradeConfig.getUnlockedWallSlots(snap) else 1
+					local wallMap = if snap and snap.wallPlacements then snap.wallPlacements else {}
+					for i = 1, maxWall do
+						if wallMap[tostring(i)] == nil then
+							targetSlot = i
+							break
+						end
+					end
+					if not targetSlot then
+						reportApiError("NoFreeWallSlot")
+						return
+					end
+				end
+
+				local alreadyPlaced = plateRecord ~= nil and plateRecord.placement ~= nil
+				local res = if alreadyPlaced
+					then LaptopApi.movePlate(plateId, slotKind, targetSlot)
+					else LaptopApi.placePlate(plateId, slotKind, targetSlot)
+				if res.ok then
+					LaptopWindow.showStatusMessage(
+						if slotKind == "Wall" then "Номер повешен на Стену Почёта!" else "Номер установлен на стеллаж!",
+						false
+					)
+				else
+					reportApiError(res.error)
+				end
+			end)
+		end,
+		onRemovePlate = function(plateId: string)
+			runExclusiveAction(function()
+				local res = LaptopApi.removePlateFromGarage(plateId)
+				if res.ok then
+					LaptopWindow.showStatusMessage("Номер убран обратно на склад.", false)
+				else
+					reportApiError(res.error)
+				end
+			end)
+		end,
+		onSellPlate = function(plateId: string)
+			runExclusiveAction(function()
+				local snap = StateController.getSnapshot()
+				local plateText = "Номер"
+				if snap and snap.plates then
+					for _, p in snap.plates do
+						if p.id == plateId then
+							plateText = PlateFormatter.formatFull(p.letters, p.digits, p.region)
+							break
+						end
+					end
+				end
+				local res = LaptopApi.sellPlate(plateId)
+				if res.ok then
+					local amount = if typeof(res.creditedAmount) == "number"
+						then (res.creditedAmount :: number)
+						else 0
+					NotificationController.notifyPlateSold(plateText, amount)
+					LaptopWindow.showStatusMessage("Номер продан!", false)
+				else
+					reportApiError(res.error)
+				end
+			end)
+		end,
+		onToggleLock = function(plateId: string, nextLocked: boolean)
+			runExclusiveAction(function()
+				local res = LaptopApi.setPlateLocked(plateId, nextLocked)
+				if res.ok then
+					LaptopWindow.showStatusMessage(
+						if nextLocked then "Номер защищён замком." else "Замок с номера снят.",
+						false
+					)
+				else
+					reportApiError(res.error)
+				end
+			end)
+		end,
+	})
 end
 
 --- Initializes Laptop UI views, state subscriptions, proximity updates, and garage computer prompts.
@@ -646,13 +796,13 @@ function LaptopController.init()
 	mountPages()
 
 	HudView.setOnQuickAction(function(actionId: string)
-		if actionId == "Roll" or actionId == "Upgrade" or actionId == "Perks" then
+		if actionId == "Roll" or actionId == "Upgrade" or actionId == "Inventory" then
 			LaptopController.openToPage(actionId :: LaptopWindow.PageId)
 		elseif actionId == "Upgrades" then
 			LaptopController.openToPage("Upgrade")
-		elseif actionId == "Collection" or actionId == "Inventory" then
-			LaptopController.openToPage("Perks")
-		elseif actionId == "Leaderboard" or actionId == "Stats" then
+		elseif actionId == "Collection" or actionId == "Vault" then
+			LaptopController.openToPage("Inventory")
+		elseif actionId == "Perks" or actionId == "Leaderboard" or actionId == "Stats" then
 			LaptopController.openToPage("Roll")
 		end
 	end)

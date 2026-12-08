@@ -1,9 +1,9 @@
 --!strict
 --[[
-	LaptopWindow: Dark Slate & Metallic Garage Computer Window UI
-	("ВЫБИВАНИЕ НОМЕРОВ РФ • SPIN & ROLL PLATES").
+	LaptopWindow: PNG + 9-slice stylized Garage Computer Window UI
+	("МЕНЮ НОМЕРОВ • ВЫБИВАНИЕ И УЛУЧШЕНИЕ РФ").
 	Preserves MonitorScreen SurfaceGui (1120x630, LightInfluence = 0, Brightness = 1)
-	and centered 85% ScreenGui fallback, plus bottom live drop ticker bar.
+	and centered 85% ScreenGui fallback so existing camera zoom mechanics work identically.
 ]]
 
 local GuiService = game:GetService("GuiService")
@@ -17,23 +17,22 @@ local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 
 local UIFolder = script.Parent.Parent
 local Theme = require(UIFolder:WaitForChild("Theme") :: ModuleScript)
-local ComponentsFolder = UIFolder:WaitForChild("Components")
-local AutoIcons = require(ComponentsFolder:WaitForChild("AutoIcons") :: ModuleScript)
+local LaptopAssets = require(script.Parent:WaitForChild("LaptopAssets") :: ModuleScript)
 
 export type ProfileSnapshot = GameTypes.ProfileSnapshot
 
 export type PageId =
 	"Roll"
-	| "Perks"
 	| "Upgrade"
 	| "Inventory"
+	| "Perks"
 	| "Collection"
 	| "Vault"
 	| "Upgrades"
 	| "Leaderboard"
 	| "Stats"
 
-export type CanonicalTabId = "Perks" | "Roll" | "Upgrade"
+export type CanonicalTabId = "Roll" | "Upgrade" | "Inventory"
 
 export type PageEntry = {
 	id: CanonicalTabId,
@@ -50,44 +49,36 @@ export type PageEntry = {
 type TabButtonHandle = {
 	id: CanonicalTabId,
 	button: TextButton,
-	bgFrame: Frame,
-	bgGrad: UIGradient,
-	stroke: UIStroke,
+	bgImage: ImageLabel,
 	titleLabel: TextLabel,
+	titleShadow: TextLabel,
+	titleStroke: UIStroke,
 	subLabel: TextLabel,
+	subShadow: TextLabel,
+	subStroke: UIStroke,
 }
 
 local CANVAS_WIDTH = 1120
 local CANVAS_HEIGHT = 630
 
-local COLOR_SHELL_BG = Color3.fromRGB(30, 36, 43) -- #1E242B
-local COLOR_CARD_BG = Color3.fromRGB(40, 48, 58) -- #28303A
-local COLOR_DEEP_BG = Color3.fromRGB(20, 24, 29) -- #14181D
-local COLOR_STROKE = Color3.fromRGB(60, 71, 86) -- #3C4756
-local COLOR_GOLD = Color3.fromRGB(255, 184, 0) -- #FFB800
-local COLOR_EMERALD = Color3.fromRGB(46, 204, 113) -- #2ECC71
-local COLOR_PURPLE = Color3.fromRGB(155, 89, 182) -- #9B59B6
-local COLOR_BLUE = Color3.fromRGB(52, 152, 219) -- #3498DB
-local COLOR_CRIMSON = Color3.fromRGB(231, 76, 60) -- #E74C3C
-
-local NAV_TABS: { { id: CanonicalTabId, title: string, sub: string, iconKind: string } } = {
-	{
-		id = "Perks",
-		title = "БОНУСЫ И ШАНСЫ",
-		sub = "(PERKS)",
-		iconKind = "Dice",
-	},
+local NAV_TABS: { { id: CanonicalTabId, title: string, sub: string, iconUrl: string } } = {
 	{
 		id = "Roll",
-		title = "КРУТИТЬ НОМЕР",
-		sub = "(ROLL PLATE)",
-		iconKind = "Slot777",
+		title = "ВЫБИВАНИЕ",
+		sub = "(ROLL)",
+		iconUrl = LaptopAssets.IMAGES.icon_slot777,
 	},
 	{
 		id = "Upgrade",
 		title = "УЛУЧШЕНИЕ",
 		sub = "(UPGRADE)",
-		iconKind = "Wrench",
+		iconUrl = LaptopAssets.IMAGES.icon_wrench,
+	},
+	{
+		id = "Inventory",
+		title = "МОИ НОМЕРА",
+		sub = "(INVENTORY)",
+		iconUrl = LaptopAssets.IMAGES.icon_backpack,
 	},
 }
 
@@ -103,9 +94,15 @@ local uiScale: UIScale? = nil
 local contentHost: Frame? = nil
 
 local balanceValueLabel: TextLabel? = nil
-local robuxValueLabel: TextLabel? = nil
+local balanceShadowLabel: TextLabel? = nil
+local tokensValueLabel: TextLabel? = nil
+local tokensShadowLabel: TextLabel? = nil
 local levelChipLabel: TextLabel? = nil
-local tickerLabel: TextLabel? = nil
+local levelShadowLabel: TextLabel? = nil
+
+local statusToastFrame: Frame? = nil
+local statusToastLabel: TextLabel? = nil
+local toastToken = 0
 
 local tabHandles: { [CanonicalTabId]: TabButtonHandle } = {}
 local pages: { [CanonicalTabId]: PageEntry } = {}
@@ -126,86 +123,10 @@ local pageVisibilityListeners: { [string]: { (visible: boolean) -> () } } = {}
 local function normalizePageId(pageId: PageId | string): CanonicalTabId
 	if pageId == "Upgrade" or pageId == "Upgrades" then
 		return "Upgrade"
-	elseif pageId == "Perks" or pageId == "Inventory" or pageId == "Collection" or pageId == "Vault" then
-		return "Perks"
+	elseif pageId == "Inventory" or pageId == "Collection" or pageId == "Vault" then
+		return "Inventory"
 	end
 	return "Roll"
-end
-
-local function createDiceIcon(size: number): Frame
-	local root = Instance.new("Frame")
-	root.Name = "DiceIcon"
-	root.Size = UDim2.fromOffset(size, size)
-	root.BackgroundColor3 = Color3.fromRGB(236, 240, 245)
-	root.BorderSizePixel = 0
-	Theme.addCorner(root, UDim.new(0, 5))
-	Theme.addStroke(root, COLOR_DEEP_BG, 1.4, 0)
-
-	local pipCoords = {
-		{ 0.28, 0.28 },
-		{ 0.72, 0.28 },
-		{ 0.50, 0.50 },
-		{ 0.28, 0.72 },
-		{ 0.72, 0.72 },
-	}
-	for idx, coords in pipCoords do
-		local pip = Instance.new("Frame")
-		pip.Name = `Pip_{idx}`
-		pip.AnchorPoint = Vector2.new(0.5, 0.5)
-		pip.Position = UDim2.fromScale(coords[1], coords[2])
-		pip.Size = UDim2.fromOffset(4, 4)
-		pip.BackgroundColor3 = COLOR_DEEP_BG
-		pip.BorderSizePixel = 0
-		pip.ZIndex = 2
-		Theme.addCorner(pip, Theme.Radii.Pill)
-		pip.Parent = root
-	end
-	return root
-end
-
-local function createSlot777Icon(width: number, height: number): Frame
-	local badge = Instance.new("Frame")
-	badge.Name = "Slot777Icon"
-	badge.Size = UDim2.fromOffset(width, height)
-	badge.BackgroundColor3 = COLOR_DEEP_BG
-	badge.BorderSizePixel = 0
-	Theme.addCorner(badge, UDim.new(0, 5))
-	Theme.addStroke(badge, Color3.fromRGB(255, 224, 102), 1.3, 0)
-
-	local lbl = Instance.new("TextLabel")
-	lbl.BackgroundTransparency = 1
-	lbl.Size = UDim2.fromScale(1, 1)
-	lbl.Font = Enum.Font.GothamBlack
-	lbl.Text = "777"
-	lbl.TextColor3 = COLOR_GOLD
-	lbl.TextSize = math.max(10, math.floor(height * 0.58))
-	lbl.ZIndex = 2
-	lbl.Parent = badge
-	return badge
-end
-
-local function createHeaderPill(parent: Instance, name: string, layoutOrder: number, width: number): Frame
-	local pill = Instance.new("Frame")
-	pill.Name = name
-	pill.AutomaticSize = Enum.AutomaticSize.X
-	pill.Size = UDim2.fromOffset(width, 34)
-	pill.BackgroundColor3 = COLOR_DEEP_BG
-	pill.BorderSizePixel = 0
-	pill.LayoutOrder = layoutOrder
-	pill.ZIndex = 6
-	Theme.addCorner(pill, UDim.new(0, 8))
-	Theme.addStroke(pill, COLOR_STROKE, 1.5, 0)
-	Theme.addPadding(pill, 4, 11)
-	pill.Parent = parent
-
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 6)
-	layout.Parent = pill
-
-	return pill
 end
 
 local function setIdleMonitorGuiVisible(monitorPart: BasePart?, visible: boolean)
@@ -226,24 +147,21 @@ end
 
 local function styleTabButton(handle: TabButtonHandle, selected: boolean)
 	if selected then
-		handle.bgFrame.BackgroundColor3 = Color3.new(1, 1, 1)
-		handle.bgGrad.Enabled = true
-		handle.bgGrad.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, COLOR_GOLD), -- #FFB800
-			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(245, 140, 15)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(214, 96, 12)),
-		})
-		handle.stroke.Color = Color3.fromRGB(255, 224, 102)
-		handle.stroke.Thickness = 1.6
+		LaptopAssets.applySlice(handle.bgImage, "tab_active_9s", 0.72)
 		handle.titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-		handle.subLabel.TextColor3 = Color3.fromRGB(255, 243, 196)
+		handle.subLabel.TextColor3 = Color3.fromRGB(255, 245, 204)
+		handle.titleStroke.Color = Color3.fromRGB(102, 46, 4)
+		handle.titleStroke.Transparency = 0.2
+		handle.subStroke.Color = Color3.fromRGB(102, 46, 4)
+		handle.subStroke.Transparency = 0.28
 	else
-		handle.bgGrad.Enabled = false
-		handle.bgFrame.BackgroundColor3 = COLOR_CARD_BG
-		handle.stroke.Color = COLOR_STROKE
-		handle.stroke.Thickness = 1.5
-		handle.titleLabel.TextColor3 = Color3.fromRGB(232, 238, 245)
-		handle.subLabel.TextColor3 = Color3.fromRGB(154, 166, 182)
+		LaptopAssets.applySlice(handle.bgImage, "tab_inactive_9s", 0.72)
+		handle.titleLabel.TextColor3 = Color3.fromRGB(238, 243, 250)
+		handle.subLabel.TextColor3 = Color3.fromRGB(168, 184, 206)
+		handle.titleStroke.Color = Color3.fromRGB(12, 18, 30)
+		handle.titleStroke.Transparency = 0.35
+		handle.subStroke.Color = Color3.fromRGB(12, 18, 30)
+		handle.subStroke.Transparency = 0.4
 	end
 end
 
@@ -354,19 +272,29 @@ function LaptopWindow.onPageVisibilityChanged(pageId: PageId, cb: (visible: bool
 	table.insert(pageVisibilityListeners[norm], cb)
 end
 
---- Updates the bottom server ticker bar with a live drop event or custom notice.
-function LaptopWindow.pushTickerMessage(text: string)
-	if tickerLabel and typeof(text) == "string" and #text > 0 then
-		tickerLabel.Text = text
-	end
+--- Kept for LaptopController compatibility (displays subtle temporary notification only when needed).
+function LaptopWindow.pushTickerMessage(_text: string)
 end
 
---- Status message helper kept for controller compatibility (updates bottom ticker cleanly).
+--- Shows an unobtrusive temporary toast alert at bottom-center if an operation errors or finishes.
 function LaptopWindow.showStatusMessage(message: string, isError: boolean?)
-	if tickerLabel and typeof(message) == "string" and #message > 0 then
-		tickerLabel.TextColor3 = if isError then Color3.fromRGB(252, 165, 165) else COLOR_GOLD
-		tickerLabel.Text = `* {message}`
+	if not statusToastFrame or not statusToastLabel then
+		return
 	end
+	if typeof(message) ~= "string" or #message == 0 then
+		return
+	end
+	toastToken += 1
+	local myToken = toastToken
+	statusToastLabel.Text = message
+	statusToastLabel.TextColor3 = if isError then Color3.fromRGB(254, 202, 202) else Color3.fromRGB(254, 240, 138)
+	statusToastFrame.Visible = true
+
+	task.delay(3.2, function()
+		if toastToken == myToken and statusToastFrame then
+			statusToastFrame.Visible = false
+		end
+	end)
 end
 
 --- Registers a page with its render callback and returns its container frame.
@@ -401,7 +329,7 @@ function LaptopWindow.registerPage(
 	scroll.ScrollingEnabled = false
 	scroll.ScrollBarThickness = 0
 	scroll.Visible = (norm == currentTab)
-	scroll.ZIndex = 3
+	scroll.ZIndex = 4
 	scroll.Parent = host
 
 	pages[norm] = {
@@ -413,45 +341,7 @@ function LaptopWindow.registerPage(
 	return scroll
 end
 
-local function createPlaceholderTabContent(tabId: CanonicalTabId, heading: string, sub: string)
-	local frame = LaptopWindow.registerPage(tabId, function() end)
-	local card = Instance.new("Frame")
-	card.Name = `Placeholder_{tabId}`
-	card.Position = UDim2.fromOffset(12, 4)
-	card.Size = UDim2.fromOffset(CANVAS_WIDTH - 24, 460)
-	card.BackgroundColor3 = COLOR_CARD_BG
-	card.BorderSizePixel = 0
-	card.ZIndex = 4
-	Theme.addCorner(card, UDim.new(0, 10))
-	Theme.addStroke(card, COLOR_STROKE, 1.5, 0)
-	card.Parent = frame
-
-	local hLbl = Instance.new("TextLabel")
-	hLbl.BackgroundTransparency = 1
-	hLbl.AnchorPoint = Vector2.new(0.5, 0.5)
-	hLbl.Position = UDim2.fromScale(0.5, 0.44)
-	hLbl.Size = UDim2.fromOffset(640, 34)
-	hLbl.Font = Enum.Font.GothamBlack
-	hLbl.Text = heading
-	hLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-	hLbl.TextSize = 22
-	hLbl.ZIndex = 5
-	hLbl.Parent = card
-
-	local sLbl = Instance.new("TextLabel")
-	sLbl.BackgroundTransparency = 1
-	sLbl.AnchorPoint = Vector2.new(0.5, 0.5)
-	sLbl.Position = UDim2.fromScale(0.5, 0.56)
-	sLbl.Size = UDim2.fromOffset(640, 30)
-	sLbl.Font = Theme.Fonts.SemiBold
-	sLbl.Text = sub
-	sLbl.TextColor3 = Color3.fromRGB(168, 178, 194)
-	sLbl.TextSize = 14
-	sLbl.ZIndex = 5
-	sLbl.Parent = card
-end
-
---- Mounts the Dark Slate & Metallic Garage Computer OS window into PlayerGui.
+--- Mounts the PNG + 9-slice Garage Computer UI window into PlayerGui.
 function LaptopWindow.mount()
 	if screenGui then
 		return
@@ -508,171 +398,224 @@ function LaptopWindow.mount()
 	scale.Scale = 1
 	scale.Parent = win
 
-	-- Dark Slate Shell Backdrop (#1E242B, 1.5px metallic stroke, 12px rounded corners)
-	local shellBack = Instance.new("Frame")
-	shellBack.Name = "ShellBackdrop"
-	shellBack.Size = UDim2.fromScale(1, 1)
-	shellBack.BackgroundColor3 = COLOR_SHELL_BG
-	shellBack.BorderSizePixel = 0
-	shellBack.ZIndex = 1
-	Theme.addCorner(shellBack, UDim.new(0, 12))
-	Theme.addStroke(shellBack, COLOR_STROKE, 1.5, 0)
-	Theme.addShadow(shellBack, 0.45)
-	shellBack.Parent = win
+	-- 1. MAIN 9-SLICE WINDOW SHELL (Purple -> Cyan Glowing Frame)
+	-- PNG has 12px outer glow padding; visual window spans X=22..1098, Y=26..610
+	local shellImg = Instance.new("ImageLabel")
+	shellImg.Name = "WindowShell"
+	shellImg.Position = UDim2.fromOffset(10, 14)
+	shellImg.Size = UDim2.fromOffset(1100, 608)
+	shellImg.ZIndex = 1
+	LaptopAssets.applySlice(shellImg, "window_shell_9s", 0.92)
+	shellImg.Parent = win
 
-	-- =========================================================================
-	-- 1. TOP HEADER BAR (Y: 0..54px)
-	-- =========================================================================
-	local header = Instance.new("Frame")
-	header.Name = "TopHeader"
-	header.BackgroundTransparency = 1
-	header.Position = UDim2.fromOffset(0, 0)
-	header.Size = UDim2.new(1, 0, 0, 54)
-	header.ZIndex = 5
-	header.Parent = win
+	-- 2. TOP-LEFT OVERHANGING SLANTED HEADER RIBBON
+	-- PNG 960x118 has 14px top/bot bloom padding; spans X=4..686 overhang cleanly
+	local ribbon = Instance.new("ImageLabel")
+	ribbon.Name = "HeaderRibbon"
+	ribbon.BackgroundTransparency = 1
+	ribbon.Position = UDim2.fromOffset(2, 2)
+	ribbon.Size = UDim2.fromOffset(684, 72)
+	ribbon.Image = LaptopAssets.IMAGES.header_ribbon
+	ribbon.ScaleType = Enum.ScaleType.Stretch
+	ribbon.ZIndex = 12
+	ribbon.Parent = win
 
-	-- Left Purple-to-Blue Gradient Banner + Slot 777 Badge + Title
-	local banner = Instance.new("Frame")
-	banner.Name = "HeaderBanner"
-	banner.Position = UDim2.fromOffset(12, 6)
-	banner.Size = UDim2.fromOffset(590, 44)
-	banner.BackgroundColor3 = Color3.new(1, 1, 1)
-	banner.BorderSizePixel = 0
-	banner.ZIndex = 6
-	Theme.addCorner(banner, UDim.new(0, 10))
-	Theme.addStroke(banner, Color3.fromRGB(165, 198, 255), 1.5, 0.25)
-	banner.Parent = header
-
-	local bannerGrad = Instance.new("UIGradient")
-	bannerGrad.Rotation = 0
-	bannerGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, COLOR_PURPLE), -- #9B59B6
-		ColorSequenceKeypoint.new(1, COLOR_BLUE), -- #3498DB
+	LaptopAssets.createShadowedText(ribbon, "HeaderTitle", {
+		pos = UDim2.fromOffset(36, 12),
+		size = UDim2.fromOffset(608, 48),
+		font = Enum.Font.GothamBlack,
+		text = "МЕНЮ НОМЕРОВ • ВЫБИВАНИЕ И УЛУЧШЕНИЕ РФ",
+		color = Color3.fromRGB(255, 255, 255),
+		textSize = 21,
+		xAlign = Enum.TextXAlignment.Left,
+		truncate = Enum.TextTruncate.AtEnd,
+		zIndex = 13,
 	})
-	bannerGrad.Parent = banner
 
-	local slotBadge = createSlot777Icon(36, 26)
-	slotBadge.AnchorPoint = Vector2.new(0, 0.5)
-	slotBadge.Position = UDim2.new(0, 10, 0.5, 0)
-	slotBadge.ZIndex = 7
-	slotBadge.Parent = banner
+	-- 3. TOP-RIGHT STATUS CLUSTER PILL (Cash + Gold Tokens + LVL)
+	local statusPill = Instance.new("ImageLabel")
+	statusPill.Name = "StatusClusterPill"
+	statusPill.AnchorPoint = Vector2.new(1, 0.5)
+	statusPill.Position = UDim2.fromOffset(1054, 48)
+	statusPill.AutomaticSize = Enum.AutomaticSize.X
+	statusPill.Size = UDim2.fromOffset(0, 44)
+	statusPill.ZIndex = 12
+	LaptopAssets.applySlice(statusPill, "status_pill_9s", 0.65)
+	statusPill.Parent = win
 
-	local titleLbl = Instance.new("TextLabel")
-	titleLbl.Name = "HeaderTitle"
-	titleLbl.BackgroundTransparency = 1
-	titleLbl.Position = UDim2.fromOffset(54, 0)
-	titleLbl.Size = UDim2.new(1, -62, 1, 0)
-	titleLbl.Font = Enum.Font.GothamBlack
-	titleLbl.Text = "ВЫБИВАНИЕ НОМЕРОВ РФ • SPIN & ROLL PLATES"
-	titleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-	titleLbl.TextSize = 16
-	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
-	titleLbl.TextTruncate = Enum.TextTruncate.AtEnd
-	titleLbl.ZIndex = 7
-	titleLbl.Parent = banner
+	local pillPad = Instance.new("UIPadding")
+	pillPad.PaddingLeft = UDim.new(0, 18)
+	pillPad.PaddingRight = UDim.new(0, 18)
+	pillPad.Parent = statusPill
 
-	-- Right Currency & Player Status Pills + Red [X] Close Button
-	local rightCluster = Instance.new("Frame")
-	rightCluster.Name = "RightStatusCluster"
-	rightCluster.BackgroundTransparency = 1
-	rightCluster.AnchorPoint = Vector2.new(1, 0.5)
-	rightCluster.Position = UDim2.new(1, -12, 0.5, 2)
-	rightCluster.Size = UDim2.fromOffset(492, 38)
-	rightCluster.ZIndex = 6
-	rightCluster.Parent = header
+	local pillLayout = Instance.new("UIListLayout")
+	pillLayout.FillDirection = Enum.FillDirection.Horizontal
+	pillLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	pillLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	pillLayout.Padding = UDim.new(0, 12)
+	pillLayout.Parent = statusPill
 
-	local rightLayout = Instance.new("UIListLayout")
-	rightLayout.FillDirection = Enum.FillDirection.Horizontal
-	rightLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	rightLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	rightLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	rightLayout.Padding = UDim.new(0, 8)
-	rightLayout.Parent = rightCluster
+	-- Cash Group (Green Cash Icon + Balance in ₽)
+	local cashGroup = Instance.new("Frame")
+	cashGroup.Name = "CashGroup"
+	cashGroup.BackgroundTransparency = 1
+	cashGroup.AutomaticSize = Enum.AutomaticSize.X
+	cashGroup.Size = UDim2.fromOffset(0, 26)
+	cashGroup.LayoutOrder = 1
+	cashGroup.ZIndex = 13
+	cashGroup.Parent = statusPill
 
-	-- Cash Pill (Emerald Green #2ECC71)
-	local cashPill = createHeaderPill(rightCluster, "CashPill", 1, 112)
-	local cashLbl = Instance.new("TextLabel")
-	cashLbl.Name = "CashText"
-	cashLbl.BackgroundTransparency = 1
-	cashLbl.AutomaticSize = Enum.AutomaticSize.X
-	cashLbl.Size = UDim2.fromScale(0, 1)
-	cashLbl.Font = Enum.Font.GothamBlack
-	cashLbl.Text = "5 000 ₽"
-	cashLbl.TextColor3 = COLOR_EMERALD
-	cashLbl.TextSize = 14
-	cashLbl.ZIndex = 7
-	cashLbl.Parent = cashPill
-	balanceValueLabel = cashLbl
+	local cashLayout = Instance.new("UIListLayout")
+	cashLayout.FillDirection = Enum.FillDirection.Horizontal
+	cashLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	cashLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	cashLayout.Padding = UDim.new(0, 6)
+	cashLayout.Parent = cashGroup
 
-	-- Robux Pill (Gold #FFB800)
-	local rbxPill = createHeaderPill(rightCluster, "RobuxPill", 2, 76)
-	local rbxLbl = Instance.new("TextLabel")
-	rbxLbl.Name = "RobuxText"
-	rbxLbl.BackgroundTransparency = 1
-	rbxLbl.AutomaticSize = Enum.AutomaticSize.X
-	rbxLbl.Size = UDim2.fromScale(0, 1)
-	rbxLbl.Font = Enum.Font.GothamBlack
-	rbxLbl.Text = "R$ 0"
-	rbxLbl.TextColor3 = COLOR_GOLD
-	rbxLbl.TextSize = 14
-	rbxLbl.ZIndex = 7
-	rbxLbl.Parent = rbxPill
-	robuxValueLabel = rbxLbl
+	local cashIcon = Instance.new("ImageLabel")
+	cashIcon.Name = "CashIcon"
+	cashIcon.BackgroundTransparency = 1
+	cashIcon.Size = UDim2.fromOffset(24, 24)
+	cashIcon.Image = LaptopAssets.IMAGES.icon_cash
+	cashIcon.ScaleType = Enum.ScaleType.Fit
+	cashIcon.LayoutOrder = 1
+	cashIcon.ZIndex = 14
+	cashIcon.Parent = cashGroup
 
-	-- Level Pill (Star Icon + "LVL N")
-	local lvlPill = createHeaderPill(rightCluster, "LevelPill", 3, 88)
-	local starIco = AutoIcons.create("Star", 16, COLOR_GOLD)
-	starIco.LayoutOrder = 1
-	starIco.ZIndex = 7
-	starIco.Parent = lvlPill
+	local cashTextWrap = Instance.new("Frame")
+	cashTextWrap.BackgroundTransparency = 1
+	cashTextWrap.AutomaticSize = Enum.AutomaticSize.X
+	cashTextWrap.Size = UDim2.fromOffset(0, 24)
+	cashTextWrap.LayoutOrder = 2
+	cashTextWrap.ZIndex = 14
+	cashTextWrap.Parent = cashGroup
 
-	local lvlLbl = Instance.new("TextLabel")
-	lvlLbl.Name = "LevelText"
-	lvlLbl.BackgroundTransparency = 1
-	lvlLbl.AutomaticSize = Enum.AutomaticSize.X
-	lvlLbl.Size = UDim2.fromScale(0, 1)
-	lvlLbl.Font = Enum.Font.GothamBlack
-	lvlLbl.Text = "LVL 1"
-	lvlLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-	lvlLbl.TextSize = 14
-	lvlLbl.LayoutOrder = 2
-	lvlLbl.ZIndex = 7
-	lvlLbl.Parent = lvlPill
-	levelChipLabel = lvlLbl
+	local cMain, cShadow = LaptopAssets.createShadowedText(cashTextWrap, "BalanceLabel", {
+		pos = UDim2.fromOffset(0, 0),
+		size = UDim2.fromOffset(0, 24),
+		font = Enum.Font.GothamBlack,
+		text = "5 000 ₽",
+		color = Color3.fromRGB(74, 222, 128),
+		textSize = 15,
+		xAlign = Enum.TextXAlignment.Left,
+		zIndex = 14,
+	})
+	cMain.AutomaticSize = Enum.AutomaticSize.X
+	cShadow.AutomaticSize = Enum.AutomaticSize.X
+	balanceValueLabel = cMain
+	balanceShadowLabel = cShadow
 
-	-- Crimson Red [X] Close Button (child TextLabel prevents UIGradient tinting letter)
-	local closeBtn = Instance.new("TextButton")
+	-- Separator dot/line
+	local sep1 = Instance.new("Frame")
+	sep1.Size = UDim2.fromOffset(1, 16)
+	sep1.BackgroundColor3 = Color3.fromRGB(71, 88, 114)
+	sep1.BorderSizePixel = 0
+	sep1.LayoutOrder = 2
+	sep1.ZIndex = 13
+	sep1.Parent = statusPill
+
+	-- Gold Token / Boosters Count Group (Gold Coin Icon + Owned Boosts/Tickets)
+	local tokGroup = Instance.new("Frame")
+	tokGroup.Name = "TokensGroup"
+	tokGroup.BackgroundTransparency = 1
+	tokGroup.AutomaticSize = Enum.AutomaticSize.X
+	tokGroup.Size = UDim2.fromOffset(0, 26)
+	tokGroup.LayoutOrder = 3
+	tokGroup.ZIndex = 13
+	tokGroup.Parent = statusPill
+
+	local tokLayout = Instance.new("UIListLayout")
+	tokLayout.FillDirection = Enum.FillDirection.Horizontal
+	tokLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	tokLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	tokLayout.Padding = UDim.new(0, 5)
+	tokLayout.Parent = tokGroup
+
+	local coinIcon = Instance.new("ImageLabel")
+	coinIcon.Name = "CoinIcon"
+	coinIcon.BackgroundTransparency = 1
+	coinIcon.Size = UDim2.fromOffset(22, 22)
+	coinIcon.Image = LaptopAssets.IMAGES.icon_gold_coin
+	coinIcon.ScaleType = Enum.ScaleType.Fit
+	coinIcon.LayoutOrder = 1
+	coinIcon.ZIndex = 14
+	coinIcon.Parent = tokGroup
+
+	local tokTextWrap = Instance.new("Frame")
+	tokTextWrap.BackgroundTransparency = 1
+	tokTextWrap.AutomaticSize = Enum.AutomaticSize.X
+	tokTextWrap.Size = UDim2.fromOffset(0, 24)
+	tokTextWrap.LayoutOrder = 2
+	tokTextWrap.ZIndex = 14
+	tokTextWrap.Parent = tokGroup
+
+	local tMain, tShadow = LaptopAssets.createShadowedText(tokTextWrap, "TokensLabel", {
+		pos = UDim2.fromOffset(0, 0),
+		size = UDim2.fromOffset(0, 24),
+		font = Enum.Font.GothamBlack,
+		text = "0",
+		color = Color3.fromRGB(251, 191, 36),
+		textSize = 15,
+		xAlign = Enum.TextXAlignment.Left,
+		zIndex = 14,
+	})
+	tMain.AutomaticSize = Enum.AutomaticSize.X
+	tShadow.AutomaticSize = Enum.AutomaticSize.X
+	tokensValueLabel = tMain
+	tokensShadowLabel = tShadow
+
+	local sep2 = Instance.new("Frame")
+	sep2.Size = UDim2.fromOffset(1, 16)
+	sep2.BackgroundColor3 = Color3.fromRGB(71, 88, 114)
+	sep2.BorderSizePixel = 0
+	sep2.LayoutOrder = 4
+	sep2.ZIndex = 13
+	sep2.Parent = statusPill
+
+	-- Level Label ("LVL 1")
+	local lvlWrap = Instance.new("Frame")
+	lvlWrap.Name = "LevelGroup"
+	lvlWrap.BackgroundTransparency = 1
+	lvlWrap.AutomaticSize = Enum.AutomaticSize.X
+	lvlWrap.Size = UDim2.fromOffset(0, 24)
+	lvlWrap.LayoutOrder = 5
+	lvlWrap.ZIndex = 14
+	lvlWrap.Parent = statusPill
+
+	local lMain, lShadow = LaptopAssets.createShadowedText(lvlWrap, "LevelLabel", {
+		pos = UDim2.fromOffset(0, 0),
+		size = UDim2.fromOffset(0, 24),
+		font = Enum.Font.GothamBlack,
+		text = "LVL 1",
+		color = Color3.fromRGB(241, 245, 249),
+		textSize = 15,
+		xAlign = Enum.TextXAlignment.Left,
+		zIndex = 14,
+	})
+	lMain.AutomaticSize = Enum.AutomaticSize.X
+	lShadow.AutomaticSize = Enum.AutomaticSize.X
+	levelChipLabel = lMain
+	levelShadowLabel = lShadow
+
+	-- 4. OVERHANGING RED 3D [X] CLOSE BUTTON (top-right corner)
+	local closeBtn = Instance.new("ImageButton")
 	closeBtn.Name = "CloseButton"
-	closeBtn.Size = UDim2.fromOffset(36, 36)
-	closeBtn.BackgroundColor3 = Color3.new(1, 1, 1)
-	closeBtn.BorderSizePixel = 0
-	closeBtn.Text = ""
+	closeBtn.BackgroundTransparency = 1
+	closeBtn.AnchorPoint = Vector2.new(0.5, 0.5)
+	closeBtn.Position = UDim2.fromOffset(1092, 30)
+	closeBtn.Size = UDim2.fromOffset(54, 54)
+	closeBtn.Image = LaptopAssets.IMAGES.btn_close_red
+	closeBtn.ScaleType = Enum.ScaleType.Fit
 	closeBtn.AutoButtonColor = false
-	closeBtn.LayoutOrder = 4
-	closeBtn.ZIndex = 7
-	Theme.addCorner(closeBtn, UDim.new(0, 8))
-	Theme.addStroke(closeBtn, Color3.fromRGB(245, 183, 177), 1.5, 0)
-	closeBtn.Parent = rightCluster
+	closeBtn.ZIndex = 16
+	closeBtn.Parent = win
 
-	local closeGrad = Instance.new("UIGradient")
-	closeGrad.Rotation = 90
-	closeGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, COLOR_CRIMSON), -- #E74C3C
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(176, 48, 36)),
-	})
-	closeGrad.Parent = closeBtn
-
-	local closeLbl = Instance.new("TextLabel")
-	closeLbl.Name = "CloseLabel"
-	closeLbl.BackgroundTransparency = 1
-	closeLbl.Size = UDim2.fromScale(1, 1)
-	closeLbl.Font = Enum.Font.GothamBlack
-	closeLbl.Text = "X"
-	closeLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-	closeLbl.TextSize = 18
-	closeLbl.ZIndex = 8
-	closeLbl.Parent = closeBtn
-
+	closeBtn.MouseEnter:Connect(function()
+		TweenService:Create(closeBtn, TweenInfo.new(0.1), { Size = UDim2.fromOffset(58, 58) }):Play()
+	end)
+	closeBtn.MouseLeave:Connect(function()
+		TweenService:Create(closeBtn, TweenInfo.new(0.1), { Size = UDim2.fromOffset(54, 54) }):Play()
+	end)
 	closeBtn.Activated:Connect(function()
 		if onCloseRequested then
 			onCloseRequested()
@@ -681,15 +624,13 @@ function LaptopWindow.mount()
 		end
 	end)
 
-	-- =========================================================================
-	-- 2. SUB-HEADER NAVIGATION TABS (3 Horizontal Buttons, Y: 58..110px)
-	-- =========================================================================
+	-- 5. SUB-HEADER 3 CENTERED ICON NAVIGATION TABS (Y: 70..136)
 	local tabBar = Instance.new("Frame")
 	tabBar.Name = "TopNavTabs"
 	tabBar.BackgroundTransparency = 1
-	tabBar.Position = UDim2.fromOffset(12, 58)
-	tabBar.Size = UDim2.fromOffset(CANVAS_WIDTH - 24, 50)
-	tabBar.ZIndex = 5
+	tabBar.Position = UDim2.fromOffset(22, 68)
+	tabBar.Size = UDim2.fromOffset(1076, 66)
+	tabBar.ZIndex = 8
 	tabBar.Parent = win
 
 	local tabLayout = Instance.new("UIListLayout")
@@ -697,7 +638,7 @@ function LaptopWindow.mount()
 	tabLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	tabLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 	tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	tabLayout.Padding = UDim.new(0, 14)
+	tabLayout.Padding = UDim.new(0, 6)
 	tabLayout.Parent = tabBar
 
 	table.clear(tabHandles)
@@ -707,121 +648,126 @@ function LaptopWindow.mount()
 		btn.Text = ""
 		btn.AutoButtonColor = false
 		btn.BackgroundTransparency = 1
-		btn.Size = UDim2.fromOffset(356, 44)
+		btn.Size = UDim2.fromOffset(228, 66)
 		btn.LayoutOrder = idx
-		btn.ZIndex = 5
+		btn.ZIndex = 8
 		btn.Parent = tabBar
 
-		local bgFrame = Instance.new("Frame")
-		bgFrame.Name = "Bg"
-		bgFrame.Size = UDim2.fromScale(1, 1)
-		bgFrame.BackgroundColor3 = COLOR_CARD_BG
-		bgFrame.BorderSizePixel = 0
-		bgFrame.ZIndex = 5
-		Theme.addCorner(bgFrame, UDim.new(0, 8))
-		local tabStroke = Theme.addStroke(bgFrame, COLOR_STROKE, 1.5, 0)
-		bgFrame.Parent = btn
+		local bgImg = Instance.new("ImageLabel")
+		bgImg.Name = "BgImage"
+		bgImg.Size = UDim2.fromScale(1, 1)
+		bgImg.ZIndex = 8
+		bgImg.Parent = btn
 
-		local bgGrad = Instance.new("UIGradient")
-		bgGrad.Rotation = 90
-		bgGrad.Enabled = false
-		bgGrad.Parent = bgFrame
+		local ico = Instance.new("ImageLabel")
+		ico.Name = "TabIcon"
+		ico.BackgroundTransparency = 1
+		ico.AnchorPoint = Vector2.new(0, 0.5)
+		ico.Position = UDim2.new(0, 18, 0.5, -1)
+		ico.Size = UDim2.fromOffset(40, 40)
+		ico.Image = tabSpec.iconUrl
+		ico.ScaleType = Enum.ScaleType.Fit
+		ico.ZIndex = 10
+		ico.Parent = btn
 
-		local iconSlot: Frame
-		if tabSpec.iconKind == "Dice" then
-			iconSlot = createDiceIcon(24)
-		elseif tabSpec.iconKind == "Slot777" then
-			iconSlot = createSlot777Icon(34, 24)
-		else
-			iconSlot = AutoIcons.create("Wrench", 24, Color3.fromRGB(148, 163, 184))
-		end
-		iconSlot.Name = "TabIcon"
-		iconSlot.AnchorPoint = Vector2.new(0, 0.5)
-		iconSlot.Position = UDim2.new(0, 14, 0.5, 0)
-		iconSlot.ZIndex = 6
-		iconSlot.Parent = bgFrame
+		local tMain, tSh = LaptopAssets.createShadowedText(btn, "Title", {
+			pos = UDim2.fromOffset(64, 15),
+			size = UDim2.fromOffset(146, 20),
+			font = Enum.Font.GothamBlack,
+			text = tabSpec.title,
+			color = Color3.fromRGB(255, 255, 255),
+			textSize = 15,
+			xAlign = Enum.TextXAlignment.Left,
+			zIndex = 10,
+		})
+		local tStroke = Instance.new("UIStroke")
+		tStroke.Color = Color3.fromRGB(12, 18, 30)
+		tStroke.Thickness = 1.3
+		tStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+		tStroke.Parent = tMain
 
-		local tLbl = Instance.new("TextLabel")
-		tLbl.Name = "Title"
-		tLbl.BackgroundTransparency = 1
-		tLbl.Position = UDim2.fromOffset(58, 5)
-		tLbl.Size = UDim2.new(1, -68, 0, 18)
-		tLbl.Font = Enum.Font.GothamBlack
-		tLbl.Text = tabSpec.title
-		tLbl.TextSize = 13
-		tLbl.TextXAlignment = Enum.TextXAlignment.Left
-		tLbl.ZIndex = 6
-		tLbl.Parent = bgFrame
-
-		local sLbl = Instance.new("TextLabel")
-		sLbl.Name = "SubTitle"
-		sLbl.BackgroundTransparency = 1
-		sLbl.Position = UDim2.fromOffset(58, 24)
-		sLbl.Size = UDim2.new(1, -68, 0, 14)
-		sLbl.Font = Theme.Fonts.SemiBold
-		sLbl.Text = tabSpec.sub
-		sLbl.TextSize = 11
-		sLbl.TextXAlignment = Enum.TextXAlignment.Left
-		sLbl.ZIndex = 6
-		sLbl.Parent = bgFrame
+		local sMain, sSh = LaptopAssets.createShadowedText(btn, "SubTitle", {
+			pos = UDim2.fromOffset(64, 34),
+			size = UDim2.fromOffset(146, 16),
+			font = Enum.Font.GothamBold,
+			text = tabSpec.sub,
+			color = Color3.fromRGB(220, 230, 245),
+			textSize = 12,
+			xAlign = Enum.TextXAlignment.Left,
+			zIndex = 10,
+		})
+		local sStroke = Instance.new("UIStroke")
+		sStroke.Color = Color3.fromRGB(12, 18, 30)
+		sStroke.Thickness = 1.1
+		sStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+		sStroke.Parent = sMain
 
 		local handle: TabButtonHandle = {
 			id = tabSpec.id,
 			button = btn,
-			bgFrame = bgFrame,
-			bgGrad = bgGrad,
-			stroke = tabStroke,
-			titleLabel = tLbl,
-			subLabel = sLbl,
+			bgImage = bgImg,
+			titleLabel = tMain,
+			titleShadow = tSh,
+			titleStroke = tStroke,
+			subLabel = sMain,
+			subShadow = sSh,
+			subStroke = sStroke,
 		}
 		styleTabButton(handle, tabSpec.id == currentTab)
 		tabHandles[tabSpec.id] = handle
 
+		btn.MouseEnter:Connect(function()
+			if currentTab ~= tabSpec.id then
+				bgImg.ImageColor3 = Color3.fromRGB(240, 246, 255)
+			end
+		end)
+		btn.MouseLeave:Connect(function()
+			bgImg.ImageColor3 = Color3.new(1, 1, 1)
+		end)
 		btn.Activated:Connect(function()
 			LaptopWindow.setActivePage(tabSpec.id)
 		end)
 	end
 
-	-- =========================================================================
-	-- 3. MAIN CONTENT HOST (Y: 114..582px, Height: 468px)
-	-- =========================================================================
+	-- 6. MAIN CONTENT HOST (Inside window inner bounds: X=22..1098, Y=134..606)
 	local host = Instance.new("Frame")
 	host.Name = "ContentHost"
 	host.BackgroundTransparency = 1
-	host.Position = UDim2.fromOffset(0, 114)
-	host.Size = UDim2.fromOffset(CANVAS_WIDTH, 468)
-	host.ClipsDescendants = true
-	host.ZIndex = 3
+	host.Position = UDim2.fromOffset(22, 134)
+	host.Size = UDim2.fromOffset(1076, 472)
+	host.ClipsDescendants = false
+	host.ZIndex = 4
 	host.Parent = win
 
-	-- =========================================================================
-	-- 4. BOTTOM LIVE TICKER BAR (Y: 586..620px)
-	-- =========================================================================
-	local ticker = Instance.new("Frame")
-	ticker.Name = "BottomTickerBar"
-	ticker.Position = UDim2.fromOffset(12, 586)
-	ticker.Size = UDim2.fromOffset(CANVAS_WIDTH - 24, 34)
-	ticker.BackgroundColor3 = COLOR_DEEP_BG
-	ticker.BorderSizePixel = 0
-	ticker.ZIndex = 5
-	Theme.addCorner(ticker, UDim.new(0, 8))
-	Theme.addStroke(ticker, COLOR_STROKE, 1.5, 0)
-	ticker.Parent = win
+	-- 7. SUBTLE TEMPORARY STATUS TOAST (only visible on action feedback / error)
+	local toast = Instance.new("Frame")
+	toast.Name = "StatusToast"
+	toast.AnchorPoint = Vector2.new(0.5, 1)
+	toast.Position = UDim2.new(0.5, 0, 1, -18)
+	toast.AutomaticSize = Enum.AutomaticSize.X
+	toast.Size = UDim2.fromOffset(0, 28)
+	toast.BackgroundColor3 = Color3.fromRGB(12, 18, 30)
+	toast.BackgroundTransparency = 0.1
+	toast.BorderSizePixel = 0
+	toast.Visible = false
+	toast.ZIndex = 30
+	Theme.addCorner(toast, Theme.Radii.Pill)
+	Theme.addStroke(toast, Color3.fromRGB(96, 165, 250), 1.5, 0.25)
+	Theme.addPadding(toast, 4, 16)
+	toast.Parent = win
+	statusToastFrame = toast
 
-	local tText = Instance.new("TextLabel")
-	tText.Name = "TickerLabel"
-	tText.BackgroundTransparency = 1
-	tText.Position = UDim2.fromOffset(14, 0)
-	tText.Size = UDim2.new(1, -28, 1, 0)
-	tText.Font = Theme.Fonts.Bold
-	tText.Text = "* История выигрышей: Игрок Vasya_Pro выбил Легендарный [А 777 АА 777]!"
-	tText.TextColor3 = COLOR_GOLD
-	tText.TextSize = 13
-	tText.TextXAlignment = Enum.TextXAlignment.Left
-	tText.TextTruncate = Enum.TextTruncate.AtEnd
-	tText.ZIndex = 6
-	tText.Parent = ticker
-	tickerLabel = tText
+	local toastLbl = Instance.new("TextLabel")
+	toastLbl.BackgroundTransparency = 1
+	toastLbl.AutomaticSize = Enum.AutomaticSize.X
+	toastLbl.Size = UDim2.fromScale(0, 1)
+	toastLbl.Font = Theme.Fonts.Bold
+	toastLbl.Text = ""
+	toastLbl.TextColor3 = Color3.fromRGB(254, 240, 138)
+	toastLbl.TextSize = 13
+	toastLbl.ZIndex = 31
+	toastLbl.Parent = toast
+	statusToastLabel = toastLbl
 
 	gui.Parent = playerGui
 
@@ -831,18 +777,6 @@ function LaptopWindow.mount()
 	windowGroup = win
 	uiScale = scale
 	contentHost = host
-
-	-- Register secondary tab pages cleanly
-	createPlaceholderTabContent(
-		"Perks",
-		"БОНУСЫ И ШАНСЫ (PERKS)",
-		"Раздел бонусов, статистики и коллекции будет расширен на следующем шаге."
-	)
-	createPlaceholderTabContent(
-		"Upgrade",
-		"УЛУЧШЕНИЕ (UPGRADE)",
-		"Раздел прокачки и тюнинга номеров будет расширен на следующем шаге."
-	)
 
 	if unbindViewport then
 		unbindViewport()
@@ -865,7 +799,7 @@ function LaptopWindow.isOnMonitor(): boolean
 	return onMonitorState
 end
 
---- Updates header balance/Robux/level pills and renders registered pages.
+--- Updates header balance, Tea Shop tokens count, level badge, and renders registered pages.
 function LaptopWindow.render(
 	snapshot: ProfileSnapshot,
 	autoRollActive: boolean,
@@ -880,15 +814,23 @@ function LaptopWindow.render(
 		cachedNearComputer = isNearComputer
 	end
 
-	if balanceValueLabel then
-		balanceValueLabel.Text = Theme.formatCurrency(snapshot.balance)
+	LaptopAssets.setShadowedText(balanceValueLabel, balanceShadowLabel, Theme.formatCurrency(snapshot.balance))
+
+	local shopTotal = 0
+	if snapshot.shopInventory then
+		for _, count in snapshot.shopInventory do
+			if typeof(count) == "number" and count > 0 then
+				shopTotal += math.floor(count)
+			end
+		end
 	end
-	if robuxValueLabel then
-		robuxValueLabel.Text = "R$ 0"
-	end
-	if levelChipLabel then
-		levelChipLabel.Text = `LVL {math.max(1, math.floor(snapshot.level or 1))}`
-	end
+	LaptopAssets.setShadowedText(tokensValueLabel, tokensShadowLabel, tostring(shopTotal))
+
+	LaptopAssets.setShadowedText(
+		levelChipLabel,
+		levelShadowLabel,
+		`LVL {math.max(1, math.floor(snapshot.level or 1))}`
+	)
 
 	for _, entry in pages do
 		entry.render(snapshot, autoRollActive, isBusy, cachedNearComputer, cachedGarageNumber)
