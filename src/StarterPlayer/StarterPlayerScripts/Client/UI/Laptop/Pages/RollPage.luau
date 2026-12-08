@@ -29,10 +29,13 @@ local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: Mo
 
 local UIFolder = script.Parent.Parent.Parent
 local Theme = require(UIFolder:WaitForChild("Theme") :: ModuleScript)
+local ComponentsFolder = UIFolder:WaitForChild("Components")
+local GostPlateWidget = require(ComponentsFolder:WaitForChild("GostPlateWidget") :: ModuleScript)
 local LaptopAssets = require(script.Parent.Parent:WaitForChild("LaptopAssets") :: ModuleScript)
 
 type ProfileSnapshot = GameTypes.ProfileSnapshot
 type PlateRecord = GameTypes.PlateRecord
+type GostPlateHandle = GostPlateWidget.GostPlateHandle
 
 export type RollCallbacks = {
 	onRollRequested: (count: number) -> (),
@@ -41,13 +44,6 @@ export type RollCallbacks = {
 	onToggleAutoRoll: (nextEnabled: boolean) -> (),
 	onToggleAutoSell: ((nextEnabled: boolean) -> ())?,
 	onUseShopItem: ((itemId: string) -> ())?,
-}
-
-type PlateHandle = {
-	root: Frame,
-	mainLabel: TextLabel,
-	regionLabel: TextLabel,
-	glowStroke: UIStroke?,
 }
 
 local COLOR_GOLD = Color3.fromRGB(251, 191, 36)
@@ -77,8 +73,8 @@ local RARITY_BANNER_INFO: { [string]: { label: string, tint: Color3 } } = {
 	Mythic = { label = "СПЕЦСЕРИЯ / ЕКХ (MYTHIC)", tint = Color3.fromRGB(165, 243, 252) },
 }
 
-local ROULETTE_CELL_W = 114
-local ROULETTE_CELL_H = 46
+local ROULETTE_CELL_W = 116
+local ROULETTE_CELL_H = 42
 local ROULETTE_CELL_GAP = 6
 local ROULETTE_PITCH = ROULETTE_CELL_W + ROULETTE_CELL_GAP
 local ROULETTE_VIEWPORT_W = 472
@@ -95,7 +91,7 @@ local cachedBatchUnlocked = false
 local cachedBusy = false
 local fastRollMode = false
 
-local heroPlateHandle: PlateHandle? = nil
+local heroPlateHandle: GostPlateHandle? = nil
 local heroRarityImg: ImageLabel? = nil
 local heroRarityText: TextLabel? = nil
 local heroRarityShadow: TextLabel? = nil
@@ -129,204 +125,20 @@ local fastBtnSubSh: TextLabel? = nil
 local rightUpgradeNameVal: TextLabel? = nil
 local rightUpgradeCostVal: TextLabel? = nil
 
-local function formatSpacePlate(letters: string, digits: string): string
-	local chars = PlateFormatter.splitLetters(letters)
-	if #chars == 3 then
-		return `{chars[1]} {digits} {chars[2]}{chars[3]}`
-	end
-	return `{letters} {digits}`
-end
-
-local function createGostPlate(
-	width: number,
-	height: number,
-	letters: string,
-	digits: string,
-	region: string,
-	glowColor: Color3?,
-	isHero: boolean?
-): PlateHandle
-	local root = Instance.new("Frame")
-	root.Name = if isHero then "HeroGostPlate" else "MiniGostPlate"
-	root.BackgroundTransparency = 1
-	root.Size = UDim2.fromOffset(width, height)
-
-	-- Optional outer neon rarity glow sitting neatly behind the outer plate bevel
-	local glowStroke: UIStroke? = nil
-	if glowColor then
-		local padInset = if isHero then 3 else 2
-		local glowBox = Instance.new("Frame")
-		glowBox.Name = "RarityGlow"
-		glowBox.Position = UDim2.fromOffset(padInset, padInset)
-		glowBox.Size = UDim2.new(1, -padInset * 2, 1, -padInset * 2)
-		glowBox.BackgroundTransparency = 1
-		glowBox.ZIndex = 1
-		Theme.addCorner(glowBox, UDim.new(0, if isHero then 12 else 5))
-		glowStroke = Theme.addStroke(glowBox, glowColor, if isHero then 3 else 1.8, 0.15)
-		glowBox.Parent = root
-	end
-
-	local frameImg = Instance.new("ImageLabel")
-	frameImg.Name = "PlateFrameBg"
-	frameImg.Size = UDim2.fromScale(1, 1)
-	frameImg.ZIndex = 2
-	local sliceScale = math.clamp(height / 68, 0.36, 1.0)
-	LaptopAssets.applySlice(frameImg, "plate_frame_9s", sliceScale)
-	frameImg.Parent = root
-
-	local insetX = if isHero then 14 else math.max(5, math.floor(height * 0.22))
-	local insetY = if isHero then 12 else math.max(4, math.floor(height * 0.18))
-	local faceW = math.max(10, width - insetX * 2)
-	local faceH = math.max(10, height - insetY * 2)
-
-	local face = Instance.new("Frame")
-	face.Name = "PlateFace"
-	face.BackgroundTransparency = 1
-	face.Position = UDim2.fromOffset(insetX, insetY)
-	face.Size = UDim2.fromOffset(faceW, faceH)
-	face.ZIndex = 3
-	face.Parent = root
-
-	local divX = math.floor(faceW * (if isHero then 0.72 else 0.74))
-
-	local mainLbl = Instance.new("TextLabel")
-	mainLbl.Name = "MainChars"
-	mainLbl.BackgroundTransparency = 1
-	mainLbl.Position = UDim2.fromOffset(if isHero then 10 else 2, 0)
-	mainLbl.Size = UDim2.fromOffset(divX - (if isHero then 14 else 4), faceH)
-	mainLbl.Font = Enum.Font.GothamBlack
-	mainLbl.Text = formatSpacePlate(letters, digits)
-	mainLbl.TextColor3 = Color3.fromRGB(16, 20, 28)
-	mainLbl.TextWrapped = false
-	mainLbl.ClipsDescendants = true
-	if isHero then
-		mainLbl.TextScaled = true
-		local mainMax = Instance.new("UITextSizeConstraint")
-		mainMax.MinTextSize = 7
-		mainMax.MaxTextSize = 56
-		mainMax.Parent = mainLbl
-	else
-		mainLbl.TextScaled = false
-		mainLbl.TextSize = math.clamp(math.floor(faceH * 0.44), 9, 12)
-	end
-	mainLbl.ZIndex = 4
-	mainLbl.Parent = face
-
-	-- Optional subtle mounting bolt dots on hero plate
-	if isHero then
-		for _, bx in { 3, faceW - 7 } do
-			local bolt = Instance.new("Frame")
-			bolt.Position = UDim2.fromOffset(bx, math.floor(faceH * 0.5) - 2)
-			bolt.Size = UDim2.fromOffset(4, 4)
-			bolt.BackgroundColor3 = Color3.fromRGB(55, 65, 81)
-			bolt.BorderSizePixel = 0
-			bolt.ZIndex = 5
-			Theme.addCorner(bolt, Theme.Radii.Pill)
-			bolt.Parent = face
-		end
-	end
-
-	local divLine = Instance.new("Frame")
-	divLine.Position = UDim2.fromOffset(divX, if isHero then -3 else -2)
-	divLine.Size = UDim2.new(0, if isHero then 2.5 else 1.5, 1, if isHero then 6 else 4)
-	divLine.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
-	divLine.BorderSizePixel = 0
-	divLine.ZIndex = 4
-	divLine.Parent = face
-
-	local rightW = math.max(8, faceW - divX - 3)
-	local regLbl = Instance.new("TextLabel")
-	regLbl.Name = "RegionCode"
-	regLbl.BackgroundTransparency = 1
-	regLbl.Position = UDim2.fromOffset(divX + 2, 0)
-	regLbl.Size = UDim2.fromOffset(rightW, math.floor(faceH * 0.58))
-	regLbl.Font = Enum.Font.GothamBold
-	regLbl.Text = region
-	regLbl.TextColor3 = Color3.fromRGB(16, 20, 28)
-	regLbl.TextWrapped = false
-	if isHero then
-		regLbl.TextScaled = true
-		local regMax = Instance.new("UITextSizeConstraint")
-		regMax.MinTextSize = 6
-		regMax.MaxTextSize = 32
-		regMax.Parent = regLbl
-	else
-		regLbl.TextScaled = false
-		regLbl.TextSize = math.clamp(math.floor(faceH * 0.36), 8, 10)
-	end
-	regLbl.ZIndex = 4
-	regLbl.Parent = face
-
-	local rusY = math.floor(faceH * 0.58)
-	local rusH = math.max(5, faceH - rusY - 1)
-	local rusLbl = Instance.new("TextLabel")
-	rusLbl.BackgroundTransparency = 1
-	rusLbl.Position = UDim2.fromOffset(divX + 2, rusY)
-	rusLbl.Size = UDim2.fromOffset(math.floor(rightW * 0.48), rusH)
-	rusLbl.Font = Enum.Font.GothamBold
-	rusLbl.Text = "RUS"
-	rusLbl.TextColor3 = Color3.fromRGB(24, 30, 40)
-	rusLbl.TextScaled = true
-	rusLbl.ZIndex = 4
-	rusLbl.Parent = face
-
-	local flagW = math.max(8, math.floor(rightW * 0.42))
-	local flagH = math.max(5, math.floor(rusH * 0.82))
-	local flag = Instance.new("Frame")
-	flag.AnchorPoint = Vector2.new(1, 0.5)
-	flag.Position = UDim2.new(1, if isHero then -10 else -2, 0.78, 0)
-	flag.Size = UDim2.fromOffset(flagW, flagH)
-	flag.BackgroundTransparency = 1
-	flag.BorderSizePixel = 0
-	flag.ZIndex = 4
-	flag.Parent = face
-
-	local flagStroke = Instance.new("UIStroke")
-	flagStroke.Color = Color3.fromRGB(30, 36, 44)
-	flagStroke.Thickness = 0.6
-	flagStroke.Transparency = 0.4
-	flagStroke.Parent = flag
-
-	local stripes = {
-		Color3.fromRGB(246, 248, 252),
-		Color3.fromRGB(30, 88, 214),
-		Color3.fromRGB(216, 40, 52),
-	}
-	for idx, col in stripes do
-		local st = Instance.new("Frame")
-		st.Position = UDim2.fromScale(0, (idx - 1) / 3)
-		st.Size = UDim2.fromScale(1, 1 / 3 + 0.03)
-		st.BackgroundColor3 = col
-		st.BorderSizePixel = 0
-		st.ZIndex = 4
-		st.Parent = flag
-	end
-
-	return {
-		root = root,
-		mainLabel = mainLbl,
-		regionLabel = regLbl,
-		glowStroke = glowStroke,
-	}
-end
-
 local function updateHeroShowcase(letters: string, digits: string, region: string, rarityId: string, popAnim: boolean)
 	if heroPlateHandle then
-		heroPlateHandle.mainLabel.Text = formatSpacePlate(letters, digits)
-		heroPlateHandle.regionLabel.Text = region
-		if heroPlateHandle.glowStroke then
-			heroPlateHandle.glowStroke.Color = Theme.getRarityColor(rarityId)
-		end
+		local rColor = Theme.getRarityColor(rarityId)
+		heroPlateHandle.setPlate(letters, digits, region, rarityId, "О Р И Г И Н А Л", rColor)
 
 		if popAnim then
 			heroPlateHandle.root.Rotation = -7
-			heroPlateHandle.root.Size = UDim2.fromOffset(386, 118)
+			heroPlateHandle.root.Size = UDim2.fromOffset(386, 122)
 			TweenService:Create(
 				heroPlateHandle.root,
 				TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 				{
 					Rotation = -3.5,
-					Size = UDim2.fromOffset(358, 108),
+					Size = UDim2.fromOffset(358, 114),
 				}
 			):Play()
 		end
@@ -351,12 +163,23 @@ local function populateRouletteStrip(items: { { letters: string, digits: string,
 	for idx, spec in items do
 		local xPos = (idx - 1) * ROULETTE_PITCH
 		local rColor = Theme.getRarityColor(spec.rarity)
-		local card = createGostPlate(ROULETTE_CELL_W, ROULETTE_CELL_H, spec.letters, spec.digits, spec.region, rColor, false)
-		card.root.Position = UDim2.fromOffset(xPos, 4)
-		card.root.ZIndex = 8
+		local card = GostPlateWidget.create({
+			width = ROULETTE_CELL_W,
+			height = ROULETTE_CELL_H,
+			letters = spec.letters,
+			digits = spec.digits,
+			region = spec.region,
+			rarity = spec.rarity,
+			showFooter = true,
+			footerText = "О Р И Г И Н А Л",
+			showStarBadge = false,
+			glowColor = rColor,
+			zIndex = 8,
+		})
+		card.root.Position = UDim2.fromOffset(xPos, 6)
 		card.root.Parent = rouletteTape
 	end
-	rouletteTape.Size = UDim2.fromOffset(#items * ROULETTE_PITCH, ROULETTE_CELL_H + 8)
+	rouletteTape.Size = UDim2.fromOffset(#items * ROULETTE_PITCH, 54)
 end
 
 local function buildRandomSamplePlate(): { letters: string, digits: string, region: string, rarity: string }
@@ -509,6 +332,7 @@ function RollPage.mount(parentFrame: ScrollingFrame, cb: RollCallbacks)
 		{
 			title: string,
 			pct: string,
+			rarity: string,
 			dotColor: Color3,
 			plate: { l: string, d: string, r: string },
 		}
@@ -516,30 +340,35 @@ function RollPage.mount(parentFrame: ScrollingFrame, cb: RollCallbacks)
 		{
 			title = "Обычные (Common)",
 			pct = "60%",
+			rarity = "Common",
 			dotColor = COLOR_SILVER,
 			plate = { l = "ОЕК", d = "342", r = "799" },
 		},
 		{
 			title = "Редкие (Rare)",
 			pct = "25%",
+			rarity = "Rare",
 			dotColor = COLOR_BLUE,
 			plate = { l = "ТЕМ", d = "777", r = "190" },
 		},
 		{
 			title = "Красивые / Зеркальные (Epic)",
 			pct = "10%",
+			rarity = "Epic",
 			dotColor = COLOR_PURPLE,
 			plate = { l = "МММ", d = "007", r = "99" },
 		},
 		{
 			title = "Блатные / VIP (Legendary)",
 			pct = "4.5%",
+			rarity = "Legendary",
 			dotColor = COLOR_GOLD,
 			plate = { l = "ААА", d = "777", r = "77" },
 		},
 		{
 			title = "Спецсерия / ЕКХ (Mythic)",
 			pct = "0.5%",
+			rarity = "Mythic",
 			dotColor = COLOR_CYAN,
 			plate = { l = "ЕКХ", d = "777", r = "77" },
 		},
@@ -599,10 +428,20 @@ function RollPage.mount(parentFrame: ScrollingFrame, cb: RollCallbacks)
 		arrow.ZIndex = 7
 		arrow.Parent = row
 
-		local mini = createGostPlate(114, 30, spec.plate.l, spec.plate.d, spec.plate.r, spec.dotColor, false)
+		local mini = GostPlateWidget.create({
+			width = 114,
+			height = 30,
+			letters = spec.plate.l,
+			digits = spec.plate.d,
+			region = spec.plate.r,
+			rarity = spec.rarity,
+			showFooter = false,
+			showStarBadge = false,
+			glowColor = spec.dotColor,
+			zIndex = 7,
+		})
 		mini.root.AnchorPoint = Vector2.new(1, 0.5)
 		mini.root.Position = UDim2.new(1, 0, 0, 36)
-		mini.root.ZIndex = 7
 		mini.root.Parent = row
 	end
 
@@ -648,11 +487,23 @@ function RollPage.mount(parentFrame: ScrollingFrame, cb: RollCallbacks)
 	showcase.ZIndex = 5
 	showcase.Parent = centerCol
 
-	local heroPlate = createGostPlate(358, 108, "ААА", "777", "777", COLOR_GOLD, true)
+	local heroPlate = GostPlateWidget.create({
+		width = 358,
+		height = 114,
+		letters = "ААА",
+		digits = "777",
+		region = "777",
+		rarity = "Legendary",
+		showFooter = true,
+		footerText = "О Р И Г И Н А Л",
+		showStarBadge = true,
+		glowColor = COLOR_GOLD,
+		zIndex = 8,
+	})
+	heroPlate.root.Name = "HeroGostPlate"
 	heroPlate.root.AnchorPoint = Vector2.new(0.5, 0.5)
-	heroPlate.root.Position = UDim2.fromOffset(254, 102)
+	heroPlate.root.Position = UDim2.fromOffset(254, 98)
 	heroPlate.root.Rotation = -3.5
-	heroPlate.root.ZIndex = 8
 	heroPlate.root.Parent = showcase
 	heroPlateHandle = heroPlate
 
@@ -956,9 +807,19 @@ function RollPage.mount(parentFrame: ScrollingFrame, cb: RollCallbacks)
 	diagram.ZIndex = 6
 	diagram.Parent = rightPanel
 
-	local inTop = createGostPlate(94, 28, "ОЕК", "342", "799", COLOR_SILVER, false)
+	local inTop = GostPlateWidget.create({
+		width = 94,
+		height = 26,
+		letters = "ОЕК",
+		digits = "342",
+		region = "799",
+		rarity = "Common",
+		showFooter = false,
+		showStarBadge = false,
+		glowColor = COLOR_SILVER,
+		zIndex = 7,
+	})
 	inTop.root.Position = UDim2.fromOffset(2, 24)
-	inTop.root.ZIndex = 7
 	inTop.root.Parent = diagram
 
 	LaptopAssets.createShadowedText(diagram, "PlusSign", {
@@ -971,9 +832,19 @@ function RollPage.mount(parentFrame: ScrollingFrame, cb: RollCallbacks)
 		zIndex = 7,
 	})
 
-	local inBot = createGostPlate(94, 28, "ТЕМ", "777", "190", COLOR_BLUE, false)
+	local inBot = GostPlateWidget.create({
+		width = 94,
+		height = 26,
+		letters = "ТЕМ",
+		digits = "777",
+		region = "190",
+		rarity = "Rare",
+		showFooter = false,
+		showStarBadge = false,
+		glowColor = COLOR_BLUE,
+		zIndex = 7,
+	})
 	inBot.root.Position = UDim2.fromOffset(2, 78)
-	inBot.root.ZIndex = 7
 	inBot.root.Parent = diagram
 
 	local craftArrow = Instance.new("ImageLabel")
@@ -987,28 +858,28 @@ function RollPage.mount(parentFrame: ScrollingFrame, cb: RollCallbacks)
 	craftArrow.ZIndex = 7
 	craftArrow.Parent = diagram
 
-	local prestigeTargets: { { l: string, d: string, r: string, col: Color3, tag: string } } = {
-		{ l = "ОЕК", d = "342", r = "799", col = COLOR_GOLD, tag = "ФСБ РОССИИ" },
-		{ l = "ТЕМ", d = "777", r = "190", col = COLOR_BLUE, tag = "УПРАВЛЕНИЕ" },
-		{ l = "МММ", d = "007", r = "99", col = Color3.fromRGB(239, 68, 68), tag = "СПЕЦСЕРИЯ" },
+	local prestigeTargets: { { l: string, d: string, r: string, rarity: string, col: Color3, tag: string } } = {
+		{ l = "ОЕК", d = "342", r = "799", rarity = "Legendary", col = COLOR_GOLD, tag = "Ф С Б  Р О С С И И" },
+		{ l = "ТЕМ", d = "777", r = "190", rarity = "Rare", col = COLOR_BLUE, tag = "У П Р А В Л Е Н И Е" },
+		{ l = "МММ", d = "007", r = "99", rarity = "Mythic", col = Color3.fromRGB(239, 68, 68), tag = "С П Е Ц С Е Р И Я" },
 	}
 	for idx, pt in prestigeTargets do
 		local oy = 2 + (idx - 1) * 46
-		local outP = createGostPlate(110, 29, pt.l, pt.d, pt.r, pt.col, false)
+		local outP = GostPlateWidget.create({
+			width = 112,
+			height = 38,
+			letters = pt.l,
+			digits = pt.d,
+			region = pt.r,
+			rarity = pt.rarity,
+			showFooter = true,
+			footerText = pt.tag,
+			showStarBadge = false,
+			glowColor = pt.col,
+			zIndex = 7,
+		})
 		outP.root.Position = UDim2.fromOffset(132, oy)
-		outP.root.ZIndex = 7
 		outP.root.Parent = diagram
-
-		local tagLbl = Instance.new("TextLabel")
-		tagLbl.BackgroundTransparency = 1
-		tagLbl.Position = UDim2.fromOffset(132, oy + 29)
-		tagLbl.Size = UDim2.fromOffset(110, 12)
-		tagLbl.Font = Enum.Font.GothamBold
-		tagLbl.Text = pt.tag
-		tagLbl.TextColor3 = pt.col
-		tagLbl.TextSize = 9
-		tagLbl.ZIndex = 7
-		tagLbl.Parent = diagram
 	end
 
 	-- Next Upgrade Info + Real Cost Readout

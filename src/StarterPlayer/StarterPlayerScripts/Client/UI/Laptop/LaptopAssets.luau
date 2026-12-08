@@ -26,6 +26,9 @@ LaptopAssets.IMAGES = table.freeze({
 	icon_cash = "rbxassetid://99824865317337",
 	icon_gold_coin = "rbxassetid://92820502289450",
 	icon_upgrade_arrow = "rbxassetid://81396212405467",
+
+	plate_gost_v2 = "rbxassetid://128915276008213",
+	plate_star_badge = "rbxassetid://118518938497077",
 })
 
 local SLICES: { [string]: SliceAssetSpec } = {

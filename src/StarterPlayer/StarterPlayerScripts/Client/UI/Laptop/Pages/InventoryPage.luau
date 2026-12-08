@@ -21,6 +21,8 @@ local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: Mo
 
 local UIFolder = script.Parent.Parent.Parent
 local Theme = require(UIFolder:WaitForChild("Theme") :: ModuleScript)
+local ComponentsFolder = UIFolder:WaitForChild("Components")
+local GostPlateWidget = require(ComponentsFolder:WaitForChild("GostPlateWidget") :: ModuleScript)
 local LaptopAssets = require(script.Parent.Parent:WaitForChild("LaptopAssets") :: ModuleScript)
 
 type ProfileSnapshot = GameTypes.ProfileSnapshot
@@ -58,118 +60,22 @@ local emptyLabel: TextLabel? = nil
 local gridScroll: ScrollingFrame? = nil
 local filterButtons: { [FilterMode]: ImageButton } = {}
 
-local function formatSpacePlate(letters: string, digits: string): string
-	local chars = PlateFormatter.splitLetters(letters)
-	if #chars == 3 then
-		return `{chars[1]} {digits} {chars[2]}{chars[3]}`
-	end
-	return `{letters} {digits}`
-end
-
 local function createMiniPlate(plate: PlateRecord): Frame
-	local width = 148
-	local height = 40
 	local rColor = Theme.getRarityColor(plate.rarity)
-
-	local root = Instance.new("Frame")
-	root.Name = "MiniGostPlate"
-	root.BackgroundTransparency = 1
-	root.Size = UDim2.fromOffset(width, height)
-
-	local glowBox = Instance.new("Frame")
-	glowBox.Position = UDim2.fromOffset(2, 2)
-	glowBox.Size = UDim2.new(1, -4, 1, -4)
-	glowBox.BackgroundTransparency = 1
-	glowBox.ZIndex = 7
-	Theme.addCorner(glowBox, UDim.new(0, 6))
-	Theme.addStroke(glowBox, rColor, 1.8, 0.15)
-	glowBox.Parent = root
-
-	local bg = Instance.new("ImageLabel")
-	bg.Size = UDim2.fromScale(1, 1)
-	bg.ZIndex = 8
-	LaptopAssets.applySlice(bg, "plate_frame_9s", 0.52)
-	bg.Parent = root
-
-	local face = Instance.new("Frame")
-	face.BackgroundTransparency = 1
-	face.Position = UDim2.fromOffset(7, 6)
-	face.Size = UDim2.fromOffset(width - 14, height - 12)
-	face.ZIndex = 9
-	face.Parent = root
-
-	local divX = math.floor((width - 14) * 0.74)
-	local mainLbl = Instance.new("TextLabel")
-	mainLbl.BackgroundTransparency = 1
-	mainLbl.Position = UDim2.fromOffset(2, 0)
-	mainLbl.Size = UDim2.fromOffset(divX - 4, height - 12)
-	mainLbl.Font = Enum.Font.GothamBlack
-	mainLbl.Text = formatSpacePlate(plate.letters, plate.digits)
-	mainLbl.TextColor3 = Color3.fromRGB(16, 20, 28)
-	mainLbl.TextScaled = false
-	mainLbl.TextWrapped = false
-	mainLbl.ClipsDescendants = true
-	mainLbl.TextSize = 12
-	mainLbl.ZIndex = 10
-	mainLbl.Parent = face
-
-	local div = Instance.new("Frame")
-	div.Position = UDim2.fromOffset(divX, -2)
-	div.Size = UDim2.new(0, 1.5, 1, 4)
-	div.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
-	div.BorderSizePixel = 0
-	div.ZIndex = 10
-	div.Parent = face
-
-	local rightW = (width - 14) - divX - 3
-	local regLbl = Instance.new("TextLabel")
-	regLbl.BackgroundTransparency = 1
-	regLbl.Position = UDim2.fromOffset(divX + 2, 0)
-	regLbl.Size = UDim2.fromOffset(rightW, math.floor((height - 12) * 0.58))
-	regLbl.Font = Enum.Font.GothamBold
-	regLbl.Text = plate.region
-	regLbl.TextColor3 = Color3.fromRGB(16, 20, 28)
-	regLbl.TextScaled = false
-	regLbl.TextWrapped = false
-	regLbl.TextSize = 10
-	regLbl.ZIndex = 10
-	regLbl.Parent = face
-
-	local rusLbl = Instance.new("TextLabel")
-	rusLbl.BackgroundTransparency = 1
-	rusLbl.Position = UDim2.fromOffset(divX + 2, math.floor((height - 12) * 0.58))
-	rusLbl.Size = UDim2.fromOffset(math.floor(rightW * 0.48), 9)
-	rusLbl.Font = Enum.Font.GothamBold
-	rusLbl.Text = "RUS"
-	rusLbl.TextColor3 = Color3.fromRGB(24, 30, 40)
-	rusLbl.TextScaled = true
-	rusLbl.ZIndex = 10
-	rusLbl.Parent = face
-
-	local flag = Instance.new("Frame")
-	flag.AnchorPoint = Vector2.new(1, 0.5)
-	flag.Position = UDim2.new(1, -2, 0.78, 0)
-	flag.Size = UDim2.fromOffset(12, 7)
-	flag.BackgroundTransparency = 1
-	flag.ZIndex = 10
-	flag.Parent = face
-
-	local stripes = {
-		Color3.fromRGB(246, 248, 252),
-		Color3.fromRGB(30, 88, 214),
-		Color3.fromRGB(216, 40, 52),
-	}
-	for idx, col in stripes do
-		local st = Instance.new("Frame")
-		st.Position = UDim2.fromScale(0, (idx - 1) / 3)
-		st.Size = UDim2.fromScale(1, 1 / 3 + 0.03)
-		st.BackgroundColor3 = col
-		st.BorderSizePixel = 0
-		st.ZIndex = 10
-		st.Parent = flag
-	end
-
-	return root
+	local handle = GostPlateWidget.create({
+		width = 148,
+		height = 46,
+		letters = plate.letters,
+		digits = plate.digits,
+		region = plate.region,
+		rarity = plate.rarity,
+		showFooter = true,
+		footerText = "О Р И Г И Н А Л",
+		showStarBadge = true,
+		glowColor = rColor,
+		zIndex = 8,
+	})
+	return handle.root
 end
 
 local function createCardActionButton(
@@ -291,8 +197,7 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 		card.Parent = gridScroll
 
 		local mini = createMiniPlate(plate)
-		mini.Position = UDim2.fromOffset(10, 10)
-		mini.ZIndex = 8
+		mini.Position = UDim2.fromOffset(14, 7)
 		mini.Parent = card
 
 		local raritySpec = EconomyConfig.RARITIES[plate.rarity]
@@ -347,7 +252,7 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 
 		local sLbl = Instance.new("TextLabel")
 		sLbl.BackgroundTransparency = 1
-		sLbl.Position = UDim2.fromOffset(12, 54)
+		sLbl.Position = UDim2.fromOffset(12, 56)
 		sLbl.Size = UDim2.new(1, -24, 0, 16)
 		sLbl.Font = Enum.Font.GothamMedium
 		sLbl.Text = table.concat(statusParts, "  •  ")
