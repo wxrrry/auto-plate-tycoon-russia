@@ -71,7 +71,7 @@ local function createMiniPlate(plate: PlateRecord): Frame
 		rarity = plate.rarity,
 		showFooter = true,
 		footerText = "О Р И Г И Н А Л",
-		showStarBadge = true,
+		showStarBadge = false,
 		glowColor = rColor,
 		zIndex = 8,
 	})

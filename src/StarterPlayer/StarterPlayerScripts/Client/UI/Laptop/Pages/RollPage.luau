@@ -552,7 +552,7 @@ function RollPage.mount(parentFrame: ScrollingFrame, cb: RollCallbacks)
 		rarity = "Legendary",
 		showFooter = true,
 		footerText = "О Р И Г И Н А Л",
-		showStarBadge = true,
+		showStarBadge = false,
 		glowColor = COLOR_GOLD,
 		zIndex = 8,
 	})
