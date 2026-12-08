@@ -16,8 +16,12 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TypesFolder = Shared:WaitForChild("Types")
+local ConfigFolder = Shared:WaitForChild("Config")
+local PlatesFolder = Shared:WaitForChild("Plates")
 
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
+local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
+local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
 
 local ControllersFolder = script.Parent
 local LaptopApi = require(ControllersFolder:WaitForChild("LaptopApi") :: ModuleScript)
@@ -26,7 +30,6 @@ local ProximityController = require(ControllersFolder:WaitForChild("ProximityCon
 local StateController = require(ControllersFolder:WaitForChild("StateController") :: ModuleScript)
 
 local UIFolder = ControllersFolder.Parent:WaitForChild("UI")
-local Theme = require(UIFolder:WaitForChild("Theme") :: ModuleScript)
 local ViewsFolder = UIFolder:WaitForChild("Views")
 local HudView = require(ViewsFolder:WaitForChild("HudView") :: ModuleScript)
 
@@ -36,6 +39,7 @@ local PagesFolder = LaptopFolder:WaitForChild("Pages")
 local RollPage = require(PagesFolder:WaitForChild("RollPage") :: ModuleScript)
 
 type ProfileSnapshot = GameTypes.ProfileSnapshot
+type PlateRecord = GameTypes.PlateRecord
 
 local LaptopController = {}
 
@@ -555,6 +559,25 @@ local function mountPages()
 				if res.ok then
 					RollPage.showServerRollResult(res)
 					NotificationController.notifyRollResult(res)
+					local plates = (res.plates or {}) :: { PlateRecord }
+					if #plates > 0 then
+						local bestPlate = plates[1]
+						local bestRank = EconomyConfig.RARITY_RANK[bestPlate.rarity] or 1
+						for i = 2, #plates do
+							local cand = plates[i]
+							local r = EconomyConfig.RARITY_RANK[cand.rarity] or 1
+							if r > bestRank then
+								bestRank = r
+								bestPlate = cand
+							end
+						end
+						local spec = EconomyConfig.RARITIES[bestPlate.rarity]
+						local rarityName = if spec then spec.displayName else bestPlate.rarity
+						local plateStr = PlateFormatter.formatFull(bestPlate.letters, bestPlate.digits, bestPlate.region)
+						LaptopWindow.pushTickerMessage(
+							`* История выигрышей: Игрок {localPlayer.DisplayName} выбил {rarityName} [{plateStr}]!`
+						)
+					end
 				else
 					reportApiError(res.error)
 				end
@@ -582,6 +605,34 @@ local function mountPages()
 				end
 			end)
 		end,
+		onToggleAutoSell = function(nextEnabled: boolean)
+			runExclusiveAction(function()
+				local res = LaptopApi.updateAutomationSettings({ autoSellEnabled = nextEnabled })
+				if res.ok then
+					LaptopWindow.showStatusMessage(
+						if nextEnabled then "Автопродажа включена." else "Автопродажа выключена.",
+						false
+					)
+				else
+					reportApiError(res.error)
+				end
+			end)
+		end,
+		onUseShopItem = function(itemId: string)
+			runExclusiveAction(function()
+				local res = LaptopApi.useShopItem(itemId)
+				if res.ok then
+					NotificationController.notifyShopUsed(res)
+					if res.kind == "Ticket" then
+						LaptopWindow.showStatusMessage("Билет открыт! Номер размещён на стеллаже.", false)
+					else
+						LaptopWindow.showStatusMessage("Буст удачи активирован!", false)
+					end
+				else
+					reportApiError(res.error)
+				end
+			end)
+		end,
 	})
 end
 
@@ -595,12 +646,12 @@ function LaptopController.init()
 	mountPages()
 
 	HudView.setOnQuickAction(function(actionId: string)
-		if actionId == "Roll" or actionId == "Upgrade" or actionId == "Inventory" then
+		if actionId == "Roll" or actionId == "Upgrade" or actionId == "Perks" then
 			LaptopController.openToPage(actionId :: LaptopWindow.PageId)
 		elseif actionId == "Upgrades" then
 			LaptopController.openToPage("Upgrade")
-		elseif actionId == "Collection" then
-			LaptopController.openToPage("Inventory")
+		elseif actionId == "Collection" or actionId == "Inventory" then
+			LaptopController.openToPage("Perks")
 		elseif actionId == "Leaderboard" or actionId == "Stats" then
 			LaptopController.openToPage("Roll")
 		end
