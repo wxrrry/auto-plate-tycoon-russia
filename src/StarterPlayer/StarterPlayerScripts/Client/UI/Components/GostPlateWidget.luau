@@ -130,33 +130,29 @@ function GostPlateWidget.create(options: GostPlateOptions): GostPlateHandle
 		footerLabel = lipText
 	end
 
-	-- Main GOST plate bezel & two white enamel chambers ("GostPlateFace" kept for PlateCard compat)
+	-- Main GOST plate bezel using classic plate_frame_9s ("GostPlateFace" kept for PlateCard compat)
 	local plateImg = Instance.new("ImageLabel")
 	plateImg.Name = "GostPlateFace"
-	plateImg.BackgroundTransparency = 1
 	plateImg.Position = UDim2.fromScale(0, 0)
 	plateImg.Size = UDim2.fromScale(1, plateHeightFrac)
-	plateImg.Image = LaptopAssets.IMAGES.plate_gost_v2
-	plateImg.ScaleType = Enum.ScaleType.Stretch
 	plateImg.ZIndex = baseZ + 2
+	local approxH = (options.height or 40) * plateHeightFrac
+	local sliceScale = math.clamp(approxH / 68, 0.32, 1.0)
+	LaptopAssets.applySlice(plateImg, "plate_frame_9s", sliceScale)
 	plateImg.Parent = root
-
-	local faceCorner = Instance.new("UICorner")
-	faceCorner.CornerRadius = UDim.new(0.12, 0)
-	faceCorner.Parent = plateImg
 
 	local glowStroke: UIStroke? = nil
 	if options.glowColor then
 		local glowFrame = Instance.new("Frame")
 		glowFrame.Name = "RarityGlow"
 		glowFrame.BackgroundTransparency = 1
-		glowFrame.Position = UDim2.fromScale(0.008, 0.025)
-		glowFrame.Size = UDim2.fromScale(0.984, 0.95)
+		glowFrame.Position = UDim2.fromScale(0.015, 0.04)
+		glowFrame.Size = UDim2.fromScale(0.97, 0.92)
 		glowFrame.ZIndex = baseZ + 1
 		glowFrame.Parent = plateImg
 
 		local gc = Instance.new("UICorner")
-		gc.CornerRadius = UDim.new(0.14, 0)
+		gc.CornerRadius = UDim.new(0.16, 0)
 		gc.Parent = glowFrame
 
 		local st = Instance.new("UIStroke")
@@ -168,6 +164,16 @@ function GostPlateWidget.create(options: GostPlateOptions): GostPlateHandle
 		glowStroke = st
 	end
 
+	-- Thin vertical GOST divider between main chamber and region chamber
+	local divider = Instance.new("Frame")
+	divider.Name = "Divider"
+	divider.BackgroundColor3 = Color3.fromRGB(22, 26, 34)
+	divider.BorderSizePixel = 0
+	divider.Position = UDim2.fromScale(0.732, 0.09)
+	divider.Size = UDim2.fromScale(0.010, 0.82)
+	divider.ZIndex = baseZ + 3
+	divider.Parent = plateImg
+
 	local c1, c23 = splitThreeLetters(options.letters)
 
 	-- 1. First letter (smaller raised GOST style)
@@ -175,8 +181,8 @@ function GostPlateWidget.create(options: GostPlateOptions): GostPlateHandle
 	letter1Lbl.Name = "Letter1"
 	letter1Lbl.BackgroundTransparency = 1
 	letter1Lbl.AnchorPoint = Vector2.new(0, 1)
-	letter1Lbl.Position = UDim2.fromScale(0.050, 0.86)
-	letter1Lbl.Size = UDim2.fromScale(0.130, 0.56)
+	letter1Lbl.Position = UDim2.fromScale(0.068, 0.85)
+	letter1Lbl.Size = UDim2.fromScale(0.115, 0.56)
 	letter1Lbl.Font = Enum.Font.GothamBold
 	letter1Lbl.Text = c1
 	letter1Lbl.TextColor3 = Color3.fromRGB(16, 20, 28)
@@ -189,8 +195,8 @@ function GostPlateWidget.create(options: GostPlateOptions): GostPlateHandle
 	digitsLbl.Name = "Digits"
 	digitsLbl.BackgroundTransparency = 1
 	digitsLbl.AnchorPoint = Vector2.new(0.5, 1)
-	digitsLbl.Position = UDim2.fromScale(0.355, 0.91)
-	digitsLbl.Size = UDim2.fromScale(0.345, 0.78)
+	digitsLbl.Position = UDim2.fromScale(0.355, 0.89)
+	digitsLbl.Size = UDim2.fromScale(0.345, 0.76)
 	digitsLbl.Font = Enum.Font.GothamBlack
 	digitsLbl.Text = options.digits
 	digitsLbl.TextColor3 = Color3.fromRGB(14, 18, 26)
@@ -203,8 +209,8 @@ function GostPlateWidget.create(options: GostPlateOptions): GostPlateHandle
 	letters23Lbl.Name = "Letters23"
 	letters23Lbl.BackgroundTransparency = 1
 	letters23Lbl.AnchorPoint = Vector2.new(0, 1)
-	letters23Lbl.Position = UDim2.fromScale(0.530, 0.86)
-	letters23Lbl.Size = UDim2.fromScale(0.180, 0.56)
+	letters23Lbl.Position = UDim2.fromScale(0.532, 0.85)
+	letters23Lbl.Size = UDim2.fromScale(0.175, 0.56)
 	letters23Lbl.Font = Enum.Font.GothamBold
 	letters23Lbl.Text = c23
 	letters23Lbl.TextColor3 = Color3.fromRGB(16, 20, 28)
@@ -216,8 +222,8 @@ function GostPlateWidget.create(options: GostPlateOptions): GostPlateHandle
 	local regionLbl = Instance.new("TextLabel")
 	regionLbl.Name = "RegionCode"
 	regionLbl.BackgroundTransparency = 1
-	regionLbl.Position = UDim2.fromScale(0.758, 0.08)
-	regionLbl.Size = UDim2.fromScale(0.208, 0.56)
+	regionLbl.Position = UDim2.fromScale(0.752, 0.10)
+	regionLbl.Size = UDim2.fromScale(0.200, 0.52)
 	regionLbl.Font = Enum.Font.GothamBold
 	regionLbl.Text = options.region
 	regionLbl.TextColor3 = Color3.fromRGB(16, 20, 28)
@@ -225,18 +231,47 @@ function GostPlateWidget.create(options: GostPlateOptions): GostPlateHandle
 	regionLbl.ZIndex = baseZ + 4
 	regionLbl.Parent = plateImg
 
-	-- 5. Crisp RUS caption left of baked Russian tricolor flag
+	-- 5. Crisp RUS caption + bordered Russian tricolor flag
 	local rusLbl = Instance.new("TextLabel")
 	rusLbl.Name = "RusLabel"
 	rusLbl.BackgroundTransparency = 1
-	rusLbl.Position = UDim2.fromScale(0.758, 0.65)
-	rusLbl.Size = UDim2.fromScale(0.106, 0.22)
+	rusLbl.Position = UDim2.fromScale(0.752, 0.65)
+	rusLbl.Size = UDim2.fromScale(0.092, 0.20)
 	rusLbl.Font = Enum.Font.GothamBlack
 	rusLbl.Text = "RUS"
 	rusLbl.TextColor3 = Color3.fromRGB(52, 60, 74)
 	rusLbl.TextScaled = true
 	rusLbl.ZIndex = baseZ + 4
 	rusLbl.Parent = plateImg
+
+	local flagBox = Instance.new("Frame")
+	flagBox.Name = "FlagBox"
+	flagBox.BackgroundTransparency = 1
+	flagBox.BorderSizePixel = 0
+	flagBox.Position = UDim2.fromScale(0.848, 0.655)
+	flagBox.Size = UDim2.fromScale(0.095, 0.185)
+	flagBox.ZIndex = baseZ + 4
+	flagBox.Parent = plateImg
+
+	local flagStroke = Instance.new("UIStroke")
+	flagStroke.Color = Color3.fromRGB(40, 46, 58)
+	flagStroke.Thickness = 1
+	flagStroke.Parent = flagBox
+
+	local flagColors = {
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(0, 57, 166),
+		Color3.fromRGB(213, 43, 30),
+	}
+	for fi, fCol in flagColors do
+		local stripe = Instance.new("Frame")
+		stripe.BorderSizePixel = 0
+		stripe.BackgroundColor3 = fCol
+		stripe.Position = UDim2.fromScale(0, (fi - 1) / 3)
+		stripe.Size = UDim2.fromScale(1, 1 / 3 + 0.02)
+		stripe.ZIndex = baseZ + 4
+		stripe.Parent = flagBox
+	end
 
 	-- Optional top-left circular rarity star badge
 	local starBadge: ImageLabel? = nil
