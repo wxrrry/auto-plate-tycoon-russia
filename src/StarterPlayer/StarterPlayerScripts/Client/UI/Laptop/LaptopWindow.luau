@@ -1,8 +1,9 @@
 --!strict
 --[[
-	LaptopWindow: Desktop Flat UI ("ГЕНЕРАТОР НОМЕРОВ") in modern Slate / Dark Gray style.
-	Supports rendering directly onto the 3D garage MonitorScreen (SurfaceGui) during camera zoom
-	as well as full-screen ScreenGui fallback/maximize mode.
+	LaptopWindow: Neon Dark-Slate Garage Computer UI ("МЕНЮ НОМЕРОВ · ВЫБИВАНИЕ И УЛУЧШЕНИЕ РФ").
+	Preserves MonitorScreen SurfaceGui (1120x630) camera-zoom rendering alongside scaled
+	ScreenGui fallback, 3 top navigation tabs ("ВЫБИВАНИЕ", "УЛУЧШЕНИЕ", "МОИ НОМЕРА"),
+	top header gradient ribbon, balance/LVL pills, and FarActionBar dock.
 ]]
 
 local GuiService = game:GetService("GuiService")
@@ -12,9 +13,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TypesFolder = Shared:WaitForChild("Types")
-local ConfigFolder = Shared:WaitForChild("Config")
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
-local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 
 local UIFolder = script.Parent.Parent
 local Theme = require(UIFolder:WaitForChild("Theme") :: ModuleScript)
@@ -22,15 +21,15 @@ local ComponentsFolder = UIFolder:WaitForChild("Components")
 local AutoIcons = require(ComponentsFolder:WaitForChild("AutoIcons") :: ModuleScript)
 local ConfirmModal = require(ComponentsFolder:WaitForChild("ConfirmModal") :: ModuleScript)
 local FarActionBar = require(ComponentsFolder:WaitForChild("FarActionBar") :: ModuleScript)
-local UiIcons = require(ComponentsFolder:WaitForChild("UiIcons") :: ModuleScript)
-local UiWidgets = require(ComponentsFolder:WaitForChild("UiWidgets") :: ModuleScript)
 
 export type ProfileSnapshot = GameTypes.ProfileSnapshot
 
-export type PageId = "Roll" | "Collection" | "Vault" | "Upgrades" | "Leaderboard" | "Stats"
+export type PageId = "Roll" | "Upgrade" | "Inventory" | "Collection" | "Vault" | "Upgrades" | "Leaderboard" | "Stats"
+
+export type CanonicalTabId = "Roll" | "Upgrade" | "Inventory"
 
 export type PageEntry = {
-	id: PageId,
+	id: CanonicalTabId,
 	frame: ScrollingFrame,
 	render: (
 		snapshot: ProfileSnapshot,
@@ -41,29 +40,44 @@ export type PageEntry = {
 	) -> (),
 }
 
-type SidebarItemHandle = {
+type TabButtonHandle = {
+	id: CanonicalTabId,
 	button: TextButton,
 	bgFrame: Frame,
-	iconContainer: Frame,
-	label: TextLabel,
-	badgeFrame: Frame,
-	badgeLabel: TextLabel,
-	item: { id: PageId, iconKind: AutoIcons.IconKind, uiIconKey: string, title: string },
+	bgGrad: UIGradient,
+	stroke: UIStroke,
+	titleLabel: TextLabel,
+	subLabel: TextLabel,
 }
 
-local TITLEBAR_HEIGHT = 54
-local SIDEBAR_WIDTH_DESKTOP = 200
-local SIDEBAR_WIDTH_COMPACT = 156
 local CANVAS_WIDTH = 1120
 local CANVAS_HEIGHT = 630
+local HEADER_HEIGHT = 54
+local TABS_BAND_HEIGHT = 58
+local TOP_TOTAL_HEIGHT = HEADER_HEIGHT + TABS_BAND_HEIGHT
 
-local NAV_ITEMS: { { id: PageId, iconKind: AutoIcons.IconKind, uiIconKey: string, title: string } } = {
-	{ id = "Roll", iconKind = "Plate", uiIconKey = "icon_roll_press", title = "Крутка" },
-	{ id = "Collection", iconKind = "Garage", uiIconKey = "icon_garage_box", title = "Гараж" },
-	{ id = "Vault", iconKind = "Rack", uiIconKey = "icon_garage_box", title = "Коллекция" },
-	{ id = "Upgrades", iconKind = "Wrench", uiIconKey = "icon_upgrade_wrench", title = "Улучшения" },
-	{ id = "Leaderboard", iconKind = "Trophy", uiIconKey = "icon_stats_chart", title = "Топ" },
-	{ id = "Stats", iconKind = "Info", uiIconKey = "icon_stats_chart", title = "Инфо" },
+local NAV_TABS: { { id: CanonicalTabId, title: string, sub: string, iconKind: AutoIcons.IconKind, accent: Color3 } } = {
+	{
+		id = "Roll",
+		title = "ВЫБИВАНИЕ",
+		sub = "(ROLL)",
+		iconKind = "Gauge",
+		accent = Color3.fromRGB(251, 146, 60),
+	},
+	{
+		id = "Upgrade",
+		title = "УЛУЧШЕНИЕ",
+		sub = "(UPGRADE)",
+		iconKind = "Wrench",
+		accent = Color3.fromRGB(148, 163, 184),
+	},
+	{
+		id = "Inventory",
+		title = "МОИ НОМЕРА",
+		sub = "(INVENTORY)",
+		iconKind = "Garage",
+		accent = Color3.fromRGB(245, 158, 11),
+	},
 }
 
 local OPEN_TWEEN = TweenInfo.new(0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -74,30 +88,26 @@ local screenGui: ScreenGui? = nil
 local surfaceGui: SurfaceGui? = nil
 local backdrop: TextButton? = nil
 local windowGroup: CanvasGroup? = nil
-local sizeConstraint: UISizeConstraint? = nil
 local uiScale: UIScale? = nil
-local titleBarFrame: Frame? = nil
-local sidebarFrame: Frame? = nil
 local contentHost: Frame? = nil
 local farBarDock: Frame? = nil
 local farActionBar: FarActionBar.FarActionBarHandle? = nil
 
-local balanceBadgeLabel: TextLabel? = nil
+local balanceValueLabel: TextLabel? = nil
+local levelChipLabel: TextLabel? = nil
 local statusBanner: Frame? = nil
 local statusBannerLabel: TextLabel? = nil
 
-local sidebarItems: { [PageId]: SidebarItemHandle } = {}
-local pages: { [PageId]: PageEntry } = {}
+local tabHandles: { [CanonicalTabId]: TabButtonHandle } = {}
+local pages: { [CanonicalTabId]: PageEntry } = {}
 
-local currentPage: PageId = "Roll"
+local currentTab: CanonicalTabId = "Roll"
 local isVisibleState = false
 local onMonitorState = false
 local activeMonitorPart: BasePart? = nil
 local cachedNearComputer = true
-local cachedBusy = false
 local cachedGarageNumber: string? = nil
 local lastViewport = Vector2.new(1280, 720)
-local activeSidebarWidth = SIDEBAR_WIDTH_DESKTOP
 
 local unbindViewport: (() -> ())? = nil
 local onCloseRequested: (() -> ())? = nil
@@ -105,7 +115,16 @@ local onTeleportRequested: (() -> ())? = nil
 local onMaximizeToggleRequested: (() -> ())? = nil
 local onAutoToggleRequested: (() -> ())? = nil
 local registeredModalOverlays: { GuiObject } = {}
-local pageVisibilityListeners: { [PageId]: { (visible: boolean) -> () } } = {}
+local pageVisibilityListeners: { [string]: { (visible: boolean) -> () } } = {}
+
+local function normalizePageId(pageId: PageId | string): CanonicalTabId
+	if pageId == "Upgrade" or pageId == "Upgrades" then
+		return "Upgrade"
+	elseif pageId == "Inventory" or pageId == "Collection" or pageId == "Vault" then
+		return "Inventory"
+	end
+	return "Roll"
+end
 
 local function setIdleMonitorGuiVisible(monitorPart: BasePart?, visible: boolean)
 	if not monitorPart then
@@ -123,23 +142,11 @@ local function setIdleMonitorGuiVisible(monitorPart: BasePart?, visible: boolean
 	end
 end
 
-local function computeHasAffordableUpgrade(snapshot: ProfileSnapshot): boolean
-	for _, upgradeId in UpgradeConfig.UPGRADE_ORDER do
-		local status = UpgradeConfig.getStatusForProfile(snapshot :: any, upgradeId)
-		if status and not status.isMaxLevel and status.isUnlocked and status.nextCost ~= nil then
-			if snapshot.balance >= status.nextCost then
-				return true
-			end
-		end
-	end
-	return false
-end
-
 local function updateContentHostGeometry()
-	if not contentHost or not sidebarFrame then
+	if not contentHost then
 		return
 	end
-	local showFar = (not cachedNearComputer) and (currentPage ~= "Stats") and (currentPage ~= "Leaderboard")
+	local showFar = not cachedNearComputer
 	if farBarDock then
 		farBarDock.Visible = showFar
 	end
@@ -147,36 +154,49 @@ local function updateContentHostGeometry()
 		farActionBar.setVisible(showFar)
 	end
 
-	local bottomReserve = 0
-	if showFar and farBarDock then
-		local measuredH = farBarDock.AbsoluteSize.Y
-		bottomReserve = math.max(68, measuredH + 10)
-	end
+	local bottomReserve = if showFar then 66 else 8
+	contentHost.Position = UDim2.fromOffset(0, TOP_TOTAL_HEIGHT)
+	contentHost.Size = UDim2.new(1, 0, 1, -(TOP_TOTAL_HEIGHT + bottomReserve))
+end
 
-	sidebarFrame.Size = UDim2.new(0, activeSidebarWidth, 1, -TITLEBAR_HEIGHT)
-	contentHost.Position = UDim2.fromOffset(activeSidebarWidth, TITLEBAR_HEIGHT)
-	contentHost.Size = UDim2.new(1, -activeSidebarWidth, 1, -(TITLEBAR_HEIGHT + bottomReserve))
+local function styleTabButton(handle: TabButtonHandle, selected: boolean)
+	if selected then
+		handle.bgGrad.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(251, 191, 36)),
+			ColorSequenceKeypoint.new(0.45, Color3.fromRGB(245, 130, 31)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(217, 78, 12)),
+		})
+		handle.stroke.Color = Color3.fromRGB(253, 224, 71)
+		handle.stroke.Thickness = 2
+		handle.stroke.Transparency = 0
+		handle.titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+		handle.subLabel.TextColor3 = Color3.fromRGB(254, 243, 199)
+	else
+		handle.bgGrad.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(43, 56, 78)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(26, 35, 51)),
+		})
+		handle.stroke.Color = Color3.fromRGB(76, 98, 132)
+		handle.stroke.Thickness = 1.4
+		handle.stroke.Transparency = 0.1
+		handle.titleLabel.TextColor3 = Color3.fromRGB(232, 240, 252)
+		handle.subLabel.TextColor3 = Color3.fromRGB(148, 166, 192)
+	end
 end
 
 local function applyNavigationSelection()
-	for _, item in NAV_ITEMS do
-		local isSelected = (item.id == currentPage)
-		local sb = sidebarItems[item.id]
-		if sb then
-			if isSelected then
-				sb.bgFrame.BackgroundColor3 = Theme.Colors.Primary
-				sb.label.TextColor3 = Theme.Colors.TextPrimary
-			else
-				sb.bgFrame.BackgroundColor3 = Theme.Colors.SurfaceMuted
-				sb.label.TextColor3 = Theme.Colors.TextSecondary
-			end
+	for _, tabSpec in NAV_TABS do
+		local isSelected = (tabSpec.id == currentTab)
+		local handle = tabHandles[tabSpec.id]
+		if handle then
+			styleTabButton(handle, isSelected)
 		end
 
-		local page = pages[item.id]
+		local page = pages[tabSpec.id]
 		if page then
 			page.frame.Visible = isSelected
 		end
-		local listeners = pageVisibilityListeners[item.id]
+		local listeners = pageVisibilityListeners[tabSpec.id]
 		if listeners then
 			local activeAndOpen = isSelected and isVisibleState
 			for _, cb in listeners do
@@ -189,7 +209,7 @@ local function applyNavigationSelection()
 end
 
 local function applyTargetHostLayout()
-	if not windowGroup or not backdrop or not screenGui or not surfaceGui then
+	if not windowGroup or not backdrop or not screenGui or not surfaceGui or not uiScale then
 		return
 	end
 
@@ -199,11 +219,8 @@ local function applyTargetHostLayout()
 		end
 		windowGroup.AnchorPoint = Vector2.new(0, 0)
 		windowGroup.Position = UDim2.fromScale(0, 0)
-		windowGroup.Size = UDim2.fromScale(1, 1)
-		if sizeConstraint then
-			sizeConstraint.MaxSize = Vector2.new(CANVAS_WIDTH, CANVAS_HEIGHT)
-		end
-		activeSidebarWidth = SIDEBAR_WIDTH_DESKTOP
+		windowGroup.Size = UDim2.fromOffset(CANVAS_WIDTH, CANVAS_HEIGHT)
+		uiScale.Scale = 1
 		surfaceGui.Adornee = activeMonitorPart
 		surfaceGui.Enabled = isVisibleState
 		screenGui.Enabled = false
@@ -216,17 +233,14 @@ local function applyTargetHostLayout()
 		local topLeftInset, bottomRightInset = GuiService:GetGuiInset()
 		local safeTop = math.max(topLeftInset.Y, 36)
 		local safeBottom = math.max(bottomRightInset.Y, 10)
-		local availableW = math.max(300, vp.X - 20)
-		local availableH = math.max(260, vp.Y - safeTop - safeBottom)
-		local targetW = math.clamp(math.floor(vp.X * 0.94), 300, math.min(CANVAS_WIDTH, availableW))
-		local targetH = math.clamp(math.floor(availableH * 0.94), 260, math.min(CANVAS_HEIGHT, availableH))
-		if sizeConstraint then
-			sizeConstraint.MaxSize = Vector2.new(CANVAS_WIDTH, CANVAS_HEIGHT)
-		end
+		local availableW = math.max(300, vp.X - 24)
+		local availableH = math.max(240, vp.Y - safeTop - safeBottom - 12)
+		local scaleFactor = math.clamp(math.min(availableW / CANVAS_WIDTH, availableH / CANVAS_HEIGHT), 0.34, 1.0)
+
 		windowGroup.AnchorPoint = Vector2.new(0.5, 0.5)
 		windowGroup.Position = UDim2.new(0.5, 0, 0, math.floor(safeTop + availableH * 0.5))
-		windowGroup.Size = UDim2.fromOffset(targetW, targetH)
-		activeSidebarWidth = if targetW < 700 then SIDEBAR_WIDTH_COMPACT else SIDEBAR_WIDTH_DESKTOP
+		windowGroup.Size = UDim2.fromOffset(CANVAS_WIDTH, CANVAS_HEIGHT)
+		uiScale.Scale = scaleFactor
 
 		surfaceGui.Enabled = false
 		if activeMonitorPart then
@@ -243,53 +257,48 @@ local function updateResponsiveLayout(vp: Vector2)
 	applyTargetHostLayout()
 end
 
---- Switches the active program tab inside the Laptop window.
+--- Switches the active program tab inside the Computer window.
 function LaptopWindow.setActivePage(pageId: PageId)
-	currentPage = pageId
+	currentTab = normalizePageId(pageId)
 	applyNavigationSelection()
 end
 
---- Returns the currently selected PageId.
-function LaptopWindow.getActivePage(): PageId
-	return currentPage
+--- Returns the currently selected CanonicalTabId.
+function LaptopWindow.getActivePage(): CanonicalTabId
+	return currentTab
 end
 
---- Registers a close callback invoked when the user presses Close or Minimize.
 function LaptopWindow.setOnCloseRequested(cb: () -> ())
 	onCloseRequested = cb
 end
 
---- Registers a teleport callback invoked by the shared FarActionBar.
 function LaptopWindow.setOnTeleportRequested(cb: () -> ())
 	onTeleportRequested = cb
 end
 
---- Registers a callback when the user clicks the Maximize [ ] button in the titlebar.
 function LaptopWindow.setOnMaximizeToggle(cb: () -> ())
 	onMaximizeToggleRequested = cb
 end
 
---- Registers an auto-roll toggle callback.
 function LaptopWindow.setOnAutoToggleRequested(cb: () -> ())
 	onAutoToggleRequested = cb
 end
 
---- Registers a modal overlay GuiObject to be automatically hidden when LaptopWindow closes.
 function LaptopWindow.registerModalOverlay(overlay: GuiObject)
 	if not table.find(registeredModalOverlays, overlay) then
 		table.insert(registeredModalOverlays, overlay)
 	end
 end
 
---- Subscribes to effective visibility changes (open window AND active tab) for `pageId`.
 function LaptopWindow.onPageVisibilityChanged(pageId: PageId, cb: (visible: boolean) -> ())
-	if not pageVisibilityListeners[pageId] then
-		pageVisibilityListeners[pageId] = {}
+	local norm = normalizePageId(pageId)
+	if not pageVisibilityListeners[norm] then
+		pageVisibilityListeners[norm] = {}
 	end
-	table.insert(pageVisibilityListeners[pageId], cb)
+	table.insert(pageVisibilityListeners[norm], cb)
 end
 
---- Registers a page with its render callback and returns its ScrollingFrame container.
+--- Registers a page with its render callback and returns its container frame.
 function LaptopWindow.registerPage(
 	pageId: PageId,
 	renderFn: (
@@ -304,29 +313,28 @@ function LaptopWindow.registerPage(
 		LaptopWindow.mount()
 	end
 	local host = contentHost :: Frame
+	local norm = normalizePageId(pageId)
+
+	local existing = pages[norm]
+	if existing then
+		existing.render = renderFn
+		return existing.frame
+	end
 
 	local scroll = Instance.new("ScrollingFrame")
-	scroll.Name = `Page_{pageId}`
+	scroll.Name = `Page_{norm}`
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.Size = UDim2.fromScale(1, 1)
 	scroll.CanvasSize = UDim2.fromOffset(0, 0)
-	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	scroll.ScrollBarThickness = 6
-	scroll.ScrollBarImageColor3 = Theme.Colors.BorderLight
-	scroll.Visible = (pageId == currentPage)
+	scroll.ScrollingEnabled = false
+	scroll.ScrollBarThickness = 0
+	scroll.Visible = (norm == currentTab)
+	scroll.ZIndex = 3
 	scroll.Parent = host
 
-	Theme.addPadding(scroll, 14, 16)
-
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Vertical
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 12)
-	layout.Parent = scroll
-
-	pages[pageId] = {
-		id = pageId,
+	pages[norm] = {
+		id = norm,
 		frame = scroll,
 		render = renderFn,
 	}
@@ -334,38 +342,46 @@ function LaptopWindow.registerPage(
 	return scroll
 end
 
-local function createTitleWindowButton(
-	name: string,
-	bgColor: Color3,
-	layoutOrder: number,
-	drawGlyph: (parent: Frame) -> ()
-): TextButton
-	local btn = Instance.new("TextButton")
-	btn.Name = name
-	btn.Text = ""
-	btn.AutoButtonColor = false
-	btn.Size = UDim2.fromOffset(36, 34)
-	btn.BackgroundColor3 = bgColor
-	btn.BorderSizePixel = 0
-	btn.LayoutOrder = layoutOrder
-	btn.ZIndex = 4
-	Theme.addCorner(btn, UDim.new(0, 4))
+local function createPlaceholderPage(tabId: CanonicalTabId, headingText: string, subtitleText: string)
+	local frame = LaptopWindow.registerPage(tabId, function() end)
 
-	drawGlyph(btn)
+	local card = Instance.new("Frame")
+	card.Name = `Placeholder_{tabId}`
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.fromScale(0.5, 0.5)
+	card.Size = UDim2.fromOffset(580, 200)
+	card.BackgroundColor3 = Color3.fromRGB(22, 32, 48)
+	card.BorderSizePixel = 0
+	card.ZIndex = 4
+	Theme.addCorner(card, UDim.new(0, 14))
+	Theme.addStroke(card, Color3.fromRGB(72, 98, 136), 1.6, 0.15)
+	card.Parent = frame
 
-	local rest = bgColor
-	local hover = rest:Lerp(Color3.fromRGB(255, 255, 255), 0.14)
-	btn.MouseEnter:Connect(function()
-		btn.BackgroundColor3 = hover
-	end)
-	btn.MouseLeave:Connect(function()
-		btn.BackgroundColor3 = rest
-	end)
+	local titleLbl = Instance.new("TextLabel")
+	titleLbl.BackgroundTransparency = 1
+	titleLbl.Position = UDim2.fromOffset(24, 48)
+	titleLbl.Size = UDim2.new(1, -48, 0, 32)
+	titleLbl.Font = Theme.Fonts.Bold
+	titleLbl.Text = headingText
+	titleLbl.TextColor3 = Theme.Colors.TextPrimary
+	titleLbl.TextSize = 22
+	titleLbl.ZIndex = 5
+	titleLbl.Parent = card
 
-	return btn
+	local subLbl = Instance.new("TextLabel")
+	subLbl.BackgroundTransparency = 1
+	subLbl.Position = UDim2.fromOffset(24, 92)
+	subLbl.Size = UDim2.new(1, -48, 0, 44)
+	subLbl.Font = Theme.Fonts.SemiBold
+	subLbl.Text = subtitleText
+	subLbl.TextColor3 = Theme.Colors.TextSecondary
+	subLbl.TextSize = 14
+	subLbl.TextWrapped = true
+	subLbl.ZIndex = 5
+	subLbl.Parent = card
 end
 
---- Mounts the Desktop OS shell into PlayerGui (both SurfaceGui + ScreenGui fallback).
+--- Mounts the Neon Garage Computer OS shell into PlayerGui (SurfaceGui + ScreenGui fallback).
 function LaptopWindow.mount()
 	if screenGui then
 		return
@@ -385,7 +401,7 @@ function LaptopWindow.mount()
 	local bg = Instance.new("TextButton")
 	bg.Name = "ModalBackdrop"
 	bg.Size = UDim2.fromScale(1, 1)
-	bg.BackgroundColor3 = Color3.fromRGB(8, 10, 14)
+	bg.BackgroundColor3 = Color3.fromRGB(8, 10, 16)
 	bg.BackgroundTransparency = 0.28
 	bg.BorderSizePixel = 0
 	bg.Text = ""
@@ -406,161 +422,202 @@ function LaptopWindow.mount()
 	sGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	sGui.Parent = playerGui
 
+	-- Keep CanvasGroup completely tint-free (BackgroundTransparency = 1, no UIGradient child!)
 	local win = Instance.new("CanvasGroup")
 	win.Name = "LaptopWindow"
 	win.AnchorPoint = Vector2.new(0, 0)
 	win.Position = UDim2.fromScale(0, 0)
-	win.Size = UDim2.fromScale(1, 1)
-	win.BackgroundColor3 = Theme.Colors.Background
+	win.Size = UDim2.fromOffset(CANVAS_WIDTH, CANVAS_HEIGHT)
+	win.BackgroundTransparency = 1
 	win.BorderSizePixel = 0
-	win.GroupTransparency = 1
+	win.GroupTransparency = 0
 	win.Parent = bg
 
 	local scale = Instance.new("UIScale")
+	scale.Scale = 1
 	scale.Parent = win
 
-	local constraints = Instance.new("UISizeConstraint")
-	constraints.MinSize = Vector2.new(300, 260)
-	constraints.MaxSize = Vector2.new(CANVAS_WIDTH, CANVAS_HEIGHT)
-	constraints.Parent = win
+	-- Dark Navy-Slate Outer Shell Backdrop
+	local shellBack = Instance.new("Frame")
+	shellBack.Name = "ShellBackdrop"
+	shellBack.Size = UDim2.fromScale(1, 1)
+	shellBack.BackgroundColor3 = Color3.new(1, 1, 1)
+	shellBack.BorderSizePixel = 0
+	shellBack.ZIndex = 1
+	Theme.addCorner(shellBack, UDim.new(0, 14))
+	Theme.addStroke(shellBack, Color3.fromRGB(98, 136, 184), 2, 0.12)
+	shellBack.Parent = win
 
-	Theme.addCorner(win, Theme.Radii.Small)
-	Theme.addStroke(win, Theme.Colors.Border, 1.5, 0.1)
+	local shellGrad = Instance.new("UIGradient")
+	shellGrad.Rotation = 90
+	shellGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(22, 32, 48)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(11, 17, 28)),
+	})
+	shellGrad.Parent = shellBack
 
-	-- 1. Desktop App TitleBar (Green balance badge left, centered "ГЕНЕРАТОР НОМЕРОВ", Windows controls right)
-	local titleBar = Instance.new("Frame")
-	titleBar.Name = "TitleBar"
-	titleBar.BackgroundColor3 = Color3.fromRGB(22, 26, 33)
-	titleBar.BorderSizePixel = 0
-	titleBar.Size = UDim2.new(1, 0, 0, TITLEBAR_HEIGHT)
-	titleBar.ZIndex = 3
-	titleBar.Parent = win
+	-- 1. Top Header Bar
+	local header = Instance.new("Frame")
+	header.Name = "TopHeader"
+	header.BackgroundTransparency = 1
+	header.Size = UDim2.new(1, 0, 0, HEADER_HEIGHT)
+	header.ZIndex = 5
+	header.Parent = win
 
-	local titleDivider = Instance.new("Frame")
-	titleDivider.Name = "Divider"
-	titleDivider.BackgroundColor3 = Theme.Colors.Border
-	titleDivider.BorderSizePixel = 0
-	titleDivider.Position = UDim2.new(0, 0, 1, -1)
-	titleDivider.Size = UDim2.new(1, 0, 0, 1)
-	titleDivider.ZIndex = 4
-	titleDivider.Parent = titleBar
+	-- Top-left Gradient Neon Title Banner
+	local ribbon = Instance.new("Frame")
+	ribbon.Name = "HeaderRibbon"
+	ribbon.Position = UDim2.fromOffset(0, 0)
+	ribbon.Size = UDim2.fromOffset(652, 44)
+	ribbon.BackgroundColor3 = Color3.new(1, 1, 1)
+	ribbon.BorderSizePixel = 0
+	ribbon.ZIndex = 6
+	Theme.addCorner(ribbon, UDim.new(0, 10))
+	Theme.addStroke(ribbon, Color3.fromRGB(165, 243, 252), 1.5, 0.2)
+	ribbon.Parent = header
 
-	-- Left: Green rectangular balance badge ("800 ₽")
-	local balBadge = Instance.new("Frame")
-	balBadge.Name = "BalanceChip"
-	balBadge.AnchorPoint = Vector2.new(0, 0.5)
-	balBadge.Position = UDim2.new(0, 14, 0.5, 0)
-	balBadge.AutomaticSize = Enum.AutomaticSize.X
-	balBadge.Size = UDim2.fromOffset(0, 36)
-	balBadge.BackgroundColor3 = Theme.Colors.Success
-	balBadge.BorderSizePixel = 0
-	balBadge.ZIndex = 4
-	Theme.addCorner(balBadge, Theme.Radii.Small)
-	Theme.addPadding(balBadge, 4, 14)
-	balBadge.Parent = titleBar
+	local ribbonGrad = Instance.new("UIGradient")
+	ribbonGrad.Rotation = 0
+	ribbonGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(124, 58, 237)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(56, 189, 248)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(94, 234, 212)),
+	})
+	ribbonGrad.Parent = ribbon
 
-	local balLbl = Instance.new("TextLabel")
-	balLbl.Name = "Label"
-	balLbl.BackgroundTransparency = 1
-	balLbl.AutomaticSize = Enum.AutomaticSize.X
-	balLbl.Size = UDim2.fromScale(0, 1)
-	balLbl.Text = "0 ₽"
-	balLbl.TextColor3 = Theme.Colors.TextPrimary
-	balLbl.Font = Theme.Fonts.Bold
-	balLbl.TextSize = 18
-	balLbl.ZIndex = 5
-	balLbl.Parent = balBadge
+	local titleLbl = Instance.new("TextLabel")
+	titleLbl.Name = "HeaderTitle"
+	titleLbl.BackgroundTransparency = 1
+	titleLbl.Position = UDim2.fromOffset(18, 0)
+	titleLbl.Size = UDim2.new(1, -28, 1, 0)
+	titleLbl.Font = Enum.Font.GothamBlack
+	titleLbl.Text = "МЕНЮ НОМЕРОВ · ВЫБИВАНИЕ И УЛУЧШЕНИЕ РФ"
+	titleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	titleLbl.TextSize = 20
+	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+	titleLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	titleLbl.ZIndex = 7
+	titleLbl.Parent = ribbon
 
-	-- Center: White Gotham Bold title "ГЕНЕРАТОР НОМЕРОВ"
-	local centerTitle = Instance.new("TextLabel")
-	centerTitle.Name = "ProgramTitle"
-	centerTitle.BackgroundTransparency = 1
-	centerTitle.AnchorPoint = Vector2.new(0.5, 0.5)
-	centerTitle.Position = UDim2.fromScale(0.5, 0.5)
-	centerTitle.Size = UDim2.new(0.46, 0, 1, 0)
-	centerTitle.Text = "ГЕНЕРАТОР НОМЕРОВ"
-	centerTitle.TextColor3 = Theme.Colors.TextPrimary
-	centerTitle.Font = Enum.Font.GothamBold
-	centerTitle.TextSize = 22
-	centerTitle.TextTruncate = Enum.TextTruncate.AtEnd
-	centerTitle.ZIndex = 4
-	centerTitle.Parent = titleBar
-
-	-- Right: Standard Windows Minimize (-), Maximize ([ ]), Close (Red X)
-	local rightControls = Instance.new("Frame")
-	rightControls.Name = "RightControls"
-	rightControls.BackgroundTransparency = 1
-	rightControls.AnchorPoint = Vector2.new(1, 0.5)
-	rightControls.Position = UDim2.new(1, -12, 0.5, 0)
-	rightControls.Size = UDim2.fromOffset(124, 36)
-	rightControls.ZIndex = 4
-	rightControls.Parent = titleBar
+	-- Top-right Status Chips (Balance, LVL, Close X)
+	local rightCluster = Instance.new("Frame")
+	rightCluster.Name = "RightStatusCluster"
+	rightCluster.BackgroundTransparency = 1
+	rightCluster.AnchorPoint = Vector2.new(1, 0.5)
+	rightCluster.Position = UDim2.new(1, -12, 0.5, 0)
+	rightCluster.Size = UDim2.fromOffset(390, 38)
+	rightCluster.ZIndex = 6
+	rightCluster.Parent = header
 
 	local rightLayout = Instance.new("UIListLayout")
 	rightLayout.FillDirection = Enum.FillDirection.Horizontal
 	rightLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 	rightLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 	rightLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	rightLayout.Padding = UDim.new(0, 6)
-	rightLayout.Parent = rightControls
+	rightLayout.Padding = UDim.new(0, 8)
+	rightLayout.Parent = rightCluster
 
-	local minBtn = createTitleWindowButton("MinimizeButton", Color3.fromRGB(50, 56, 68), 1, function(p: Frame)
-		local dash = Instance.new("Frame")
-		dash.AnchorPoint = Vector2.new(0.5, 0.5)
-		dash.Position = UDim2.fromScale(0.5, 0.58)
-		dash.Size = UDim2.fromOffset(14, 3)
-		dash.BackgroundColor3 = Theme.Colors.TextPrimary
-		dash.BorderSizePixel = 0
-		dash.ZIndex = 5
-		dash.Parent = p
-	end)
-	minBtn.Parent = rightControls
-	minBtn.Activated:Connect(function()
-		if onCloseRequested then
-			onCloseRequested()
-		else
-			LaptopWindow.close()
-		end
-	end)
+	-- Balance Chip
+	local balChip = Instance.new("Frame")
+	balChip.Name = "BalanceChip"
+	balChip.AutomaticSize = Enum.AutomaticSize.X
+	balChip.Size = UDim2.fromOffset(120, 34)
+	balChip.BackgroundColor3 = Color3.fromRGB(20, 30, 46)
+	balChip.BorderSizePixel = 0
+	balChip.LayoutOrder = 1
+	balChip.ZIndex = 6
+	Theme.addCorner(balChip, Theme.Radii.Medium)
+	Theme.addStroke(balChip, Color3.fromRGB(64, 90, 126), 1.3, 0.15)
+	Theme.addPadding(balChip, 4, 10)
+	balChip.Parent = rightCluster
 
-	local maxBtn = createTitleWindowButton("MaximizeButton", Color3.fromRGB(50, 56, 68), 2, function(p: Frame)
-		local sq = Instance.new("Frame")
-		sq.AnchorPoint = Vector2.new(0.5, 0.5)
-		sq.Position = UDim2.fromScale(0.5, 0.5)
-		sq.Size = UDim2.fromOffset(14, 13)
-		sq.BackgroundTransparency = 1
-		sq.ZIndex = 5
-		Theme.addStroke(sq, Theme.Colors.TextPrimary, 2, 0)
-		sq.Parent = p
-	end)
-	maxBtn.Parent = rightControls
-	maxBtn.Activated:Connect(function()
-		if onMaximizeToggleRequested then
-			onMaximizeToggleRequested()
-		else
-			if onMonitorState then
-				LaptopWindow.setDisplayMode(nil)
-			elseif activeMonitorPart then
-				LaptopWindow.setDisplayMode(activeMonitorPart)
-			end
-		end
-	end)
+	local balInnerLayout = Instance.new("UIListLayout")
+	balInnerLayout.FillDirection = Enum.FillDirection.Horizontal
+	balInnerLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	balInnerLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	balInnerLayout.Padding = UDim.new(0, 6)
+	balInnerLayout.Parent = balChip
 
-	local closeBtn = createTitleWindowButton("CloseButton", Theme.Colors.Danger, 3, function(p: Frame)
-		for _, angle in { 45, -45 } do
-			local bar = Instance.new("Frame")
-			bar.AnchorPoint = Vector2.new(0.5, 0.5)
-			bar.Position = UDim2.fromScale(0.5, 0.5)
-			bar.Size = UDim2.fromOffset(18, 3)
-			bar.Rotation = angle
-			bar.BackgroundColor3 = Theme.Colors.TextPrimary
-			bar.BorderSizePixel = 0
-			bar.ZIndex = 5
-			Theme.addCorner(bar, Theme.Radii.Pill)
-			bar.Parent = p
-		end
-	end)
-	closeBtn.Parent = rightControls
+	local coinIco = AutoIcons.create("Coin", 18, Color3.fromRGB(74, 222, 128))
+	coinIco.LayoutOrder = 1
+	coinIco.ZIndex = 7
+	coinIco.Parent = balChip
+
+	local balLbl = Instance.new("TextLabel")
+	balLbl.Name = "BalanceText"
+	balLbl.BackgroundTransparency = 1
+	balLbl.AutomaticSize = Enum.AutomaticSize.X
+	balLbl.Size = UDim2.fromScale(0, 1)
+	balLbl.Font = Theme.Fonts.Bold
+	balLbl.Text = "0 ₽"
+	balLbl.TextColor3 = Color3.fromRGB(134, 239, 172)
+	balLbl.TextSize = 15
+	balLbl.LayoutOrder = 2
+	balLbl.ZIndex = 7
+	balLbl.Parent = balChip
+	balanceValueLabel = balLbl
+
+	-- Level Chip
+	local lvlChip = Instance.new("Frame")
+	lvlChip.Name = "LevelChip"
+	lvlChip.AutomaticSize = Enum.AutomaticSize.X
+	lvlChip.Size = UDim2.fromOffset(82, 34)
+	lvlChip.BackgroundColor3 = Color3.fromRGB(20, 30, 46)
+	lvlChip.BorderSizePixel = 0
+	lvlChip.LayoutOrder = 2
+	lvlChip.ZIndex = 6
+	Theme.addCorner(lvlChip, Theme.Radii.Medium)
+	Theme.addStroke(lvlChip, Color3.fromRGB(64, 90, 126), 1.3, 0.15)
+	Theme.addPadding(lvlChip, 4, 12)
+	lvlChip.Parent = rightCluster
+
+	local lvlLbl = Instance.new("TextLabel")
+	lvlLbl.Name = "LevelText"
+	lvlLbl.BackgroundTransparency = 1
+	lvlLbl.AutomaticSize = Enum.AutomaticSize.X
+	lvlLbl.Size = UDim2.fromScale(0, 1)
+	lvlLbl.Font = Theme.Fonts.Bold
+	lvlLbl.Text = "LVL 1"
+	lvlLbl.TextColor3 = Color3.fromRGB(248, 250, 252)
+	lvlLbl.TextSize = 14
+	lvlLbl.ZIndex = 7
+	lvlLbl.Parent = lvlChip
+	levelChipLabel = lvlLbl
+
+	-- Close "X" Red Bevel Button (use inner TextLabel so UIGradient only tints background)
+	local closeBtn = Instance.new("TextButton")
+	closeBtn.Name = "CloseButton"
+	closeBtn.Size = UDim2.fromOffset(36, 36)
+	closeBtn.BackgroundColor3 = Color3.new(1, 1, 1)
+	closeBtn.BorderSizePixel = 0
+	closeBtn.Text = ""
+	closeBtn.AutoButtonColor = false
+	closeBtn.LayoutOrder = 3
+	closeBtn.ZIndex = 7
+	Theme.addCorner(closeBtn, Theme.Radii.Medium)
+	Theme.addStroke(closeBtn, Color3.fromRGB(252, 165, 165), 1.5, 0.1)
+	closeBtn.Parent = rightCluster
+
+	local closeGrad = Instance.new("UIGradient")
+	closeGrad.Rotation = 90
+	closeGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(248, 113, 113)),
+		ColorSequenceKeypoint.new(0.4, Color3.fromRGB(220, 38, 38)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(153, 27, 27)),
+	})
+	closeGrad.Parent = closeBtn
+
+	local closeLabel = Instance.new("TextLabel")
+	closeLabel.Name = "CloseLabel"
+	closeLabel.BackgroundTransparency = 1
+	closeLabel.Size = UDim2.fromScale(1, 1)
+	closeLabel.Font = Enum.Font.GothamBlack
+	closeLabel.Text = "X"
+	closeLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	closeLabel.TextSize = 18
+	closeLabel.ZIndex = 8
+	closeLabel.Parent = closeBtn
+
 	closeBtn.Activated:Connect(function()
 		if onCloseRequested then
 			onCloseRequested()
@@ -569,156 +626,121 @@ function LaptopWindow.mount()
 		end
 	end)
 
-	-- 2. Left Vertical Sidebar (Dark gray; empty at bottom, no duplicated balance)
-	local sidebar = Instance.new("Frame")
-	sidebar.Name = "Sidebar"
-	sidebar.BackgroundColor3 = Theme.Colors.SurfaceMuted
-	sidebar.BorderSizePixel = 0
-	sidebar.Position = UDim2.fromOffset(0, TITLEBAR_HEIGHT)
-	sidebar.Size = UDim2.new(0, SIDEBAR_WIDTH_DESKTOP, 1, -TITLEBAR_HEIGHT)
-	sidebar.ZIndex = 2
-	sidebar.Parent = win
+	-- 2. Top Centered 3-Tab Navigation Strip
+	local tabBar = Instance.new("Frame")
+	tabBar.Name = "TopNavTabs"
+	tabBar.BackgroundTransparency = 1
+	tabBar.Position = UDim2.fromOffset(0, HEADER_HEIGHT)
+	tabBar.Size = UDim2.new(1, 0, 0, TABS_BAND_HEIGHT)
+	tabBar.ZIndex = 5
+	tabBar.Parent = win
 
-	local sideBorder = Instance.new("Frame")
-	sideBorder.Name = "RightDivider"
-	sideBorder.BackgroundColor3 = Theme.Colors.Border
-	sideBorder.BorderSizePixel = 0
-	sideBorder.AnchorPoint = Vector2.new(1, 0)
-	sideBorder.Position = UDim2.fromScale(1, 0)
-	sideBorder.Size = UDim2.new(0, 1, 1, 0)
-	sideBorder.ZIndex = 3
-	sideBorder.Parent = sidebar
+	local tabRow = Instance.new("Frame")
+	tabRow.Name = "TabButtonsRow"
+	tabRow.BackgroundTransparency = 1
+	tabRow.AnchorPoint = Vector2.new(0.5, 0.5)
+	tabRow.Position = UDim2.fromScale(0.5, 0.5)
+	tabRow.Size = UDim2.fromOffset(720, 48)
+	tabRow.ZIndex = 5
+	tabRow.Parent = tabBar
 
-	local sidePad = Theme.addPadding(sidebar, 14, 10)
-	local _ = sidePad
+	local tabLayout = Instance.new("UIListLayout")
+	tabLayout.FillDirection = Enum.FillDirection.Horizontal
+	tabLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	tabLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	tabLayout.Padding = UDim.new(0, 14)
+	tabLayout.Parent = tabRow
 
-	local sideList = Instance.new("Frame")
-	sideList.Name = "NavList"
-	sideList.BackgroundTransparency = 1
-	sideList.Size = UDim2.new(1, 0, 1, 0)
-	sideList.Parent = sidebar
-
-	local sideLayout = Instance.new("UIListLayout")
-	sideLayout.FillDirection = Enum.FillDirection.Vertical
-	sideLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	sideLayout.Padding = UDim.new(0, 8)
-	sideLayout.Parent = sideList
-
-	for idx, item in NAV_ITEMS do
+	table.clear(tabHandles)
+	for idx, tabSpec in NAV_TABS do
 		local btn = Instance.new("TextButton")
-		btn.Name = `Tab_{item.id}`
+		btn.Name = `Tab_{tabSpec.id}`
 		btn.Text = ""
 		btn.AutoButtonColor = false
 		btn.BackgroundTransparency = 1
-		btn.Size = UDim2.new(1, 0, 0, 54)
+		btn.Size = UDim2.fromOffset(226, 48)
 		btn.LayoutOrder = idx
-		btn.ZIndex = 3
-		btn.Parent = sideList
+		btn.ZIndex = 5
+		btn.Parent = tabRow
 
 		local bgFrame = Instance.new("Frame")
 		bgFrame.Name = "Bg"
 		bgFrame.Size = UDim2.fromScale(1, 1)
-		bgFrame.BackgroundColor3 = if item.id == currentPage then Theme.Colors.Primary else Theme.Colors.SurfaceMuted
+		bgFrame.BackgroundColor3 = Color3.new(1, 1, 1)
 		bgFrame.BorderSizePixel = 0
-		bgFrame.ZIndex = 3
-		Theme.addCorner(bgFrame, Theme.Radii.Medium)
-		Theme.addPadding(bgFrame, 6, 12)
+		bgFrame.ZIndex = 5
+		Theme.addCorner(bgFrame, UDim.new(0, 10))
+		local tabStroke = Theme.addStroke(bgFrame, Color3.fromRGB(76, 98, 132), 1.4, 0.1)
 		bgFrame.Parent = btn
 
-		local iconSlot = Instance.new("Frame")
-		iconSlot.Name = "IconSlot"
-		iconSlot.BackgroundTransparency = 1
-		iconSlot.AnchorPoint = Vector2.new(0, 0.5)
-		iconSlot.Position = UDim2.new(0, 0, 0.5, 0)
-		iconSlot.Size = UDim2.fromOffset(30, 30)
-		iconSlot.ZIndex = 4
-		iconSlot.Parent = bgFrame
+		local bgGrad = Instance.new("UIGradient")
+		bgGrad.Rotation = 90
+		bgGrad.Parent = bgFrame
 
-		local ico = AutoIcons.create(item.iconKind, 30, Theme.Colors.TextPrimary)
-		ico.Size = UDim2.fromScale(1, 1)
-		ico.ZIndex = 4
-		ico.Parent = iconSlot
+		local ico = AutoIcons.create(tabSpec.iconKind, 28, tabSpec.accent)
+		ico.AnchorPoint = Vector2.new(0, 0.5)
+		ico.Position = UDim2.new(0, 14, 0.5, 0)
+		ico.ZIndex = 6
+		ico.Parent = bgFrame
 
-		local lbl = Instance.new("TextLabel")
-		lbl.Name = "Label"
-		lbl.BackgroundTransparency = 1
-		lbl.Position = UDim2.fromOffset(38, 0)
-		lbl.Size = UDim2.new(1, -58, 1, 0)
-		lbl.Text = item.title
-		lbl.TextColor3 = if item.id == currentPage then Theme.Colors.TextPrimary else Theme.Colors.TextSecondary
-		lbl.Font = Theme.Fonts.Bold
-		lbl.TextSize = 16
-		lbl.TextXAlignment = Enum.TextXAlignment.Left
-		lbl.TextTruncate = Enum.TextTruncate.AtEnd
-		lbl.ZIndex = 4
-		lbl.Parent = bgFrame
+		local tLbl = Instance.new("TextLabel")
+		tLbl.Name = "Title"
+		tLbl.BackgroundTransparency = 1
+		tLbl.Position = UDim2.fromOffset(50, 6)
+		tLbl.Size = UDim2.new(1, -58, 0, 20)
+		tLbl.Font = Enum.Font.GothamBlack
+		tLbl.Text = tabSpec.title
+		tLbl.TextSize = 14
+		tLbl.TextXAlignment = Enum.TextXAlignment.Left
+		tLbl.ZIndex = 6
+		tLbl.Parent = bgFrame
 
-		local badgeFrame = Instance.new("Frame")
-		badgeFrame.Name = "TabBadge"
-		badgeFrame.AnchorPoint = Vector2.new(1, 0.5)
-		badgeFrame.Position = UDim2.new(1, 0, 0.5, 0)
-		badgeFrame.AutomaticSize = Enum.AutomaticSize.X
-		badgeFrame.Size = UDim2.fromOffset(0, 22)
-		badgeFrame.BackgroundColor3 = Theme.Colors.SurfaceElevated
-		badgeFrame.BorderSizePixel = 0
-		badgeFrame.Visible = false
-		badgeFrame.ZIndex = 5
-		Theme.addCorner(badgeFrame, Theme.Radii.Pill)
-		Theme.addPadding(badgeFrame, 2, 7)
-		badgeFrame.Parent = bgFrame
+		local sLbl = Instance.new("TextLabel")
+		sLbl.Name = "SubTitle"
+		sLbl.BackgroundTransparency = 1
+		sLbl.Position = UDim2.fromOffset(50, 26)
+		sLbl.Size = UDim2.new(1, -58, 0, 15)
+		sLbl.Font = Theme.Fonts.SemiBold
+		sLbl.Text = tabSpec.sub
+		sLbl.TextSize = 11
+		sLbl.TextXAlignment = Enum.TextXAlignment.Left
+		sLbl.ZIndex = 6
+		sLbl.Parent = bgFrame
 
-		local badgeLbl = Instance.new("TextLabel")
-		badgeLbl.Name = "Text"
-		badgeLbl.BackgroundTransparency = 1
-		badgeLbl.AutomaticSize = Enum.AutomaticSize.X
-		badgeLbl.Size = UDim2.fromScale(0, 1)
-		badgeLbl.Text = ""
-		badgeLbl.TextColor3 = Theme.Colors.TextPrimary
-		badgeLbl.Font = Theme.Fonts.Bold
-		badgeLbl.TextSize = 12
-		badgeLbl.ZIndex = 5
-		badgeLbl.Parent = badgeFrame
-
-		btn.MouseEnter:Connect(function()
-			if currentPage ~= item.id then
-				bgFrame.BackgroundColor3 = Theme.Colors.SurfaceElevated
-			end
-		end)
-		btn.MouseLeave:Connect(function()
-			if currentPage ~= item.id then
-				bgFrame.BackgroundColor3 = Theme.Colors.SurfaceMuted
-			end
-		end)
-		btn.Activated:Connect(function()
-			LaptopWindow.setActivePage(item.id)
-		end)
-
-		sidebarItems[item.id] = {
+		local handle: TabButtonHandle = {
+			id = tabSpec.id,
 			button = btn,
 			bgFrame = bgFrame,
-			iconContainer = iconSlot,
-			label = lbl,
-			badgeFrame = badgeFrame,
-			badgeLabel = badgeLbl,
-			item = item,
+			bgGrad = bgGrad,
+			stroke = tabStroke,
+			titleLabel = tLbl,
+			subLabel = sLbl,
 		}
+		styleTabButton(handle, tabSpec.id == currentTab)
+		tabHandles[tabSpec.id] = handle
+
+		btn.Activated:Connect(function()
+			LaptopWindow.setActivePage(tabSpec.id)
+		end)
 	end
 
-	-- 3. Right Content Host
+	-- 3. Content Host
 	local host = Instance.new("Frame")
 	host.Name = "ContentHost"
 	host.BackgroundTransparency = 1
-	host.Position = UDim2.fromOffset(SIDEBAR_WIDTH_DESKTOP, TITLEBAR_HEIGHT)
-	host.Size = UDim2.new(1, -SIDEBAR_WIDTH_DESKTOP, 1, -TITLEBAR_HEIGHT)
+	host.Position = UDim2.fromOffset(0, TOP_TOTAL_HEIGHT)
+	host.Size = UDim2.new(1, 0, 1, -(TOP_TOTAL_HEIGHT + 8))
 	host.ClipsDescendants = true
+	host.ZIndex = 3
 	host.Parent = win
 
-	-- Inline Status / Error Banner inside ContentHost bottom
+	-- Inline Status / Error Banner
 	local banner = Instance.new("Frame")
 	banner.Name = "InlineErrorBanner"
 	banner.AnchorPoint = Vector2.new(0.5, 1)
-	banner.Position = UDim2.new(0.5, 0, 1, -10)
-	banner.Size = UDim2.new(1, -24, 0, 38)
+	banner.Position = UDim2.new(0.5, 0, 1, -8)
+	banner.Size = UDim2.new(1, -36, 0, 36)
 	banner.BackgroundColor3 = Theme.Colors.DangerBg
 	banner.BorderSizePixel = 0
 	banner.Visible = false
@@ -741,9 +763,9 @@ function LaptopWindow.mount()
 
 	local farDock = Instance.new("Frame")
 	farDock.Name = "FarActionBarDock"
-	farDock.AnchorPoint = Vector2.new(1, 1)
-	farDock.Position = UDim2.new(1, -14, 1, -10)
-	farDock.Size = UDim2.new(1, -(SIDEBAR_WIDTH_DESKTOP + 28), 0, 56)
+	farDock.AnchorPoint = Vector2.new(0.5, 1)
+	farDock.Position = UDim2.new(0.5, 0, 1, -8)
+	farDock.Size = UDim2.new(1, -32, 0, 54)
 	farDock.BackgroundTransparency = 1
 	farDock.ZIndex = 24
 	farDock.Visible = false
@@ -767,16 +789,24 @@ function LaptopWindow.mount()
 	surfaceGui = sGui
 	backdrop = bg
 	windowGroup = win
-	sizeConstraint = constraints
 	uiScale = scale
-	titleBarFrame = titleBar
-	sidebarFrame = sidebar
 	contentHost = host
 	farBarDock = farDock
 	farActionBar = sharedFarBar
-	balanceBadgeLabel = balLbl
 	statusBanner = banner
 	statusBannerLabel = bannerLbl
+
+	-- Register staged placeholders for the 2 upcoming tabs (to be built in subsequent steps)
+	createPlaceholderPage(
+		"Upgrade",
+		"РАЗДЕЛ «УЛУЧШЕНИЕ»",
+		"Эта страница находится в поэтапной переработке и будет добавлена на следующем этапе."
+	)
+	createPlaceholderPage(
+		"Inventory",
+		"РАЗДЕЛ «МОИ НОМЕРА»",
+		"Эта страница находится в поэтапной переработке и будет добавлена на следующем этапе."
+	)
 
 	if unbindViewport then
 		unbindViewport()
@@ -820,7 +850,7 @@ function LaptopWindow.isOnMonitor(): boolean
 	return onMonitorState
 end
 
---- Updates window balance badge, sidebar badges, shared FarActionBar, and all pages.
+--- Updates window balance/level header chips, FarActionBar, and registered pages.
 function LaptopWindow.render(
 	snapshot: ProfileSnapshot,
 	autoRollActive: boolean,
@@ -828,7 +858,6 @@ function LaptopWindow.render(
 	garageNumberText: string?,
 	isNearComputer: boolean?
 )
-	cachedBusy = isBusy
 	if garageNumberText ~= nil then
 		cachedGarageNumber = garageNumberText
 	end
@@ -836,44 +865,11 @@ function LaptopWindow.render(
 		cachedNearComputer = isNearComputer
 	end
 
-	if balanceBadgeLabel then
-		balanceBadgeLabel.Text = Theme.formatCurrency(snapshot.balance)
+	if balanceValueLabel then
+		balanceValueLabel.Text = Theme.formatCurrency(snapshot.balance)
 	end
-
-	local colVis = sidebarItems.Collection
-	if colVis then
-		colVis.badgeLabel.Text = tostring(#snapshot.plates)
-		colVis.badgeFrame.BackgroundColor3 = Theme.Colors.SurfaceElevated
-		colVis.badgeLabel.TextColor3 = Theme.Colors.TextPrimary
-		colVis.badgeFrame.Visible = #snapshot.plates > 0
-	end
-
-	local vaultVis = sidebarItems.Vault
-	if vaultVis then
-		local vaultCount = 0
-		if snapshot.basementCrates then
-			for _, crate in snapshot.basementCrates do
-				if crate and crate.plates then
-					vaultCount += #crate.plates
-				end
-			end
-		end
-		vaultVis.badgeLabel.Text = tostring(vaultCount)
-		vaultVis.badgeFrame.BackgroundColor3 = Theme.Colors.SurfaceElevated
-		vaultVis.badgeLabel.TextColor3 = Theme.Colors.TextPrimary
-		vaultVis.badgeFrame.Visible = vaultCount > 0
-	end
-
-	local upgVis = sidebarItems.Upgrades
-	if upgVis then
-		if computeHasAffordableUpgrade(snapshot) then
-			upgVis.badgeLabel.Text = "!"
-			upgVis.badgeFrame.BackgroundColor3 = Theme.Colors.AccentAmber
-			upgVis.badgeLabel.TextColor3 = Theme.Colors.TextDark
-			upgVis.badgeFrame.Visible = true
-		else
-			upgVis.badgeFrame.Visible = false
-		end
+	if levelChipLabel then
+		levelChipLabel.Text = `LVL {math.max(1, math.floor(snapshot.level or 1))}`
 	end
 
 	if farActionBar then
@@ -887,7 +883,7 @@ function LaptopWindow.render(
 	end
 end
 
---- Opens the Desktop UI either directly on the 3D `monitorScreen` or in ScreenGui fallback.
+--- Opens the Computer UI either directly on the 3D `monitorScreen` or in ScreenGui fallback.
 function LaptopWindow.open(garageNumberText: string?, monitorScreen: BasePart?)
 	if not screenGui then
 		LaptopWindow.mount()
@@ -914,7 +910,7 @@ function LaptopWindow.open(garageNumberText: string?, monitorScreen: BasePart?)
 	}):Play()
 end
 
---- Closes the Desktop UI and restores IdleMonitorGui if attached to a monitor.
+--- Closes the Computer UI and restores IdleMonitorGui if attached to a monitor.
 function LaptopWindow.close()
 	if not isVisibleState or not screenGui or not surfaceGui or not windowGroup then
 		return

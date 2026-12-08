@@ -2,8 +2,8 @@
 --[[
 	LaptopController: Orchestrates Garage PC discovery, ownership enforcement,
 	ProximityController near/far updates, teleport-to-desk action, safe open/close
-	lifecycle with character control restoration, and full client-server integration
-	across all 4 Laptop OS pages ("Выпуск", "Коллекция", "Прокачка и авто", "Отчёты").
+	lifecycle with character control restoration, and client-server integration
+	for the main Computer UI page ("Выбивание").
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -16,15 +16,8 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TypesFolder = Shared:WaitForChild("Types")
-local ConfigFolder = Shared:WaitForChild("Config")
-local PlatesFolder = Shared:WaitForChild("Plates")
 
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
-local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
-local PlateRarityConfig = require(ConfigFolder:WaitForChild("PlateRarityConfig") :: ModuleScript)
-local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
-local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
-local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
 
 local ControllersFolder = script.Parent
 local LaptopApi = require(ControllersFolder:WaitForChild("LaptopApi") :: ModuleScript)
@@ -36,23 +29,13 @@ local UIFolder = ControllersFolder.Parent:WaitForChild("UI")
 local Theme = require(UIFolder:WaitForChild("Theme") :: ModuleScript)
 local ViewsFolder = UIFolder:WaitForChild("Views")
 local HudView = require(ViewsFolder:WaitForChild("HudView") :: ModuleScript)
-local ComponentsFolder = UIFolder:WaitForChild("Components")
-local ConfirmModal = require(ComponentsFolder:WaitForChild("ConfirmModal") :: ModuleScript)
 
 local LaptopFolder = UIFolder:WaitForChild("Laptop")
 local LaptopWindow = require(LaptopFolder:WaitForChild("LaptopWindow") :: ModuleScript)
 local PagesFolder = LaptopFolder:WaitForChild("Pages")
-local CollectionPage = require(PagesFolder:WaitForChild("CollectionPage") :: ModuleScript)
-local LeaderboardPage = require(PagesFolder:WaitForChild("LeaderboardPage") :: ModuleScript)
 local RollPage = require(PagesFolder:WaitForChild("RollPage") :: ModuleScript)
-local StatsPage = require(PagesFolder:WaitForChild("StatsPage") :: ModuleScript)
-local UpgradesPage = require(PagesFolder:WaitForChild("UpgradesPage") :: ModuleScript)
-local VaultPage = require(PagesFolder:WaitForChild("VaultPage") :: ModuleScript)
 
 type ProfileSnapshot = GameTypes.ProfileSnapshot
-type PlateRecord = GameTypes.PlateRecord
-type UpgradeKind = GameTypes.UpgradeKind
-type SlotKind = GameTypes.SlotKind
 
 local LaptopController = {}
 
@@ -263,10 +246,6 @@ local function exitMonitorCamera()
 	end
 end
 
-local function isRareOrBetter(rarity: string): boolean
-	return PlateRarityConfig.isRareOrBetter(rarity)
-end
-
 local function getControlsObject(): any?
 	local playerScripts = localPlayer:FindFirstChild("PlayerScripts")
 	if not playerScripts then
@@ -367,18 +346,6 @@ local function runExclusiveAction(worker: () -> ())
 		actionLock = false
 		renderFromState()
 	end)
-end
-
-local function executeSellPlate(plate: PlateRecord, estimatedPrice: number)
-	local plateText = PlateFormatter.formatFull(plate.letters, plate.digits, plate.region)
-	local res = LaptopApi.sellPlate(plate.id)
-	if res.ok then
-		local paid = (res.creditedAmount or estimatedPrice) :: number
-		NotificationController.notifyPlateSold(plateText, paid)
-		LaptopWindow.showStatusMessage(`Номер {plateText} продан за +{Theme.formatCurrency(paid)}.`, false)
-	else
-		reportApiError(res.error)
-	end
 end
 
 --- Opens the Garage PC window directly to RollPage when triggered at the PC.
@@ -536,7 +503,7 @@ local function mountPages()
 			return
 		end
 		if not snap.unlocks.autoRoll or snap.upgrades.autoRoll < 1 then
-			LaptopWindow.setActivePage("Upgrades")
+			LaptopWindow.setActivePage("Upgrade")
 			renderFromState()
 			return
 		end
@@ -604,7 +571,7 @@ local function mountPages()
 			end)
 		end,
 		onOpenUpgrades = function()
-			LaptopWindow.setActivePage("Upgrades")
+			LaptopWindow.setActivePage("Upgrade")
 			renderFromState()
 		end,
 		onToggleAutoRoll = function(nextEnabled: boolean)
@@ -616,210 +583,6 @@ local function mountPages()
 			end)
 		end,
 	})
-
-	local collectionScroll = LaptopWindow.registerPage("Collection", CollectionPage.render)
-	CollectionPage.mount(collectionScroll, {
-		onNavigateToRoll = function()
-			LaptopWindow.setActivePage("Roll")
-			renderFromState()
-		end,
-		onRequestSellEstimate = function(plateId: string)
-			task.spawn(function()
-				local res = LaptopApi.getSellEstimate(plateId)
-				if res.ok then
-					CollectionPage.setServerSellEstimate({
-						plateId = plateId,
-						sellPrice = res.sellPrice :: number?,
-						canSell = res.canSell == true,
-						blockReason = res.blockReason :: string?,
-					})
-				end
-			end)
-		end,
-		onRequestSellPlate = function(plate: PlateRecord, estimatedPrice: number)
-			if not plate.placement or plate.placement.kind ~= "Rack" then
-				reportApiError("PlateMustBeOnRack")
-				return
-			end
-
-			if not isRareOrBetter(plate.rarity) then
-				runExclusiveAction(function()
-					executeSellPlate(plate, estimatedPrice)
-				end)
-				return
-			end
-
-			local plateText = PlateFormatter.formatFull(plate.letters, plate.digits, plate.region)
-			local raritySpec = EconomyConfig.RARITIES[plate.rarity]
-			local rarityName = if raritySpec then raritySpec.displayName else plate.rarity
-
-			ConfirmModal.show({
-				title = "Подтверждение продажи номера",
-				message = `Вы уверены, что хотите продать номер ({rarityName})? Это действие необратимо.`,
-				highlightText = `{plateText}  |  +{Theme.formatCurrency(estimatedPrice)}`,
-				confirmText = `Продать за {Theme.formatCurrency(estimatedPrice)}`,
-				confirmColor = Theme.Colors.Danger,
-				onConfirm = function()
-					executeSellPlate(plate, estimatedPrice)
-					renderFromState()
-				end,
-			})
-		end,
-		onPlacePlate = function(plateId: string, slotKind: SlotKind)
-			runExclusiveAction(function()
-				local slotIndex: number? = nil
-				if slotKind == "Wall" then
-					local snap = StateController.getSnapshot()
-					if snap then
-						local unlockedWallSlots = UpgradeConfig.getUnlockedWallSlots(snap)
-						for i = 1, unlockedWallSlots do
-							if snap.wallPlacements[tostring(i)] == nil then
-								slotIndex = i
-								break
-							end
-						end
-					end
-					if not slotIndex then
-						reportApiError("NoFreeWallSlot")
-						return
-					end
-				end
-
-				local res = LaptopApi.placePlate(plateId, slotKind, slotIndex)
-				if res.ok then
-					local slotName = if slotKind == "Wall" then "стену" else "стеллаж"
-					LaptopWindow.showStatusMessage(`Номер размещён на {slotName} (№{res.slotIndex or "?"}).`, false)
-				else
-					reportApiError(res.error)
-				end
-			end)
-		end,
-		onMovePlate = function(plateId: string, targetKind: SlotKind)
-			runExclusiveAction(function()
-				local res = LaptopApi.movePlate(plateId, targetKind, nil)
-				if res.ok then
-					local slotName = if targetKind == "Wall" then "стену" else "стеллаж"
-					LaptopWindow.showStatusMessage(`Номер перемещён на {slotName} (№{res.slotIndex or "?"}).`, false)
-				else
-					reportApiError(res.error)
-				end
-			end)
-		end,
-		onRemoveFromGarage = function(plateId: string)
-			runExclusiveAction(function()
-				local res = LaptopApi.removePlateFromGarage(plateId)
-				if res.ok then
-					if typeof(res.storedCrateIndex) == "number" then
-						LaptopWindow.showStatusMessage(
-							`Номер убран в ящик №{res.storedCrateIndex} (вкладка «Коллекция»).`,
-							false
-						)
-					else
-						local snap = StateController.getSnapshot()
-						local hasCrates = snap ~= nil and UpgradeConfig.getUnlockedCrateCount(snap) > 0
-						LaptopWindow.showStatusMessage(
-							if hasCrates
-								then "Все ящики заполнены — номер убран на склад (вниз списка)."
-								else "Номер убран со стенда на склад.",
-							false
-						)
-					end
-				else
-					reportApiError(res.error)
-				end
-			end)
-		end,
-	})
-
-	local vaultScroll = LaptopWindow.registerPage("Vault", VaultPage.render)
-	VaultPage.mount(vaultScroll, {
-		onReturnToRack = function(crateIndex: number, plateId: string)
-			runExclusiveAction(function()
-				local res = LaptopApi.returnPlateFromCrateToRack(crateIndex, plateId)
-				if res.ok then
-					LaptopWindow.showStatusMessage(
-						`Номер возвращён на стеллаж (слот №{res.slotIndex or "?"}).`,
-						false
-					)
-				else
-					reportApiError(res.error)
-				end
-			end)
-		end,
-	})
-
-	local upgradesScroll = LaptopWindow.registerPage("Upgrades", UpgradesPage.render)
-	UpgradesPage.mount(upgradesScroll, {
-		onPurchaseUpgrade = function(upgradeId: UpgradeKind)
-			runExclusiveAction(function()
-				local res = LaptopApi.purchaseUpgrade(upgradeId)
-				if res.ok then
-					NotificationController.notifyUpgradePurchased(upgradeId, (res.newLevel or 1) :: number)
-				else
-					reportApiError(res.error)
-				end
-			end)
-		end,
-		onToggleAutoRoll = function(nextEnabled: boolean)
-			runExclusiveAction(function()
-				local res = LaptopApi.setAutoRollEnabled(nextEnabled)
-				if not res.ok then
-					reportApiError(res.error)
-				end
-			end)
-		end,
-		onToggleAutoSell = function(nextEnabled: boolean)
-			runExclusiveAction(function()
-				local res = LaptopApi.updateAutomationSettings({ autoSellEnabled = nextEnabled })
-				if res.ok then
-					LaptopWindow.showStatusMessage(
-						if nextEnabled then "Автопродажа включена." else "Автопродажа выключена.",
-						false
-					)
-				else
-					reportApiError(res.error)
-				end
-			end)
-		end,
-		onUpdateAutoSellRarities = function(raritiesMap: { [string]: boolean })
-			runExclusiveAction(function()
-				local res = LaptopApi.updateAutomationSettings({ autoSellRarities = raritiesMap })
-				if res.ok then
-					LaptopWindow.showStatusMessage("Фильтр автопродажи обновлён.", false)
-				else
-					reportApiError(res.error)
-				end
-			end)
-		end,
-		onUseShopItem = function(itemId: string)
-			runExclusiveAction(function()
-				local res = LaptopApi.useShopItem(itemId)
-				if res.ok then
-					NotificationController.notifyShopUsed(res)
-					if res.kind == "Ticket" then
-						LaptopWindow.showStatusMessage("Билет открыт! Номер размещён на стеллаже.", false)
-					else
-						LaptopWindow.showStatusMessage("Чайный бафф активирован.", false)
-					end
-				else
-					reportApiError(res.error)
-				end
-			end)
-		end,
-	})
-
-	local leaderboardScroll = LaptopWindow.registerPage("Leaderboard", LeaderboardPage.render)
-	LeaderboardPage.mount(leaderboardScroll, {
-		onFetchLeaderboard = function(scope, category)
-			task.spawn(function()
-				local res = LaptopApi.getLeaderboard(scope, category)
-				LeaderboardPage.setLeaderboardData(res :: any)
-			end)
-		end,
-	})
-
-	local statsScroll = LaptopWindow.registerPage("Stats", StatsPage.render)
-	StatsPage.mount(statsScroll)
 end
 
 --- Initializes Laptop UI views, state subscriptions, proximity updates, and garage computer prompts.
@@ -832,8 +595,14 @@ function LaptopController.init()
 	mountPages()
 
 	HudView.setOnQuickAction(function(actionId: string)
-		if actionId == "Roll" or actionId == "Upgrades" or actionId == "Collection" or actionId == "Leaderboard" or actionId == "Stats" then
+		if actionId == "Roll" or actionId == "Upgrade" or actionId == "Inventory" then
 			LaptopController.openToPage(actionId :: LaptopWindow.PageId)
+		elseif actionId == "Upgrades" then
+			LaptopController.openToPage("Upgrade")
+		elseif actionId == "Collection" then
+			LaptopController.openToPage("Inventory")
+		elseif actionId == "Leaderboard" or actionId == "Stats" then
+			LaptopController.openToPage("Roll")
 		end
 	end)
 
