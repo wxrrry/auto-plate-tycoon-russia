@@ -60,6 +60,16 @@ local function hasInfiniteMoney(player: Player): boolean
 	return INFINITE_MONEY_USERNAMES[string.lower(player.Name)] == true
 end
 
+local playerStore: ProfileStoreInstance? = nil
+local profiles: { [Player]: ProfileObject } = {}
+local loadStates: { [number]: LoadState } = {}
+local activeMutations: { [number]: boolean } = {}
+local unloadingEmitted: { [number]: boolean } = {}
+local pendingSaveTasks: { [number]: thread } = {}
+local lastSaveClock: { [number]: number } = {}
+
+local SAVE_DEBOUNCE_SECONDS = 15
+
 local function cancelPendingSave(userId: number)
 	local pending = pendingSaveTasks[userId]
 	if pending then
@@ -98,16 +108,6 @@ local function scheduleDebouncedSave(player: Player)
 		end
 	end)
 end
-
-local playerStore: ProfileStoreInstance? = nil
-local profiles: { [Player]: ProfileObject } = {}
-local loadStates: { [number]: LoadState } = {}
-local activeMutations: { [number]: boolean } = {}
-local unloadingEmitted: { [number]: boolean } = {}
-local pendingSaveTasks: { [number]: thread } = {}
-local lastSaveClock: { [number]: number } = {}
-
-local SAVE_DEBOUNCE_SECONDS = 15
 
 local loadedListeners: { (player: Player, snapshot: PlayerProfile) -> () } = {}
 local changedListeners: { (player: Player, snapshot: PlayerProfile) -> () } = {}
