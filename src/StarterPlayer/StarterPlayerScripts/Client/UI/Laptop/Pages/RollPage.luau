@@ -95,7 +95,15 @@ local heroPlateHandle: GostPlateHandle? = nil
 local heroShowcaseImg: ImageLabel? = nil
 local heroShowcaseTint: Frame? = nil
 local heroShowcaseStroke: UIStroke? = nil
+local heroBurstCore: Frame? = nil
+local heroBurstRays: { Frame } = {}
+local heroBurstStars: { ImageLabel } = {}
 local heroRarityImg: ImageLabel? = nil
+local heroRibbonFill: Frame? = nil
+local heroRibbonFillGrad: UIGradient? = nil
+local heroRibbonFillStroke: UIStroke? = nil
+local heroRibbonStarL: ImageLabel? = nil
+local heroRibbonStarR: ImageLabel? = nil
 local heroRarityText: TextLabel? = nil
 local heroRarityShadow: TextLabel? = nil
 
@@ -148,15 +156,29 @@ local function updateHeroShowcase(letters: string, digits: string, region: strin
 	end
 
 	if heroShowcaseImg and heroShowcaseTint then
-		if rarityId == "Legendary" then
+		local isLeg = rarityId == "Legendary"
+		if isLeg then
 			heroShowcaseImg.ImageColor3 = Color3.new(1, 1, 1)
 			heroShowcaseImg.ImageTransparency = 0
 			heroShowcaseTint.BackgroundTransparency = 1
 		else
-			heroShowcaseImg.ImageColor3 = Color3.fromRGB(215, 224, 238)
-			heroShowcaseImg.ImageTransparency = 0.28
+			heroShowcaseImg.ImageColor3 = Color3.fromRGB(28, 36, 54)
+			heroShowcaseImg.ImageTransparency = 0.12
 			heroShowcaseTint.BackgroundColor3 = rColor
-			heroShowcaseTint.BackgroundTransparency = 0.42
+			heroShowcaseTint.BackgroundTransparency = 0.62
+		end
+		if heroBurstCore then
+			heroBurstCore.Visible = not isLeg
+			heroBurstCore.BackgroundColor3 = rColor
+		end
+		for _, ray in heroBurstRays do
+			ray.Visible = not isLeg
+			ray.BackgroundColor3 = rColor
+		end
+		local starTint = rColor:Lerp(Color3.new(1, 1, 1), 0.48)
+		for _, st in heroBurstStars do
+			st.Visible = not isLeg
+			st.ImageColor3 = starTint
 		end
 	end
 	if heroShowcaseStroke then
@@ -165,7 +187,37 @@ local function updateHeroShowcase(letters: string, digits: string, region: strin
 
 	if heroRarityImg then
 		local info = RARITY_BANNER_INFO[rarityId] or RARITY_BANNER_INFO.Legendary
-		heroRarityImg.ImageColor3 = Color3.new(1, 1, 1)
+		local isLeg = rarityId == "Legendary"
+		if isLeg then
+			heroRarityImg.ImageTransparency = 0
+			heroRarityImg.ImageColor3 = Color3.new(1, 1, 1)
+			if heroRibbonFill then
+				heroRibbonFill.Visible = false
+			end
+			if heroRibbonStarL then
+				heroRibbonStarL.ImageColor3 = Color3.new(1, 1, 1)
+			end
+			if heroRibbonStarR then
+				heroRibbonStarR.ImageColor3 = Color3.new(1, 1, 1)
+			end
+		else
+			heroRarityImg.ImageTransparency = 1
+			if heroRibbonFill and heroRibbonFillGrad and heroRibbonFillStroke then
+				heroRibbonFill.Visible = true
+				heroRibbonFillGrad.Color = ColorSequence.new(
+					rColor:Lerp(Color3.new(1, 1, 1), 0.24),
+					rColor:Lerp(Color3.new(0, 0, 0), 0.36)
+				)
+				heroRibbonFillStroke.Color = rColor:Lerp(Color3.new(1, 1, 1), 0.55)
+			end
+			local stCol = rColor:Lerp(Color3.new(1, 1, 1), 0.55)
+			if heroRibbonStarL then
+				heroRibbonStarL.ImageColor3 = stCol
+			end
+			if heroRibbonStarR then
+				heroRibbonStarR.ImageColor3 = stCol
+			end
+		end
 		LaptopAssets.setShadowedText(heroRarityText, heroRarityShadow, info.label)
 	end
 end
@@ -499,6 +551,7 @@ function RollPage.mount(parentFrame: ScrollingFrame, cb: RollCallbacks)
 	local showcase = Instance.new("ImageLabel")
 	showcase.Name = "HeroShowcaseBackdrop"
 	showcase.BackgroundTransparency = 1
+	showcase.ClipsDescendants = true
 	showcase.Position = UDim2.fromOffset(0, 0)
 	showcase.Size = UDim2.fromOffset(508, 214)
 	showcase.Image = LaptopAssets.IMAGES.showcase_bg
@@ -514,6 +567,7 @@ function RollPage.mount(parentFrame: ScrollingFrame, cb: RollCallbacks)
 	showcaseTint.BackgroundColor3 = COLOR_GOLD
 	showcaseTint.BackgroundTransparency = 1
 	showcaseTint.BorderSizePixel = 0
+	showcaseTint.ClipsDescendants = true
 	showcaseTint.ZIndex = 6
 	showcaseTint.Parent = showcase
 	Theme.addCorner(showcaseTint, UDim.new(0, 12))
@@ -535,6 +589,75 @@ function RollPage.mount(parentFrame: ScrollingFrame, cb: RollCallbacks)
 	scStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	scStroke.Parent = showcaseTint
 	heroShowcaseStroke = scStroke
+
+	-- Procedural model-style sunburst rays + sparkle stars behind Hero plate for any rarity
+	table.clear(heroBurstRays)
+	table.clear(heroBurstStars)
+
+	local burstCore = Instance.new("Frame")
+	burstCore.Name = "BurstCoreGlow"
+	burstCore.AnchorPoint = Vector2.new(0.5, 0.5)
+	burstCore.Position = UDim2.fromScale(0.5, 0.46)
+	burstCore.Size = UDim2.fromOffset(310, 160)
+	burstCore.BackgroundColor3 = COLOR_GOLD
+	burstCore.BackgroundTransparency = 0.56
+	burstCore.BorderSizePixel = 0
+	burstCore.Visible = false
+	burstCore.ZIndex = 6
+	burstCore.Parent = showcaseTint
+	Theme.addCorner(burstCore, UDim.new(1, 0))
+	heroBurstCore = burstCore
+
+	for rIdx = 1, 8 do
+		local ray = Instance.new("Frame")
+		ray.Name = `SunburstRay_{rIdx}`
+		ray.AnchorPoint = Vector2.new(0.5, 0.5)
+		ray.Position = UDim2.fromScale(0.5, 0.46)
+		ray.Size = UDim2.fromOffset(560, 26)
+		ray.Rotation = (rIdx - 1) * 22.5
+		ray.BackgroundColor3 = COLOR_GOLD
+		ray.BackgroundTransparency = 0.52
+		ray.BorderSizePixel = 0
+		ray.Visible = false
+		ray.ZIndex = 6
+		ray.Parent = showcaseTint
+		Theme.addCorner(ray, UDim.new(1, 0))
+
+		local rGrad = Instance.new("UIGradient")
+		rGrad.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.96),
+			NumberSequenceKeypoint.new(0.5, 0.0),
+			NumberSequenceKeypoint.new(1, 0.96),
+		})
+		rGrad.Parent = ray
+		table.insert(heroBurstRays, ray)
+	end
+
+	local sparkCoords = {
+		{ x = 0.12, y = 0.22, s = 15 },
+		{ x = 0.88, y = 0.20, s = 14 },
+		{ x = 0.10, y = 0.72, s = 12 },
+		{ x = 0.90, y = 0.70, s = 16 },
+		{ x = 0.24, y = 0.14, s = 10 },
+		{ x = 0.78, y = 0.12, s = 11 },
+		{ x = 0.20, y = 0.82, s = 11 },
+		{ x = 0.82, y = 0.84, s = 12 },
+	}
+	for sIdx, sp in sparkCoords do
+		local st = Instance.new("ImageLabel")
+		st.Name = `BurstSparkle_{sIdx}`
+		st.BackgroundTransparency = 1
+		st.AnchorPoint = Vector2.new(0.5, 0.5)
+		st.Position = UDim2.fromScale(sp.x, sp.y)
+		st.Size = UDim2.fromOffset(sp.s, sp.s)
+		st.Image = LaptopAssets.IMAGES.icon_star
+		st.ImageColor3 = COLOR_GOLD
+		st.ScaleType = Enum.ScaleType.Fit
+		st.Visible = false
+		st.ZIndex = 7
+		st.Parent = showcaseTint
+		table.insert(heroBurstStars, st)
+	end
 
 	local heroPlate = GostPlateWidget.create({
 		width = 358,
@@ -567,6 +690,32 @@ function RollPage.mount(parentFrame: ScrollingFrame, cb: RollCallbacks)
 	ribbonImg.Parent = centerCol
 	heroRarityImg = ribbonImg
 
+	local ribFill = Instance.new("Frame")
+	ribFill.Name = "RibbonColorFill"
+	ribFill.Position = UDim2.fromOffset(4, 6)
+	ribFill.Size = UDim2.new(1, -8, 1, -12)
+	ribFill.BackgroundColor3 = Color3.new(1, 1, 1)
+	ribFill.BorderSizePixel = 0
+	ribFill.Visible = false
+	ribFill.ZIndex = 12
+	ribFill.Parent = ribbonImg
+	Theme.addCorner(ribFill, UDim.new(0.5, 0))
+	heroRibbonFill = ribFill
+
+	local rfGrad = Instance.new("UIGradient")
+	rfGrad.Rotation = 90
+	rfGrad.Color = ColorSequence.new(COLOR_GOLD, COLOR_GOLD)
+	rfGrad.Parent = ribFill
+	heroRibbonFillGrad = rfGrad
+
+	local rfStroke = Instance.new("UIStroke")
+	rfStroke.Color = Color3.new(1, 1, 1)
+	rfStroke.Thickness = 1.8
+	rfStroke.Transparency = 0.12
+	rfStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	rfStroke.Parent = ribFill
+	heroRibbonFillStroke = rfStroke
+
 	local starL = Instance.new("ImageLabel")
 	starL.BackgroundTransparency = 1
 	starL.AnchorPoint = Vector2.new(0, 0.5)
@@ -576,6 +725,7 @@ function RollPage.mount(parentFrame: ScrollingFrame, cb: RollCallbacks)
 	starL.ScaleType = Enum.ScaleType.Fit
 	starL.ZIndex = 13
 	starL.Parent = ribbonImg
+	heroRibbonStarL = starL
 
 	local starR = Instance.new("ImageLabel")
 	starR.BackgroundTransparency = 1
@@ -586,6 +736,7 @@ function RollPage.mount(parentFrame: ScrollingFrame, cb: RollCallbacks)
 	starR.ScaleType = Enum.ScaleType.Fit
 	starR.ZIndex = 13
 	starR.Parent = ribbonImg
+	heroRibbonStarR = starR
 
 	local rMain, rSh = LaptopAssets.createShadowedText(ribbonImg, "RarityText", {
 		pos = UDim2.fromOffset(38, 0),
