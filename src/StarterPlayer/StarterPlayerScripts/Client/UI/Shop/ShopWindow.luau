@@ -1,4 +1,5 @@
 --!strict
+local art=require(script.Parent.Parent:WaitForChild("ReferenceArt") :: ModuleScript)
 --[[
 	ShopWindow: Interactive UI for the Tea Shop ("Чайная лавка") near the KPP barrier.
 	- Tab "Market" ("Прилавок"): server-shared randomized assortment, live 2h 13m restock
@@ -215,8 +216,9 @@ local function buildMarketCard(offer: GameTypes.ShopOffer, spec: ShopConfig.Shop
 
 	local titleLbl = Instance.new("TextLabel")
 	titleLbl.BackgroundTransparency = 1
-	titleLbl.Position = UDim2.fromOffset(0, 26)
-	titleLbl.Size = UDim2.new(1, 0, 0, 20)
+	art(card,if spec.kind=="Ticket" then 7 else 9,0,24,33,23,4)
+	titleLbl.Position = UDim2.fromOffset(38, 26)
+	titleLbl.Size = UDim2.new(1, -38, 0, 20)
 	titleLbl.Font = Theme.Fonts.Bold
 	titleLbl.Text = spec.title
 	titleLbl.TextColor3 = Theme.Colors.TextPrimary
@@ -316,8 +318,9 @@ local function buildInventoryCard(itemId: string, count: number, spec: ShopConfi
 
 	local titleLbl = Instance.new("TextLabel")
 	titleLbl.BackgroundTransparency = 1
-	titleLbl.Position = UDim2.fromOffset(0, 26)
-	titleLbl.Size = UDim2.new(1, 0, 0, 20)
+	art(card,if spec.kind=="Ticket" then 7 else 9,0,24,33,23,4)
+	titleLbl.Position = UDim2.fromOffset(38, 26)
+	titleLbl.Size = UDim2.new(1, -38, 0, 20)
 	titleLbl.Font = Theme.Fonts.Bold
 	titleLbl.Text = spec.title
 	titleLbl.TextColor3 = Theme.Colors.TextPrimary
@@ -544,6 +547,7 @@ function ShopWindow.mount(cbs: ShopCallbacks)
 	sIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 	sIcon.Position = UDim2.fromScale(0.5, 0.5)
 	sIcon.Parent = iconBadge
+	sIcon.Visible=art(iconBadge,6,0,0,32,32,4)==nil
 
 	local titleLbl = Instance.new("TextLabel")
 	titleLbl.BackgroundTransparency = 1

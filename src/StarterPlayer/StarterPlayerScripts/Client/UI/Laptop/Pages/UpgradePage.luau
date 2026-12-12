@@ -123,6 +123,7 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 	scroll.Parent = listPanel
 
 	local art=require(script.Parent.Parent.Parent:WaitForChild("ReferenceArt") :: ModuleScript)
+	art(listHeader,37,11,4,30,30,9)
 	local listLayout = Instance.new("UIGridLayout")
 	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	listLayout.CellSize=UDim2.fromOffset(216,189)
@@ -144,9 +145,8 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 		card.ZIndex = 7
 		LaptopAssets.applySlice(card, "status_pill_9s", 0.75)
 		card.Parent = scroll
-		local illustration=({14,21,11,16,12,22,9,10,15})[idx]
-		local pic=art(card,illustration,5,28,206,64,8)
-		if pic then pic.ScaleType=Enum.ScaleType.Crop end
+		local illustration=({14,21,11,16,12,22,9,10,15})[idx] or 13
+		art(card,illustration,5,28,206,64,8)
 		Theme.addCorner(card,Theme.Radii.Medium)
 		Theme.addStroke(card,Theme.Colors.BorderLight,1,.12)
 
@@ -243,6 +243,7 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 	autoHeader.ZIndex = 6
 	LaptopAssets.applySlice(autoHeader, "panel_header_9s", 0.72)
 	autoHeader.Parent = autoPanel
+	art(autoHeader,38,10,5,30,29,9)
 
 	LaptopAssets.createShadowedText(autoHeader, "Title", {
 		font = Enum.Font.GothamBlack,
@@ -464,16 +465,16 @@ function UpgradePage.render(
 
 			if info.isMaxLevel then
 				LaptopAssets.applySlice(handle.buyBtn, "tab_inactive_9s", 0.58)
-				handle.buyBtn.ImageTransparency = 0.25
+				handle.buyBtn.BackgroundTransparency = 0.25
 				LaptopAssets.setShadowedText(handle.buyBtnLabel, handle.buyBtnShadow, "МАКС. УРОВЕНЬ", Color3.fromRGB(203, 213, 225))
 			elseif not info.isUnlocked then
 				LaptopAssets.applySlice(handle.buyBtn, "tab_inactive_9s", 0.58)
-				handle.buyBtn.ImageTransparency = 0.35
+				handle.buyBtn.BackgroundTransparency = 0.35
 				LaptopAssets.setShadowedText(handle.buyBtnLabel, handle.buyBtnShadow, "НУЖЕН ПОДВАЛ", Color3.fromRGB(203, 213, 225))
 			elseif info.nextCost then
 				local canAfford = cachedNearComputer and snapshot.balance >= info.nextCost and not isBusy
 				LaptopAssets.applySlice(handle.buyBtn, if canAfford then "btn_green_9s" else "tab_inactive_9s", 0.58)
-				handle.buyBtn.ImageTransparency = if canAfford then 0 else 0.15
+				handle.buyBtn.BackgroundTransparency = if canAfford then 0 else 0.15
 				LaptopAssets.setShadowedText(
 					handle.buyBtnLabel,
 					handle.buyBtnShadow,
@@ -491,15 +492,15 @@ function UpgradePage.render(
 		local isSelected = (count == selected)
 		if isSelected then
 			LaptopAssets.applySlice(entry.btn, "tab_active_9s", 0.55)
-			entry.btn.ImageTransparency = 0
+			entry.btn.BackgroundTransparency = 0
 			entry.label.TextColor3 = Color3.fromRGB(255, 255, 255)
 		elseif unlocked then
 			LaptopAssets.applySlice(entry.btn, "tab_inactive_9s", 0.55)
-			entry.btn.ImageTransparency = 0
+			entry.btn.BackgroundTransparency = 0
 			entry.label.TextColor3 = Color3.fromRGB(226, 234, 244)
 		else
 			LaptopAssets.applySlice(entry.btn, "tab_inactive_9s", 0.55)
-			entry.btn.ImageTransparency = 0.55
+			entry.btn.BackgroundTransparency = 0.55
 			entry.label.TextColor3 = Color3.fromRGB(100, 116, 139)
 		end
 	end
@@ -508,19 +509,19 @@ function UpgradePage.render(
 		if not cachedAutoRollUnlocked then
 			autoRollStatusLbl.Text = "Автокрутка: нужен Ур. 1"
 			LaptopAssets.applySlice(autoRollBtn, "tab_inactive_9s", 0.65)
-			autoRollBtn.ImageTransparency = 0.4
+			autoRollBtn.BackgroundTransparency = 0.4
 			LaptopAssets.setShadowedText(autoRollBtnLbl, autoRollBtnSh, "ЗАБЛОКИРОВАНО")
 		elseif autoRollActive then
 			autoRollStatusLbl.Text = "Автокрутка: работает"
 			autoRollStatusLbl.TextColor3 = COLOR_EMERALD
 			LaptopAssets.applySlice(autoRollBtn, "btn_green_9s", 0.65)
-			autoRollBtn.ImageTransparency = 0
+			autoRollBtn.BackgroundTransparency = 0
 			LaptopAssets.setShadowedText(autoRollBtnLbl, autoRollBtnSh, "АВТОКРУТКА: ВКЛ")
 		else
 			autoRollStatusLbl.Text = "Автокрутка: на паузе"
 			autoRollStatusLbl.TextColor3 = COLOR_GOLD
 			LaptopAssets.applySlice(autoRollBtn, "btn_gold_9s", 0.65)
-			autoRollBtn.ImageTransparency = 0
+			autoRollBtn.BackgroundTransparency = 0
 			LaptopAssets.setShadowedText(autoRollBtnLbl, autoRollBtnSh, "ВКЛЮЧИТЬ АВТОКРУТКУ")
 		end
 	end
@@ -529,19 +530,19 @@ function UpgradePage.render(
 		if not cachedAutoSellUnlocked then
 			autoSellStatusLbl.Text = "Автопродажа: нужен Ур. 1"
 			LaptopAssets.applySlice(autoSellBtn, "tab_inactive_9s", 0.65)
-			autoSellBtn.ImageTransparency = 0.4
+			autoSellBtn.BackgroundTransparency = 0.4
 			LaptopAssets.setShadowedText(autoSellBtnLbl, autoSellBtnSh, "ЗАБЛОКИРОВАНО")
 		elseif cachedAutoSellEnabled then
 			autoSellStatusLbl.Text = "Автопродажа: активна (Эпик+ защищён)"
 			autoSellStatusLbl.TextColor3 = COLOR_EMERALD
 			LaptopAssets.applySlice(autoSellBtn, "btn_green_9s", 0.65)
-			autoSellBtn.ImageTransparency = 0
+			autoSellBtn.BackgroundTransparency = 0
 			LaptopAssets.setShadowedText(autoSellBtnLbl, autoSellBtnSh, "АВТОПРОДАЖА: ВКЛ")
 		else
 			autoSellStatusLbl.Text = "Автопродажа: отключена"
 			autoSellStatusLbl.TextColor3 = Color3.fromRGB(203, 213, 225)
 			LaptopAssets.applySlice(autoSellBtn, "btn_blue_9s", 0.65)
-			autoSellBtn.ImageTransparency = 0
+			autoSellBtn.BackgroundTransparency = 0
 			LaptopAssets.setShadowedText(autoSellBtnLbl, autoSellBtnSh, "АВТОПРОДАЖА: ВЫКЛ")
 		end
 	end

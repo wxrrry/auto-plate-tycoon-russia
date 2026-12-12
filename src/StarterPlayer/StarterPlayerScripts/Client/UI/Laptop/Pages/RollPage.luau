@@ -1,38 +1,27 @@
 --!strict
---[[
-	RollPage: PNG + 9-slice Russian License Plate Roll UI matching reference layout:
-	- Left Panel ("ШАНСЫ ВЫБИВАНИЯ"): 5 rarity tiers with glowing arrow indicators and
-	  mini GOST license plates, plus live "Коллекция номеров: X/Y" footer.
-	- Center Column: Golden sunburst Hero Showcase with tilted GOST plate + star rarity
-	  ribbon, horizontal case-opening roulette track with golden center pointer,
-	  3 glossy 3D action buttons ([КРУТИТЬ 1X], [КРУТИТЬ NX], [БЫСТРЫЙ РОЛЛ]).
-	- Right Panel ("УЛУЧШЕНИЯ И КРАФТ"): Prestige craft preview, dynamic upgrade cost
-	  readout from EconomyConfig, and glowing [УЛУЧШИТЬ НОМЕР] button with upward arrow.
-]]
-
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TypesFolder = Shared:WaitForChild("Types")
 local ConfigFolder = Shared:WaitForChild("Config")
-local PlatesFolder = Shared:WaitForChild("Plates")
 
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local LevelConfig = require(ConfigFolder:WaitForChild("LevelConfig") :: ModuleScript)
-local PlateConfig = require(ConfigFolder:WaitForChild("PlateConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
 local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
-local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
 
 local UIFolder = script.Parent.Parent.Parent
 local Theme = require(UIFolder:WaitForChild("Theme") :: ModuleScript)
 local ComponentsFolder = UIFolder:WaitForChild("Components")
 local GostPlateWidget = require(ComponentsFolder:WaitForChild("GostPlateWidget") :: ModuleScript)
-local LaptopAssets = require(script.Parent.Parent:WaitForChild("LaptopAssets") :: ModuleScript)
-
+local K=require(UIFolder.Views.DashboardKit)
+local art=require(UIFolder.ReferenceArt)
+local audio=require(UIFolder.Parent.Controllers.AudioController)
+local window=require(script.Parent.Parent.LaptopWindow)
+local widgets=require(ComponentsFolder.UiWidgets)
 type ProfileSnapshot = GameTypes.ProfileSnapshot
 type PlateRecord = GameTypes.PlateRecord
 type GostPlateHandle = GostPlateWidget.GostPlateHandle
@@ -45,13 +34,6 @@ export type RollCallbacks = {
 	onToggleAutoSell: ((nextEnabled: boolean) -> ())?,
 	onUseShopItem: ((itemId: string) -> ())?,
 }
-
-local COLOR_GOLD = Color3.fromRGB(251, 191, 36)
-local COLOR_PURPLE = Color3.fromRGB(168, 85, 247)
-local COLOR_BLUE = Color3.fromRGB(56, 189, 248)
-local COLOR_EMERALD = Color3.fromRGB(74, 222, 128)
-local COLOR_CYAN = Color3.fromRGB(34, 211, 238)
-local COLOR_SILVER = Color3.fromRGB(148, 163, 184)
 
 local SAMPLE_PLATES: { { letters: string, digits: string, region: string, rarity: string } } = {
 	{ letters = "ХХХ", digits = "001", region = "77", rarity = "Rare" },
@@ -77,114 +59,34 @@ local ROULETTE_CELL_W = 116
 local ROULETTE_CELL_H = 42
 local ROULETTE_CELL_GAP = 6
 local ROULETTE_PITCH = ROULETTE_CELL_W + ROULETTE_CELL_GAP
-local ROULETTE_VIEWPORT_W = 472
+local ROULETTE_VIEWPORT_W = 682
+local RollPage={}
+local hero:GostPlateHandle
+local banner:TextLabel
+local accent:Frame
+local rouletteTape:Frame?=nil
+local rouletteTween:Tween?=nil
+local rouletteToken=0
+local rouletteRng=Random.new()
+local fastRollMode=false
+local refresh:((ProfileSnapshot,boolean,boolean,boolean)->())?
 
-local RollPage = {}
-
-local mounted = false
-local callbacks: RollCallbacks? = nil
-local cachedNearComputer = true
-local cachedAutoRollActive = false
-local cachedAutoRollUnlocked = false
-local cachedBatchTarget = 2
-local cachedBatchUnlocked = false
-local cachedBusy = false
-local fastRollMode = false
-
-local heroPlateHandle: GostPlateHandle? = nil
-local heroShowcaseImg: ImageLabel? = nil
-local heroShowcaseStroke: UIStroke? = nil
-local heroRarityImg: ImageLabel? = nil
-local heroRibbonStarL: ImageLabel? = nil
-local heroRibbonStarR: ImageLabel? = nil
-local heroRarityText: TextLabel? = nil
-local heroRarityShadow: TextLabel? = nil
-
-local rouletteTape: Frame? = nil
-local rouletteTween: Tween? = nil
-local rouletteToken = 0
-local rouletteRng = Random.new()
-
-local collectionCountLabel: TextLabel? = nil
-local collectionCountShadow: TextLabel? = nil
-
-local roll1xBtn: ImageButton? = nil
-local roll1xTitle: TextLabel? = nil
-local roll1xTitleSh: TextLabel? = nil
-local roll1xSub: TextLabel? = nil
-local roll1xSubSh: TextLabel? = nil
-
-local rollBatchBtn: ImageButton? = nil
-local rollBatchTitle: TextLabel? = nil
-local rollBatchTitleSh: TextLabel? = nil
-local rollBatchSub: TextLabel? = nil
-local rollBatchSubSh: TextLabel? = nil
-
-local fastBtn: ImageButton? = nil
-local fastBtnTitle: TextLabel? = nil
-local fastBtnTitleSh: TextLabel? = nil
-local fastBtnSub: TextLabel? = nil
-local fastBtnSubSh: TextLabel? = nil
-
-local rightUpgradeNameVal: TextLabel? = nil
-local rightUpgradeCostVal: TextLabel? = nil
-
-local function updateHeroShowcase(letters: string, digits: string, region: string, rarityId: string, popAnim: boolean)
-	local rColor = Theme.getRarityColor(rarityId)
-	if heroPlateHandle then
-		heroPlateHandle.setPlate(letters, digits, region, rarityId, "О Р И Г И Н А Л", rColor)
-
-		if popAnim then
-			heroPlateHandle.root.Rotation = -7
-			heroPlateHandle.root.Size = UDim2.fromOffset(386, 122)
-			TweenService:Create(
-				heroPlateHandle.root,
-				TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-				{
-					Rotation = -3.5,
-					Size = UDim2.fromOffset(358, 114),
-				}
-			):Play()
+local function updateHeroShowcase(letters:string,digits:string,region:string,rarity:string,pop:boolean)
+	local color=if rarity=="Legendary" then K.gold else Theme.getRarityColor(rarity)
+	hero.setPlate(letters,digits,region,rarity,"РОССИЙСКАЯ ФЕДЕРАЦИЯ",color)
+	local info=RARITY_BANNER_INFO[rarity]
+	banner.Text=if info then info.label else rarity
+	banner.TextColor3=if info and rarity~="Legendary" then info.tint else color:Lerp(K.white,.25)
+	accent.BackgroundColor3=color
+	if pop then
+		local shine=Instance.new("UIScale",hero.root)
+		shine.Scale=.87
+		local tw=TweenService:Create(shine,TweenInfo.new(.3,Enum.EasingStyle.Back),{Scale=1})
+		tw.Completed:Once(function() shine:Destroy() end)
+		tw:Play()
+		if window.isOpen() and window.getActivePage()=="Roll" then
+			audio.cue(if (EconomyConfig.RARITY_RANK[rarity] or 1)>=4 then "rare" else "win")
 		end
-	end
-
-	if heroShowcaseImg then
-		if rarityId == "Legendary" then
-			heroShowcaseImg.Image = LaptopAssets.IMAGES.showcase_bg
-			heroShowcaseImg.ImageColor3 = Color3.new(1, 1, 1)
-		else
-			heroShowcaseImg.Image = LaptopAssets.IMAGES.showcase_bg_neutral
-			heroShowcaseImg.ImageColor3 = rColor:Lerp(Color3.new(1, 1, 1), 0.15)
-		end
-	end
-	if heroShowcaseStroke then
-		heroShowcaseStroke.Color = rColor
-	end
-
-	if heroRarityImg then
-		local info = RARITY_BANNER_INFO[rarityId] or RARITY_BANNER_INFO.Legendary
-		local isLeg = rarityId == "Legendary"
-		if isLeg then
-			LaptopAssets.applySlice(heroRarityImg, "rarity_ribbon_9s", 0.72)
-			heroRarityImg.ImageColor3 = Color3.new(1, 1, 1)
-			if heroRibbonStarL then
-				heroRibbonStarL.ImageColor3 = Color3.new(1, 1, 1)
-			end
-			if heroRibbonStarR then
-				heroRibbonStarR.ImageColor3 = Color3.new(1, 1, 1)
-			end
-		else
-			LaptopAssets.applySlice(heroRarityImg, "rarity_ribbon_neutral_9s", 0.72)
-			heroRarityImg.ImageColor3 = rColor:Lerp(Color3.new(1, 1, 1), 0.12)
-			local stCol = rColor:Lerp(Color3.new(1, 1, 1), 0.55)
-			if heroRibbonStarL then
-				heroRibbonStarL.ImageColor3 = stCol
-			end
-			if heroRibbonStarR then
-				heroRibbonStarR.ImageColor3 = stCol
-			end
-		end
-		LaptopAssets.setShadowedText(heroRarityText, heroRarityShadow, info.label)
 	end
 end
 
@@ -236,8 +138,8 @@ local function spinHorizontalRouletteTo(plate: PlateRecord, instant: boolean)
 		rouletteTween = nil
 	end
 
-	local totalCells = 30
-	local targetIdx = 25
+	local totalCells = 19
+	local targetIdx = 15
 	local items = table.create(totalCells)
 	for i = 1, totalCells do
 		if i == targetIdx then
@@ -254,7 +156,7 @@ local function spinHorizontalRouletteTo(plate: PlateRecord, instant: boolean)
 	populateRouletteStrip(items)
 
 	local centerOffset = ROULETTE_VIEWPORT_W / 2 - ((targetIdx - 1) * ROULETTE_PITCH + ROULETTE_CELL_W / 2)
-	local startOffset = ROULETTE_VIEWPORT_W / 2 - (2 * ROULETTE_PITCH + ROULETTE_CELL_W / 2)
+	local startOffset = ROULETTE_VIEWPORT_W / 2 - (3 * ROULETTE_PITCH + ROULETTE_CELL_W / 2)
 
 	if instant then
 		rouletteTape.Position = UDim2.fromOffset(centerOffset, 0)
@@ -262,16 +164,23 @@ local function spinHorizontalRouletteTo(plate: PlateRecord, instant: boolean)
 		return
 	end
 
-	local jitter = rouletteRng:NextInteger(-18, 18)
+	banner.Text="ПЕЧАТАЕМ НОМЕР..."
 	rouletteTape.Position = UDim2.fromOffset(startOffset, 0)
 
 	local spinDuration = if fastRollMode then 0.35 else 1.25
 	local tw = TweenService:Create(
 		rouletteTape,
 		TweenInfo.new(spinDuration, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-		{ Position = UDim2.fromOffset(centerOffset + jitter, 0) }
+		{ Position = UDim2.fromOffset(centerOffset, 0) }
 	)
 	rouletteTween = tw
+	for i,part in {0,.07,.15,.25,.38,.55,.78} do
+		if not fastRollMode or i%2==1 then
+			task.delay(part*spinDuration,function()
+				if myToken==rouletteToken and window.isOpen() and window.getActivePage()=="Roll" then audio.cue("tick") end
+			end)
+		end
+	end
 	tw:Play()
 
 	tw.Completed:Once(function()
@@ -314,715 +223,128 @@ local function findNextRecommendedUpgrade(snapshot: ProfileSnapshot): (string, n
 	return "Все улучшения макс.", nil
 end
 
-local function createTextStroke(label: TextLabel, color: Color3, thickness: number)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = color
-	stroke.Thickness = thickness
-	stroke.Transparency = 0.25
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-	stroke.Parent = label
+function RollPage.mount(parent:ScrollingFrame,cb:RollCallbacks)
+	if refresh then return end
+	local main=K.surface(parent,6,5,720,460)
+	local side=K.surface(parent,738,5,332,460)
+	local function action(host:Frame,x:number,y:number,w:number,h:number,fn:()->())
+		local handle=widgets.createButton({name="Action",text="",textSize=16,size=UDim2.fromOffset(w,h),bgColor=K.raised})
+		handle.button.Position=UDim2.fromOffset(x,y)
+		handle.button.Parent=host
+		handle.label.TextScaled=true
+		local cap=Instance.new("UITextSizeConstraint",handle.label)
+		cap.MaxTextSize=17
+		handle.button.Activated:Connect(fn)
+		return handle
+	end
+	art(main,1,16,6,43,34,2)
+	K.text(main,70,6,350,34,"СТЕНД ВЫДАЧИ",K.white,19)
+	local collection=K.text(main,445,6,256,34,"",K.ice,15,true)
+	local stage=K.box(main,16,46,688,172,Color3.fromHex("102333"),10,K.line)
+	local wash=Instance.new("UIGradient",stage)
+	wash.Color=ColorSequence.new(Color3.fromHex("B2BEDD"),K.white)
+	wash.Rotation=90
+	accent=K.box(stage,205,0,278,3,K.gold,2)
+	banner=K.text(stage,18,6,652,28,"ПРИМЕР НОМЕРА",K.gold,16,true)
+	hero=GostPlateWidget.create({width=396,height=108,letters="ААА",digits="777",region="77",rarity="Legendary",
+		showStarBadge=false,showFooter=true,footerText="РОССИЙСКАЯ ФЕДЕРАЦИЯ",zIndex=5})
+	hero.root.AnchorPoint=Vector2.new(.5,.5)
+	hero.root.Position=UDim2.fromOffset(344,99)
+	hero.root.Parent=stage
+	for i=1,5 do
+		local w=i*15
+		for _,x in {120-w,568} do
+			K.box(stage,x,58+13*i,w,4,K.ice,2).BackgroundTransparency=.88-i*.10
+		end
+	end
+	local reel=K.box(main,19,230,ROULETTE_VIEWPORT_W,54,K.base,0,K.line)
+	reel.ClipsDescendants=true
+	local tape=K.box(reel,0,0,1,54,K.base)
+	tape.BackgroundTransparency=1
+	rouletteTape=tape
+	populateRouletteStrip(SAMPLE_PLATES)
+	tape.Position=UDim2.fromOffset(341-4*ROULETTE_PITCH-58,0)
+	for _,y in {227,282} do K.box(main,304,y,112,4,K.gold,2).ZIndex=12 end
+	local busy,near,auto,sell,unlocked,sellUnlocked=false,false,false,false,false,false
+	local maximum,chosen=1,1
+	local rolls:{widgets.ButtonHandle}={}
+	for i=1,5 do
+		rolls[i]=action(main,17+(i-1)*76,300,68,44,function()
+			if busy then return end
+			if i>maximum then cb.onOpenUpgrades() elseif i~=chosen then cb.onSelectBatchCount(i) end
+		end)
+	end
+	local fast:widgets.ButtonHandle
+	local function speed()
+		fast.setStyle(if fastRollMode then "Быстрая анимация" else "Обычная анимация",K.raised,K.white,K.line,true)
+	end
+	fast=action(main,402,300,301,44,function() fastRollMode=not fastRollMode speed() audio.cue("tab") end)
+	speed()
+	local go=action(main,17,359,422,68,function()
+		if busy then return end
+		if not near then window.teleport() return end
+		audio.cue("roll")
+		cb.onRollRequested(chosen)
+	end)
+	local automate=action(main,451,359,252,68,function()
+		if busy then return end
+		if not unlocked then cb.onOpenUpgrades()
+		elseif not near and not auto then window.teleport()
+		else cb.onToggleAutoRoll(not auto) end
+	end)
+	local hint=K.text(main,18,430,684,25,"",K.muted,13,true)
+	art(side,2,16,6,42,34,2)
+	K.text(side,67,6,250,34,"МАСТЕРСКАЯ",K.white,19)
+	local photo=K.box(side,14,47,304,109,K.base,9,K.line)
+	art(photo,21,39,6,226,96,2)
+	local nextName=K.text(side,12,164,308,27,"",K.gold,18,true)
+	local nextCost=K.text(side,12,193,308,24,"",K.muted,15,true)
+	K.button(side,15,227,302,48,"Улучшить оборудование",Theme.Colors.Primary,cb.onOpenUpgrades)
+	local sales=action(side,15,285,302,48,function()
+		if busy then return end
+		if not sellUnlocked then cb.onOpenUpgrades()
+		elseif cb.onToggleAutoSell then cb.onToggleAutoSell(not sell) end
+	end)
+	local storage=K.box(side,15,347,302,96,K.base,9,K.line)
+	art(storage,10,6,7,152,80,2)
+	local used=K.text(storage,162,9,130,26,"",K.ice,15,true)
+	K.button(storage,156,40,136,44,"Мои номера",K.raised,function() window.setActivePage("Inventory") end)
+	local initial=true
+	refresh=function(snapshot:ProfileSnapshot,active:boolean,pending:boolean,atDesk:boolean)
+		busy,near,auto=pending,atDesk,active
+		local count=#snapshot.plates
+		if initial and count>0 then
+			local p=snapshot.plates[count]
+			updateHeroShowcase(p.letters,p.digits,p.region,p.rarity,false)
+		end
+		initial=false
+		maximum=math.clamp(snapshot.upgrades.multiRoll,1,5)
+		chosen=math.clamp(snapshot.automation.selectedRollCount or 1,1,maximum)
+		unlocked=snapshot.unlocks.autoRoll and snapshot.upgrades.autoRoll>=1
+		sellUnlocked=snapshot.unlocks.autoSell and snapshot.upgrades.autoSell>=1
+		sell=sellUnlocked and snapshot.automation.autoSellEnabled
+		local space=ProfileConfig.MAX_COLLECTION_SIZE-count
+		used.Text="Свободно  "..space
+		collection.Text="КОЛЛЕКЦИЯ    "..count.." / "..ProfileConfig.MAX_COLLECTION_SIZE
+		local cost=EconomyConfig.getRollCost(chosen,computeEffectiveCostMultiplier(snapshot)) or EconomyConfig.ROLL_COST*chosen
+		local enough=snapshot.balance>=cost
+		local ready=space>=chosen and enough
+		for i,btn in rolls do
+			btn.setStyle("x"..i,if i==chosen then K.gold else K.raised,if i==chosen then K.base elseif i>maximum then K.muted else K.white,if i==chosen then K.gold else K.line,not pending)
+		end
+		go.setStyle(if pending then "ЗАГРУЗКА..." elseif not near then "ПЕРЕЙТИ К КОМПЬЮТЕРУ" else "ВЫБИТЬ  x"..chosen.."     "..Theme.formatCurrency(cost),
+			if near then Theme.Colors.Success else Theme.Colors.Primary,K.white,nil,not pending and (not near or ready))
+		automate.setStyle(if active then "ОСТАНОВИТЬ АВТО" elseif unlocked then "АВТОКРУТКА" else "ОТКРЫТЬ АВТОКРУТКУ",
+			if active then Theme.Colors.Danger else K.gold,if active then K.white else K.base,nil,not pending)
+		sales.setStyle(if sell then "Автопродажа включена" elseif sellUnlocked then "Автопродажа выключена" else "Открыть автопродажу",
+			if sell then Theme.Colors.Success else K.raised,K.white,K.line,not pending)
+		hint.Text=if not near then "Выдача доступна за компьютером в своём гараже" elseif space<chosen then "Освободите место в коллекции" elseif not enough then "Не хватает "..Theme.formatCurrency(cost-snapshot.balance) elseif maximum<5 then "Доступно до x"..maximum.." за раз. Улучшите пресс для большей партии." else "Пресс улучшен до максимума"
+		local name,price=findNextRecommendedUpgrade(snapshot)
+		nextName.Text=name
+		nextCost.Text=if price then "Следующий уровень   "..Theme.formatCurrency(price) else "Все уровни открыты"
+	end
 end
 
---- Mounts the 3-column Russian License Plate Roll UI inside `parentFrame`.
-function RollPage.mount(parentFrame: ScrollingFrame, cb: RollCallbacks)
-	if mounted then
-		return
-	end
-	mounted = true
-	callbacks = cb
-
-	local root = Instance.new("Frame")
-	root.Name = "RollDashboardRoot"
-	root.BackgroundTransparency = 1
-	root.Size = UDim2.fromScale(1, 1)
-	root.ZIndex = 4
-	root.Parent = parentFrame
-
-	-- =========================================================================
-	-- 1. LEFT PANEL: "ШАНСЫ ВЫБИВАНИЯ" (X=10, Y=4, W=268, H=414)
-	-- =========================================================================
-	local leftPanel = Instance.new("ImageLabel")
-	leftPanel.Name = "ChancesPanel"
-	leftPanel.Position = UDim2.fromOffset(10, 4)
-	leftPanel.Size = UDim2.fromOffset(268, 414)
-	leftPanel.ZIndex = 5
-	LaptopAssets.applySlice(leftPanel, "panel_card_9s", 0.72)
-	leftPanel.Parent = root
-
-	local leftHeader = Instance.new("ImageLabel")
-	leftHeader.Name = "PanelHeader"
-	leftHeader.Position = UDim2.fromOffset(10, 10)
-	leftHeader.Size = UDim2.new(1, -20, 0, 40)
-	leftHeader.ZIndex = 6
-	LaptopAssets.applySlice(leftHeader, "panel_header_9s", 0.72)
-	leftHeader.Parent = leftPanel
-
-	LaptopAssets.createShadowedText(leftHeader, "Title", {
-		font = Enum.Font.GothamBlack,
-		text = "ШАНСЫ ВЫБИВАНИЯ",
-		color = Color3.fromRGB(255, 255, 255),
-		textSize = 15,
-		zIndex = 7,
-	})
-
-	local rarityRows: {
-		{
-			title: string,
-			pct: string,
-			rarity: string,
-			dotColor: Color3,
-			plate: { l: string, d: string, r: string },
-		}
-	} = {
-		{
-			title = "Обычные (Common)",
-			pct = "60%",
-			rarity = "Common",
-			dotColor = COLOR_SILVER,
-			plate = { l = "ОЕК", d = "342", r = "799" },
-		},
-		{
-			title = "Редкие (Rare)",
-			pct = "25%",
-			rarity = "Rare",
-			dotColor = COLOR_BLUE,
-			plate = { l = "ТЕМ", d = "777", r = "190" },
-		},
-		{
-			title = "Красивые / Зеркальные (Epic)",
-			pct = "10%",
-			rarity = "Epic",
-			dotColor = COLOR_PURPLE,
-			plate = { l = "МММ", d = "007", r = "99" },
-		},
-		{
-			title = "Блатные / VIP (Legendary)",
-			pct = "4.5%",
-			rarity = "Legendary",
-			dotColor = COLOR_GOLD,
-			plate = { l = "ААА", d = "777", r = "77" },
-		},
-		{
-			title = "Спецсерия / ЕКХ (Mythic)",
-			pct = "0.5%",
-			rarity = "Mythic",
-			dotColor = COLOR_CYAN,
-			plate = { l = "ЕКХ", d = "777", r = "77" },
-		},
-	}
-
-	for idx, spec in rarityRows do
-		local rowY = 58 + (idx - 1) * 68
-		local row = Instance.new("Frame")
-		row.Name = `RarityRow_{idx}`
-		row.BackgroundTransparency = 1
-		row.Position = UDim2.fromOffset(16, rowY)
-		row.Size = UDim2.new(1, -32, 0, 62)
-		row.ZIndex = 6
-		row.Parent = leftPanel
-
-		local dot = Instance.new("Frame")
-		dot.Position = UDim2.fromOffset(0, 6)
-		dot.Size = UDim2.fromOffset(5, 5)
-		dot.BackgroundColor3 = spec.dotColor
-		dot.BorderSizePixel = 0
-		dot.ZIndex = 7
-		Theme.addCorner(dot, Theme.Radii.Pill)
-		dot.Parent = row
-
-		LaptopAssets.createShadowedText(row, "RowTitle", {
-			pos = UDim2.fromOffset(10, 0),
-			size = UDim2.new(1, -10, 0, 18),
-			font = Enum.Font.GothamBold,
-			text = spec.title,
-			color = Color3.fromRGB(232, 239, 248),
-			textSize = 12,
-			xAlign = Enum.TextXAlignment.Left,
-			truncate = Enum.TextTruncate.AtEnd,
-			zIndex = 7,
-		})
-
-		LaptopAssets.createShadowedText(row, "PctValue", {
-			pos = UDim2.fromOffset(10, 22),
-			size = UDim2.fromOffset(62, 28),
-			font = Enum.Font.GothamBlack,
-			text = spec.pct,
-			color = Color3.fromRGB(255, 255, 255),
-			textSize = 20,
-			xAlign = Enum.TextXAlignment.Left,
-			zIndex = 7,
-		})
-
-		local arrow = Instance.new("ImageLabel")
-		arrow.Name = "ArrowImg"
-		arrow.BackgroundTransparency = 1
-		arrow.AnchorPoint = Vector2.new(0, 0.5)
-		arrow.Position = UDim2.fromOffset(72, 36)
-		arrow.Size = UDim2.fromOffset(28, 14)
-		arrow.Image = LaptopAssets.IMAGES.arrow_right
-		arrow.ImageColor3 = spec.dotColor
-		arrow.ScaleType = Enum.ScaleType.Fit
-		arrow.ZIndex = 7
-		arrow.Parent = row
-
-		local mini = GostPlateWidget.create({
-			width = 114,
-			height = 30,
-			letters = spec.plate.l,
-			digits = spec.plate.d,
-			region = spec.plate.r,
-			rarity = spec.rarity,
-			showFooter = false,
-			showStarBadge = false,
-			glowColor = spec.dotColor,
-			zIndex = 7,
-		})
-		mini.root.AnchorPoint = Vector2.new(1, 0.5)
-		mini.root.Position = UDim2.new(1, 0, 0, 36)
-		mini.root.Parent = row
-	end
-
-	-- Footer collection counter below Left Panel ("Коллекция номеров: X/Y")
-	local colWrap = Instance.new("Frame")
-	colWrap.Name = "CollectionCounterWrap"
-	colWrap.BackgroundTransparency = 1
-	colWrap.Position = UDim2.fromOffset(18, 428)
-	colWrap.Size = UDim2.fromOffset(258, 24)
-	colWrap.ZIndex = 8
-	colWrap.Parent = root
-
-	local colMain, colSh = LaptopAssets.createShadowedText(colWrap, "CollectionCounter", {
-		font = Enum.Font.GothamBold,
-		text = `Коллекция номеров: 0/{ProfileConfig.MAX_COLLECTION_SIZE}`,
-		color = Color3.fromRGB(238, 243, 250),
-		textSize = 14,
-		xAlign = Enum.TextXAlignment.Left,
-		zIndex = 8,
-	})
-	collectionCountLabel = colMain
-	collectionCountShadow = colSh
-
-	-- =========================================================================
-	-- 2. CENTER COLUMN: HERO SHOWCASE + HORIZONTAL ROULETTE + 3 BUTTONS
-	-- =========================================================================
-	local centerCol = Instance.new("Frame")
-	centerCol.Name = "CenterRollColumn"
-	centerCol.BackgroundTransparency = 1
-	centerCol.Position = UDim2.fromOffset(284, 4)
-	centerCol.Size = UDim2.fromOffset(508, 462)
-	centerCol.ZIndex = 5
-	centerCol.Parent = root
-
-	-- A. Rarity Sunburst Hero Showcase (508 x 214)
-	local showcase = Instance.new("ImageLabel")
-	showcase.Name = "HeroShowcaseBackdrop"
-	showcase.BackgroundTransparency = 1
-	showcase.ClipsDescendants = true
-	showcase.Position = UDim2.fromOffset(0, 0)
-	showcase.Size = UDim2.fromOffset(508, 214)
-	showcase.Image = LaptopAssets.IMAGES.showcase_bg
-	showcase.ScaleType = Enum.ScaleType.Stretch
-	showcase.ZIndex = 5
-	showcase.Parent = centerCol
-	heroShowcaseImg = showcase
-
-	local scBorderFrame = Instance.new("Frame")
-	scBorderFrame.Name = "ShowcaseRarityBorder"
-	scBorderFrame.BackgroundTransparency = 1
-	scBorderFrame.Position = UDim2.fromOffset(2, 2)
-	scBorderFrame.Size = UDim2.new(1, -4, 1, -4)
-	scBorderFrame.ZIndex = 6
-	scBorderFrame.Parent = showcase
-	Theme.addCorner(scBorderFrame, UDim.new(0, 12))
-
-	local scStroke = Instance.new("UIStroke")
-	scStroke.Color = COLOR_GOLD
-	scStroke.Thickness = 2
-	scStroke.Transparency = 0.15
-	scStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	scStroke.Parent = scBorderFrame
-	heroShowcaseStroke = scStroke
-
-	local heroPlate = GostPlateWidget.create({
-		width = 358,
-		height = 114,
-		letters = "ААА",
-		digits = "777",
-		region = "777",
-		rarity = "Legendary",
-		showFooter = true,
-		footerText = "О Р И Г И Н А Л",
-		showStarBadge = false,
-		glowColor = COLOR_GOLD,
-		zIndex = 8,
-	})
-	heroPlate.root.Name = "HeroGostPlate"
-	heroPlate.root.AnchorPoint = Vector2.new(0.5, 0.5)
-	heroPlate.root.Position = UDim2.fromOffset(254, 98)
-	heroPlate.root.Rotation = -3.5
-	heroPlate.root.Parent = showcase
-	heroPlateHandle = heroPlate
-
-	-- Overlapping Bottom Rarity Ribbon
-	local ribbonImg = Instance.new("ImageLabel")
-	ribbonImg.Name = "HeroRarityRibbon"
-	ribbonImg.AnchorPoint = Vector2.new(0.5, 0.5)
-	ribbonImg.Position = UDim2.fromOffset(254, 206)
-	ribbonImg.Size = UDim2.fromOffset(330, 44)
-	ribbonImg.ZIndex = 12
-	LaptopAssets.applySlice(ribbonImg, "rarity_ribbon_9s", 0.72)
-	ribbonImg.Parent = centerCol
-	heroRarityImg = ribbonImg
-
-	local starL = Instance.new("ImageLabel")
-	starL.BackgroundTransparency = 1
-	starL.AnchorPoint = Vector2.new(0, 0.5)
-	starL.Position = UDim2.new(0, 16, 0.5, 0)
-	starL.Size = UDim2.fromOffset(20, 20)
-	starL.Image = LaptopAssets.IMAGES.icon_star
-	starL.ScaleType = Enum.ScaleType.Fit
-	starL.ZIndex = 13
-	starL.Parent = ribbonImg
-	heroRibbonStarL = starL
-
-	local starR = Instance.new("ImageLabel")
-	starR.BackgroundTransparency = 1
-	starR.AnchorPoint = Vector2.new(1, 0.5)
-	starR.Position = UDim2.new(1, -16, 0.5, 0)
-	starR.Size = UDim2.fromOffset(20, 20)
-	starR.Image = LaptopAssets.IMAGES.icon_star
-	starR.ScaleType = Enum.ScaleType.Fit
-	starR.ZIndex = 13
-	starR.Parent = ribbonImg
-	heroRibbonStarR = starR
-
-	local rMain, rSh = LaptopAssets.createShadowedText(ribbonImg, "RarityText", {
-		pos = UDim2.fromOffset(38, 0),
-		size = UDim2.new(1, -76, 1, 0),
-		font = Enum.Font.GothamBlack,
-		text = "ЛЕГЕНДАРНЫЙ (БЛАТНОЙ)",
-		color = Color3.fromRGB(255, 252, 232),
-		textSize = 14,
-		truncate = Enum.TextTruncate.AtEnd,
-		zIndex = 13,
-	})
-	createTextStroke(rMain, Color3.fromRGB(92, 46, 4), 1.4)
-	heroRarityText = rMain
-	heroRarityShadow = rSh
-
-	-- B. Horizontal Roulette Track (Y=230, H=68)
-	local trackBg = Instance.new("ImageLabel")
-	trackBg.Name = "RouletteTrackBg"
-	trackBg.Position = UDim2.fromOffset(8, 230)
-	trackBg.Size = UDim2.fromOffset(492, 68)
-	trackBg.ZIndex = 6
-	LaptopAssets.applySlice(trackBg, "roulette_track_9s", 0.85)
-	trackBg.Parent = centerCol
-
-	local viewport = Instance.new("Frame")
-	viewport.Name = "RouletteViewport"
-	viewport.BackgroundTransparency = 1
-	viewport.Position = UDim2.fromOffset(10, 7)
-	viewport.Size = UDim2.fromOffset(ROULETTE_VIEWPORT_W, 54)
-	viewport.ClipsDescendants = true
-	viewport.ZIndex = 7
-	viewport.Parent = trackBg
-
-	local tape = Instance.new("Frame")
-	tape.Name = "RouletteTape"
-	tape.BackgroundTransparency = 1
-	tape.Position = UDim2.fromOffset(0, 0)
-	tape.Size = UDim2.fromOffset(ROULETTE_VIEWPORT_W, 54)
-	tape.ZIndex = 8
-	tape.Parent = viewport
-	rouletteTape = tape
-
-	-- Seed initial roulette strip identically to screenshot preview
-	local seedItems = table.create(8)
-	for i = 1, 8 do
-		seedItems[i] = SAMPLE_PLATES[((i - 1) % #SAMPLE_PLATES) + 1]
-	end
-	populateRouletteStrip(seedItems)
-
-	local pointer = Instance.new("ImageLabel")
-	pointer.Name = "RoulettePointer"
-	pointer.BackgroundTransparency = 1
-	pointer.AnchorPoint = Vector2.new(0.5, 0.5)
-	pointer.Position = UDim2.fromOffset(254, 264)
-	pointer.Size = UDim2.fromOffset(24, 78)
-	pointer.Image = LaptopAssets.IMAGES.roulette_pointer
-	pointer.ScaleType = Enum.ScaleType.Stretch
-	pointer.ZIndex = 15
-	pointer.Parent = centerCol
-
-	-- C. Primary Roll Buttons Row (Y=304, H=76)
-	local btn1x = Instance.new("ImageButton")
-	btn1x.Name = "Roll1xButton"
-	btn1x.Position = UDim2.fromOffset(6, 304)
-	btn1x.Size = UDim2.fromOffset(244, 74)
-	btn1x.AutoButtonColor = false
-	btn1x.ZIndex = 8
-	LaptopAssets.applySlice(btn1x, "btn_green_9s", 0.78)
-	btn1x.Parent = centerCol
-	roll1xBtn = btn1x
-
-	local t1, s1 = LaptopAssets.createShadowedText(btn1x, "Title", {
-		pos = UDim2.fromOffset(0, 14),
-		size = UDim2.new(1, 0, 0, 24),
-		font = Enum.Font.GothamBlack,
-		text = "[КРУТИТЬ 1X]",
-		color = Color3.fromRGB(255, 255, 255),
-		textSize = 18,
-		zIndex = 9,
-	})
-	createTextStroke(t1, Color3.fromRGB(10, 62, 28), 1.4)
-	roll1xTitle = t1
-	roll1xTitleSh = s1
-
-	local sub1, subSh1 = LaptopAssets.createShadowedText(btn1x, "Sub", {
-		pos = UDim2.fromOffset(0, 39),
-		size = UDim2.new(1, 0, 0, 18),
-		font = Enum.Font.GothamBold,
-		text = "(1 000 ₽)",
-		color = Color3.fromRGB(220, 252, 231),
-		textSize = 14,
-		zIndex = 9,
-	})
-	roll1xSub = sub1
-	roll1xSubSh = subSh1
-
-	btn1x.Activated:Connect(function()
-		if callbacks and not cachedBusy then
-			callbacks.onRollRequested(1)
-		end
-	end)
-
-	local btnBatch = Instance.new("ImageButton")
-	btnBatch.Name = "RollBatchButton"
-	btnBatch.Position = UDim2.fromOffset(258, 304)
-	btnBatch.Size = UDim2.fromOffset(244, 74)
-	btnBatch.AutoButtonColor = false
-	btnBatch.ZIndex = 8
-	LaptopAssets.applySlice(btnBatch, "btn_blue_9s", 0.78)
-	btnBatch.Parent = centerCol
-	rollBatchBtn = btnBatch
-
-	local tB, sB = LaptopAssets.createShadowedText(btnBatch, "Title", {
-		pos = UDim2.fromOffset(0, 14),
-		size = UDim2.new(1, 0, 0, 24),
-		font = Enum.Font.GothamBlack,
-		text = "[КРУТИТЬ 2X]",
-		color = Color3.fromRGB(255, 255, 255),
-		textSize = 18,
-		zIndex = 9,
-	})
-	createTextStroke(tB, Color3.fromRGB(16, 48, 108), 1.4)
-	rollBatchTitle = tB
-	rollBatchTitleSh = sB
-
-	local subB, subShB = LaptopAssets.createShadowedText(btnBatch, "Sub", {
-		pos = UDim2.fromOffset(0, 39),
-		size = UDim2.new(1, 0, 0, 18),
-		font = Enum.Font.GothamBold,
-		text = "(Мультикрутка Ур.2)",
-		color = Color3.fromRGB(219, 234, 254),
-		textSize = 14,
-		zIndex = 9,
-	})
-	rollBatchSub = subB
-	rollBatchSubSh = subShB
-
-	btnBatch.Activated:Connect(function()
-		if not callbacks or cachedBusy then
-			return
-		end
-		if cachedBatchUnlocked then
-			callbacks.onRollRequested(cachedBatchTarget)
-		else
-			callbacks.onOpenUpgrades()
-		end
-	end)
-
-	-- D. Bottom Centered Gold Button ("[БЫСТРЫЙ РОЛЛ]")
-	local fBtn = Instance.new("ImageButton")
-	fBtn.Name = "FastRollButton"
-	fBtn.AnchorPoint = Vector2.new(0.5, 0)
-	fBtn.Position = UDim2.fromOffset(254, 382)
-	fBtn.Size = UDim2.fromOffset(264, 68)
-	fBtn.AutoButtonColor = false
-	fBtn.ZIndex = 8
-	LaptopAssets.applySlice(fBtn, "btn_gold_9s", 0.72)
-	fBtn.Parent = centerCol
-	fastBtn = fBtn
-
-	local fCoinShadow = Instance.new("ImageLabel")
-	fCoinShadow.BackgroundTransparency = 1
-	fCoinShadow.AnchorPoint = Vector2.new(0, 0.5)
-	fCoinShadow.Position = UDim2.new(0, 19, 0.5, 2)
-	fCoinShadow.Size = UDim2.fromOffset(28, 28)
-	fCoinShadow.Image = LaptopAssets.IMAGES.icon_gold_coin
-	fCoinShadow.ImageColor3 = Color3.fromRGB(70, 32, 4)
-	fCoinShadow.ImageTransparency = 0.45
-	fCoinShadow.ScaleType = Enum.ScaleType.Fit
-	fCoinShadow.ZIndex = 9
-	fCoinShadow.Parent = fBtn
-
-	local fCoin = Instance.new("ImageLabel")
-	fCoin.BackgroundTransparency = 1
-	fCoin.AnchorPoint = Vector2.new(0, 0.5)
-	fCoin.Position = UDim2.new(0, 18, 0.5, 0)
-	fCoin.Size = UDim2.fromOffset(28, 28)
-	fCoin.Image = LaptopAssets.IMAGES.icon_gold_coin
-	fCoin.ScaleType = Enum.ScaleType.Fit
-	fCoin.ZIndex = 10
-	fCoin.Parent = fBtn
-
-	local ft, fts = LaptopAssets.createShadowedText(fBtn, "Title", {
-		pos = UDim2.fromOffset(48, 13),
-		size = UDim2.new(1, -60, 0, 22),
-		font = Enum.Font.GothamBlack,
-		text = "[БЫСТРЫЙ РОЛЛ]",
-		color = Color3.fromRGB(255, 255, 255),
-		textSize = 15,
-		zIndex = 9,
-	})
-	createTextStroke(ft, Color3.fromRGB(92, 46, 4), 1.4)
-	fastBtnTitle = ft
-	fastBtnTitleSh = fts
-
-	local fs, fss = LaptopAssets.createShadowedText(fBtn, "Sub", {
-		pos = UDim2.fromOffset(48, 35),
-		size = UDim2.new(1, -60, 0, 16),
-		font = Enum.Font.GothamBold,
-		text = "(ОБЫЧНАЯ СКОР.)",
-		color = Color3.fromRGB(254, 249, 195),
-		textSize = 12,
-		zIndex = 9,
-	})
-	createTextStroke(fs, Color3.fromRGB(92, 46, 4), 1.1)
-	fastBtnSub = fs
-	fastBtnSubSh = fss
-
-	fBtn.Activated:Connect(function()
-		if not callbacks or cachedBusy then
-			return
-		end
-		fastRollMode = not fastRollMode
-		if cachedAutoRollUnlocked then
-			callbacks.onToggleAutoRoll(not cachedAutoRollActive)
-		else
-			LaptopAssets.setShadowedText(
-				fastBtnSub,
-				fastBtnSubSh,
-				if fastRollMode then "(БЫСТРО: ВКЛ)" else "(ОБЫЧНАЯ СКОР.)"
-			)
-		end
-	end)
-
-	-- =========================================================================
-	-- 3. RIGHT PANEL: "УЛУЧШЕНИЯ И КРАФТ" (X=798, Y=4, W=268, H=414)
-	-- =========================================================================
-	local rightPanel = Instance.new("ImageLabel")
-	rightPanel.Name = "UpgradeCraftPanel"
-	rightPanel.Position = UDim2.fromOffset(798, 4)
-	rightPanel.Size = UDim2.fromOffset(268, 414)
-	rightPanel.ZIndex = 5
-	LaptopAssets.applySlice(rightPanel, "panel_card_9s", 0.72)
-	rightPanel.Parent = root
-
-	local rightHeader = Instance.new("ImageLabel")
-	rightHeader.Name = "PanelHeader"
-	rightHeader.Position = UDim2.fromOffset(10, 10)
-	rightHeader.Size = UDim2.new(1, -20, 0, 40)
-	rightHeader.ZIndex = 6
-	LaptopAssets.applySlice(rightHeader, "panel_header_9s", 0.72)
-	rightHeader.Parent = rightPanel
-
-	LaptopAssets.createShadowedText(rightHeader, "Title", {
-		font = Enum.Font.GothamBlack,
-		text = "УЛУЧШЕНИЯ И КРАФТ",
-		color = Color3.fromRGB(255, 255, 255),
-		textSize = 14,
-		zIndex = 7,
-	})
-
-	LaptopAssets.createShadowedText(rightPanel, "SubPrompt", {
-		pos = UDim2.fromOffset(12, 60),
-		size = UDim2.new(1, -24, 0, 20),
-		font = Enum.Font.GothamBold,
-		text = "Повысить престиж / рамку",
-		color = Color3.fromRGB(232, 239, 248),
-		textSize = 13,
-		zIndex = 7,
-	})
-
-	-- Visual Craft Diagram (2 stacked input plates + "+" -> golden arrow -> 3 stacked prestige plates)
-	local diagram = Instance.new("Frame")
-	diagram.Name = "CraftDiagram"
-	diagram.BackgroundTransparency = 1
-	diagram.Position = UDim2.fromOffset(12, 88)
-	diagram.Size = UDim2.fromOffset(244, 144)
-	diagram.ZIndex = 6
-	diagram.Parent = rightPanel
-
-	local inTop = GostPlateWidget.create({
-		width = 94,
-		height = 26,
-		letters = "ОЕК",
-		digits = "342",
-		region = "799",
-		rarity = "Common",
-		showFooter = false,
-		showStarBadge = false,
-		glowColor = COLOR_SILVER,
-		zIndex = 7,
-	})
-	inTop.root.Position = UDim2.fromOffset(2, 24)
-	inTop.root.Parent = diagram
-
-	LaptopAssets.createShadowedText(diagram, "PlusSign", {
-		pos = UDim2.fromOffset(2, 54),
-		size = UDim2.fromOffset(94, 22),
-		font = Enum.Font.GothamBlack,
-		text = "+",
-		color = Color3.fromRGB(241, 245, 249),
-		textSize = 16,
-		zIndex = 7,
-	})
-
-	local inBot = GostPlateWidget.create({
-		width = 94,
-		height = 26,
-		letters = "ТЕМ",
-		digits = "777",
-		region = "190",
-		rarity = "Rare",
-		showFooter = false,
-		showStarBadge = false,
-		glowColor = COLOR_BLUE,
-		zIndex = 7,
-	})
-	inBot.root.Position = UDim2.fromOffset(2, 78)
-	inBot.root.Parent = diagram
-
-	local craftArrow = Instance.new("ImageLabel")
-	craftArrow.BackgroundTransparency = 1
-	craftArrow.AnchorPoint = Vector2.new(0.5, 0.5)
-	craftArrow.Position = UDim2.fromOffset(113, 66)
-	craftArrow.Size = UDim2.fromOffset(26, 14)
-	craftArrow.Image = LaptopAssets.IMAGES.arrow_right
-	craftArrow.ImageColor3 = COLOR_GOLD
-	craftArrow.ScaleType = Enum.ScaleType.Fit
-	craftArrow.ZIndex = 7
-	craftArrow.Parent = diagram
-
-	local prestigeTargets: { { l: string, d: string, r: string, rarity: string, col: Color3, tag: string } } = {
-		{ l = "ОЕК", d = "342", r = "799", rarity = "Legendary", col = COLOR_GOLD, tag = "Ф С Б  Р О С С И И" },
-		{ l = "ТЕМ", d = "777", r = "190", rarity = "Rare", col = COLOR_BLUE, tag = "У П Р А В Л Е Н И Е" },
-		{ l = "МММ", d = "007", r = "99", rarity = "Mythic", col = Color3.fromRGB(239, 68, 68), tag = "С П Е Ц С Е Р И Я" },
-	}
-	for idx, pt in prestigeTargets do
-		local oy = 2 + (idx - 1) * 46
-		local outP = GostPlateWidget.create({
-			width = 112,
-			height = 38,
-			letters = pt.l,
-			digits = pt.d,
-			region = pt.r,
-			rarity = pt.rarity,
-			showFooter = true,
-			footerText = pt.tag,
-			showStarBadge = false,
-			glowColor = pt.col,
-			zIndex = 7,
-		})
-		outP.root.Position = UDim2.fromOffset(132, oy)
-		outP.root.Parent = diagram
-	end
-
-	-- Next Upgrade Info + Real Cost Readout
-	local line1Row = Instance.new("Frame")
-	line1Row.BackgroundTransparency = 1
-	line1Row.Position = UDim2.fromOffset(14, 240)
-	line1Row.Size = UDim2.new(1, -28, 0, 22)
-	line1Row.ZIndex = 7
-	line1Row.Parent = rightPanel
-
-	local upgNameLbl = Instance.new("TextLabel")
-	upgNameLbl.BackgroundTransparency = 1
-	upgNameLbl.Size = UDim2.fromScale(1, 1)
-	upgNameLbl.Font = Enum.Font.GothamBold
-	upgNameLbl.Text = "След. апгрейд: Мультикрутка"
-	upgNameLbl.TextColor3 = Color3.fromRGB(226, 234, 244)
-	upgNameLbl.TextSize = 12
-	upgNameLbl.TextTruncate = Enum.TextTruncate.AtEnd
-	upgNameLbl.ZIndex = 7
-	upgNameLbl.Parent = line1Row
-	rightUpgradeNameVal = upgNameLbl
-
-	local costLbl = Instance.new("TextLabel")
-	costLbl.BackgroundTransparency = 1
-	costLbl.Position = UDim2.fromOffset(14, 266)
-	costLbl.Size = UDim2.new(1, -28, 0, 22)
-	costLbl.Font = Enum.Font.GothamBlack
-	costLbl.Text = "Стоимость: 15 000 ₽"
-	costLbl.TextColor3 = COLOR_EMERALD
-	costLbl.TextSize = 13
-	costLbl.ZIndex = 7
-	costLbl.Parent = rightPanel
-	rightUpgradeCostVal = costLbl
-
-	-- Upgrade Button ("[УЛУЧШИТЬ НОМЕР]" + Upward Golden Arrow)
-	local upgBtn = Instance.new("ImageButton")
-	upgBtn.Name = "OpenUpgradePageButton"
-	upgBtn.AnchorPoint = Vector2.new(0.5, 0)
-	upgBtn.Position = UDim2.fromOffset(134, 304)
-	upgBtn.Size = UDim2.fromOffset(244, 78)
-	upgBtn.AutoButtonColor = false
-	upgBtn.ZIndex = 8
-	LaptopAssets.applySlice(upgBtn, "btn_upgrade_9s", 0.78)
-	upgBtn.Parent = rightPanel
-
-	local uMain, _ = LaptopAssets.createShadowedText(upgBtn, "Title", {
-		pos = UDim2.fromOffset(10, 17),
-		size = UDim2.new(1, -40, 0, 22),
-		font = Enum.Font.GothamBlack,
-		text = "[УЛУЧШИТЬ НОМЕР]",
-		color = Color3.fromRGB(255, 255, 255),
-		textSize = 14,
-		zIndex = 9,
-	})
-	createTextStroke(uMain, Color3.fromRGB(8, 16, 30), 1.3)
-
-	LaptopAssets.createShadowedText(upgBtn, "Sub", {
-		pos = UDim2.fromOffset(10, 41),
-		size = UDim2.new(1, -40, 0, 16),
-		font = Enum.Font.GothamBold,
-		text = "(UPGRADE)",
-		color = Color3.fromRGB(203, 213, 225),
-		textSize = 12,
-		zIndex = 9,
-	})
-
-	local upgArrow = Instance.new("ImageLabel")
-	upgArrow.Name = "UpgradeSwooshArrow"
-	upgArrow.BackgroundTransparency = 1
-	upgArrow.AnchorPoint = Vector2.new(1, 1)
-	upgArrow.Position = UDim2.new(1, 8, 1, 2)
-	upgArrow.Size = UDim2.fromOffset(58, 58)
-	upgArrow.Image = LaptopAssets.IMAGES.icon_upgrade_arrow
-	upgArrow.ScaleType = Enum.ScaleType.Fit
-	upgArrow.ZIndex = 12
-	upgArrow.Parent = upgBtn
-
-	upgBtn.Activated:Connect(function()
-		if callbacks then
-			callbacks.onOpenUpgrades()
-		end
-	end)
-end
-
---- Animates the horizontal roulette track and updates the Hero Showcase plate.
 function RollPage.showServerRollResult(result: { [string]: any })
 	local allPlates = (result.plates or {}) :: { PlateRecord }
 	if #allPlates == 0 then
@@ -1043,104 +365,7 @@ function RollPage.showServerRollResult(result: { [string]: any })
 	spinHorizontalRouletteTo(bestPlate, false)
 end
 
---- Renders live player collection count, dynamic roll pricing, auto-roll status, and next upgrade cost.
-function RollPage.render(
-	snapshot: ProfileSnapshot,
-	autoRollActive: boolean,
-	isBusy: boolean,
-	isNearComputer: boolean?,
-	_garageNumber: string?
-)
-	if not mounted then
-		return
-	end
-
-	cachedNearComputer = if isNearComputer == nil then true else isNearComputer
-	cachedAutoRollActive = autoRollActive
-	cachedAutoRollUnlocked = snapshot.unlocks.autoRoll and snapshot.upgrades.autoRoll >= 1
-	cachedBusy = isBusy
-
-	local totalPlates = if snapshot.plates then #snapshot.plates else 0
-	LaptopAssets.setShadowedText(
-		collectionCountLabel,
-		collectionCountShadow,
-		`Коллекция номеров: {totalPlates}/{ProfileConfig.MAX_COLLECTION_SIZE}`
-	)
-
-	-- Dynamic Roll 1x
-	local costMult = computeEffectiveCostMultiplier(snapshot)
-	local cost1x = EconomyConfig.getRollCost(1, costMult) or EconomyConfig.ROLL_COST
-	local hasSpace1x = (totalPlates + 1) <= ProfileConfig.MAX_COLLECTION_SIZE
-	local can1x = cachedNearComputer and hasSpace1x and snapshot.balance >= cost1x and not isBusy
-
-	if roll1xBtn and roll1xTitle and roll1xSub then
-		LaptopAssets.setShadowedText(
-			roll1xTitle,
-			roll1xTitleSh,
-			if isBusy then "[КРУТИМ...]" else "[КРУТИТЬ 1X]"
-		)
-		local subMsg = if not cachedNearComputer
-			then "(Подойдите к ПК)"
-			elseif not hasSpace1x then "(Склад полон)"
-			else `({Theme.formatCurrency(cost1x)})`
-		LaptopAssets.setShadowedText(roll1xSub, roll1xSubSh, subMsg)
-		roll1xBtn.ImageTransparency = if can1x then 0 else 0.35
-	end
-
-	-- Dynamic Roll Batch (2X..5X based on MultiRoll upgrade level)
-	local maxUnlocked = math.clamp(snapshot.upgrades.multiRoll, 1, EconomyConfig.MAX_MULTI_ROLL_LEVEL)
-	cachedBatchUnlocked = maxUnlocked >= 2
-	cachedBatchTarget = if cachedBatchUnlocked then maxUnlocked else 2
-	local costBatch = EconomyConfig.getRollCost(cachedBatchTarget, costMult) or (EconomyConfig.ROLL_COST * cachedBatchTarget)
-	local hasSpaceBatch = (totalPlates + cachedBatchTarget) <= ProfileConfig.MAX_COLLECTION_SIZE
-	local canBatch = cachedNearComputer and cachedBatchUnlocked and hasSpaceBatch and snapshot.balance >= costBatch and not isBusy
-
-	if rollBatchBtn and rollBatchTitle and rollBatchSub then
-		LaptopAssets.setShadowedText(rollBatchTitle, rollBatchTitleSh, `[КРУТИТЬ {cachedBatchTarget}X]`)
-		local batchSubMsg = if not cachedBatchUnlocked
-			then "(Улучшите Пресс)"
-			elseif not cachedNearComputer then "(Подойдите к ПК)"
-			elseif not hasSpaceBatch then "(Мало места)"
-			else `({Theme.formatCurrency(costBatch)})`
-		LaptopAssets.setShadowedText(rollBatchSub, rollBatchSubSh, batchSubMsg)
-		rollBatchBtn.ImageTransparency = if canBatch or not cachedBatchUnlocked then 0 else 0.35
-	end
-
-	-- Fast / Auto Roll Button
-	if fastBtn and fastBtnTitle and fastBtnSub then
-		if cachedAutoRollUnlocked then
-			LaptopAssets.setShadowedText(
-				fastBtnTitle,
-				fastBtnTitleSh,
-				if autoRollActive then "[АВТОРОЛЛ: ВКЛ]" else "[БЫСТРЫЙ РОЛЛ]"
-			)
-			LaptopAssets.setShadowedText(
-				fastBtnSub,
-				fastBtnSubSh,
-				if autoRollActive then "(НАЖМИ: СТОП)" else "(АВТО: ВЫКЛ)"
-			)
-			fastBtn.ImageColor3 = if autoRollActive then Color3.fromRGB(140, 255, 180) else Color3.new(1, 1, 1)
-		else
-			LaptopAssets.setShadowedText(fastBtnTitle, fastBtnTitleSh, "[БЫСТРЫЙ РОЛЛ]")
-			LaptopAssets.setShadowedText(
-				fastBtnSub,
-				fastBtnSubSh,
-				if fastRollMode then "(БЫСТРО: ВКЛ)" else "(ОБЫЧНАЯ СКОР.)"
-			)
-			fastBtn.ImageColor3 = Color3.new(1, 1, 1)
-		end
-	end
-
-	-- Right Panel Next Upgrade Preview
-	local nextTitle, nextCost = findNextRecommendedUpgrade(snapshot)
-	if rightUpgradeNameVal then
-		rightUpgradeNameVal.Text = `Доступно: {nextTitle}`
-	end
-	if rightUpgradeCostVal then
-		rightUpgradeCostVal.Text = if nextCost
-			then `Стоимость: {Theme.formatCurrency(nextCost)}`
-			else "Все уровни открыты!"
-	end
+function RollPage.render(snapshot:ProfileSnapshot,active:boolean,busy:boolean,near:boolean?,_garage:string?)
+	if refresh then refresh(snapshot,active,busy,near==true) end
 end
-
 return RollPage

@@ -21,42 +21,42 @@ type FootstepProfile = {
 	pitchJitter: number,
 }
 
--- Official Roblox built-in / APM library sound assets (always publicly accessible)
+-- Local sounds work in unpublished places.
 local FOOTSTEP_PROFILES: { [string]: FootstepProfile } = {
 	Snow = {
-		soundId = "rbxassetid://9114373610", -- Soft crisp winter snow crunch
+		soundId = "rbxasset://sounds/action_footsteps_plastic.mp3",
 		volume = 0.32,
 		basePitch = 1.02,
 		pitchJitter = 0.10,
 	},
 	Concrete = {
-		soundId = "rbxassetid://9114373276", -- Firm asphalt / concrete step
+		soundId = "rbxasset://sounds/action_footsteps_plastic.mp3",
 		volume = 0.28,
 		basePitch = 0.96,
 		pitchJitter = 0.08,
 	},
 	Metal = {
-		soundId = "rbxassetid://9114373452", -- Resonant metal step (overpass / stairs / grating)
+		soundId = "rbxasset://sounds/action_footsteps_plastic.mp3",
 		volume = 0.30,
 		basePitch = 1.05,
 		pitchJitter = 0.09,
 	},
 	Wood = {
-		soundId = "rbxassetid://9114373812", -- Warm wooden step (cellar / kiosks / benches)
+		soundId = "rbxasset://sounds/action_footsteps_plastic.mp3",
 		volume = 0.30,
 		basePitch = 0.98,
 		pitchJitter = 0.08,
 	},
 	Ice = {
-		soundId = "rbxassetid://9114373131", -- Crisp icy rink / frozen puddle step
+		soundId = "rbxasset://sounds/action_footsteps_plastic.mp3",
 		volume = 0.28,
 		basePitch = 1.14,
 		pitchJitter = 0.09,
 	},
 }
 
-local JUMP_SOUND_ID = "rbxassetid://9114488653"
-local LAND_SOUND_ID = "rbxassetid://9114373276"
+local JUMP_SOUND_ID = "rbxasset://sounds/action_jump.mp3"
+local LAND_SOUND_ID = "rbxasset://sounds/action_jump_land.mp3"
 
 -- Pleasant relaxing chill / cozy background tracks (official Roblox Audio Library)
 local MUSIC_PLAYLIST: { { id: string, volume: number } } = {
@@ -66,7 +66,7 @@ local MUSIC_PLAYLIST: { { id: string, volume: number } } = {
 	{ id = "rbxassetid://1845756489", volume = 0.15 }, -- Cozy Evening
 }
 
-local STEP_DISTANCE_STUDS = 4.6
+local STEP_DISTANCE_STUDS = 3.65
 
 local AudioController = {}
 
@@ -91,7 +91,7 @@ local function getMaterialCategory(material: Enum.Material): string
 	return "Concrete"
 end
 
-local function playOneShot(parent: Instance, soundId: string, volume: number, pitch: number)
+local function playOneShot(parent: Instance, soundId: string, volume: number, pitch: number, length:number?)
 	local s = Instance.new("Sound")
 	s.SoundId = soundId
 	s.Volume = volume
@@ -106,11 +106,40 @@ local function playOneShot(parent: Instance, soundId: string, volume: number, pi
 	s.Ended:Once(function()
 		s:Destroy()
 	end)
-	task.delay(2.5, function()
+	task.delay(length or 2.5, function()
 		if s.Parent then
 			s:Destroy()
 		end
 	end)
+end
+
+local cues:{[string]:{number}}={
+	open={1.12,.24},close={.75,.16},tab={1.48,.13},tick={1.9,.09},
+	roll={.88,.26},win={1.25,.25},rare={1.42,.29},sale={1.65,.21},
+	upgrade={1.04,.26},error={.58,.22},
+}
+local last:{[string]:number}={}
+function AudioController.cue(name:string)
+	local spec=cues[name]
+	if not spec or os.clock()-(last[name] or -1)<.045 then return end
+	last[name]=os.clock()
+	local hit=name=="tick" or name=="roll"
+	local file=if hit then "action_jump_land.mp3" else "volume_slider.ogg"
+	playOneShot(SoundService,"rbxasset://sounds/"..file,spec[2],spec[1],if hit then .13 else .47)
+	if name=="rare" or name=="upgrade" or name=="sale" then
+		for i=1,(if name=="rare" then 3 else 1) do
+			task.delay(.095*i,function()
+				playOneShot(SoundService,"rbxasset://sounds/volume_slider.ogg",.19,spec[1]*1.12^i,.5)
+			end)
+		end
+	end
+end
+
+function AudioController.effectsOn():boolean
+	return not sfxGroup or sfxGroup.Volume>0
+end
+function AudioController.toggleEffects()
+	if sfxGroup then sfxGroup.Volume=if sfxGroup.Volume>0 then 0 else 1 end
 end
 
 local function clearCharacterConnections()
@@ -160,9 +189,7 @@ local function bindCharacterAudio(character: Model)
 			elseif newState == Enum.HumanoidStateType.Landed then
 				local cat = getMaterialCategory(humanoid.FloorMaterial)
 				local profile = FOOTSTEP_PROFILES[cat] or FOOTSTEP_PROFILES.Concrete
-				local landId = if cat == "Snow" or cat == "Ice" or cat == "Metal" or cat == "Wood"
-					then profile.soundId
-					else LAND_SOUND_ID
+				local landId = LAND_SOUND_ID
 				playOneShot(hrp, landId, profile.volume * 1.25, profile.basePitch * 0.86)
 			end
 		end)
@@ -193,7 +220,7 @@ local function bindCharacterAudio(character: Model)
 					local profile = FOOTSTEP_PROFILES[cat] or FOOTSTEP_PROFILES.Concrete
 					local jitter = (math.random() * 2 - 1) * profile.pitchJitter
 					local vol = profile.volume * (0.9 + math.random() * 0.2)
-					playOneShot(hrp, profile.soundId, vol, profile.basePitch + jitter)
+					playOneShot(hrp, profile.soundId, vol, profile.basePitch + jitter, .19)
 				end
 			else
 				distanceAccum = math.min(distanceAccum, STEP_DISTANCE_STUDS * 0.6)

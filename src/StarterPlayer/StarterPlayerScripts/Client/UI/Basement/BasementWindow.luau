@@ -1,4 +1,5 @@
 --!strict
+local art=require(script.Parent.Parent:WaitForChild("ReferenceArt") :: ModuleScript)
 --[[
 	BasementWindow: Unified interactive UI for the Garage Basement ("Погреб ГСК"):
 	- Tab "Preserves": Lucky Preserves ("Закатки удачи") timed buffs + live cooldowns.
@@ -588,6 +589,7 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 	gIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 	gIcon.Position = UDim2.fromScale(0.5, 0.5)
 	gIcon.Parent = iconBadge
+	gIcon.Visible=art(iconBadge,3,0,0,32,32,4)==nil
 
 	local titleLbl = Instance.new("TextLabel")
 	titleLbl.BackgroundTransparency = 1
@@ -640,6 +642,7 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 		end
 	end)
 	pTabBtn.button.Parent = tabRow
+	art(pTabBtn.button,9,2,5,24,24,6)
 	tabPreservesBtn = pTabBtn
 
 	local cTabBtn = UiWidgets.createButton({
@@ -657,6 +660,7 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 		end
 	end)
 	cTabBtn.button.Parent = tabRow
+	art(cTabBtn.button,48,3,6,22,22,6)
 	tabCratesBtn = cTabBtn
 
 	local rightUtility = Instance.new("Frame")

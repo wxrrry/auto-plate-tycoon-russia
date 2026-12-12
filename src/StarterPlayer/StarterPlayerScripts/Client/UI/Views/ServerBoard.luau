@@ -3,6 +3,7 @@ local Players=game:GetService("Players")
 local Core=game:GetService("StarterGui")
 local Actions=game:GetService("ContextActionService")
 local Input=game:GetService("UserInputService")
+local art=require(script.Parent.Parent.ReferenceArt)
 local K=require(script.Parent.DashboardKit)
 local Theme=require(script.Parent.Parent.Theme)
 local Notices=require(script.Parent.NotificationsView)
@@ -34,7 +35,8 @@ return function(hud:ScreenGui)
 	local key=K.text(launch,6,0,154,44,"",K.ice,14,true)
 	key.ZIndex=7
 	local launchScale=Instance.new("UIScale",launch)
-	local title=K.text(panel,20,10,384,44,"",K.white,21)
+	local trophy=art(panel,30,13,10,40,43,3)
+	local title=K.text(panel,60,10,384,44,"",K.white,21)
 	local cross=K.button(panel,684,11,45,43,"X",Theme.Colors.Danger,close)
 	local log=false
 	local sort="BoardLevel"
@@ -126,6 +128,8 @@ return function(hud:ScreenGui)
 		panel.Size=UDim2.fromOffset(w,474)
 		scale.Scale=math.clamp(math.min((v.X-24)/w,(v.Y-74)/474),.3,1.16)
 		launchScale.Scale=if v.X<450 then .81 else 1
+		if trophy then trophy.Visible=not small end
+		title.Position=UDim2.fromOffset(if small then 17 else 60,10)
 		title.Size=UDim2.fromOffset(if small then 205 else 384,44)
 		cross.Position=UDim2.fromOffset(w-60,11)
 		switch.Position=UDim2.fromOffset(w-(if small then 194 else 248),11)

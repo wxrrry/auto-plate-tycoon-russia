@@ -403,13 +403,11 @@ function LaptopController.openToPage(pageId: LaptopWindow.PageId)
 	ProximityController.refresh()
 	LaptopWindow.setActivePage(pageId)
 	if not LaptopWindow.isOpen() then
+		-- The HUD always opens on the player's screen, even after using a physical monitor.
+		LaptopWindow.open(ownedGarageNumber,nil)
+		if not LaptopWindow.isOpen() then return end
 		setCharacterControlsEnabled(false)
 		HudView.setLaptopOpen(true)
-		local monitorScreen = if ProximityController.isNearComputer() then getMonitorScreenPart(garage) else nil
-		LaptopWindow.open(ownedGarageNumber, monitorScreen)
-		if monitorScreen then
-			enterMonitorCamera(monitorScreen)
-		end
 	end
 	renderFromState()
 end
@@ -533,11 +531,7 @@ local function mountPages()
 					then (res.garageNumber :: string)
 					else (ProximityController.getGarageNumber() or ownedGarageNumber)
 				NotificationController.notifyTeleported(garageNum)
-				local monitorScreen = getMonitorScreenPart(ownedGarage)
-				if LaptopWindow.isOpen() and monitorScreen then
-					LaptopWindow.setDisplayMode(monitorScreen)
-					enterMonitorCamera(monitorScreen)
-				end
+				renderFromState()
 			else
 				reportApiError(res.error)
 			end

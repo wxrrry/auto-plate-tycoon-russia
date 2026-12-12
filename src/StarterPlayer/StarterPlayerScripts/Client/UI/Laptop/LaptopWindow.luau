@@ -1,10 +1,5 @@
 --!strict
---[[
-	LaptopWindow: PNG + 9-slice stylized Garage Computer Window UI
-	("ГАРАЖ   •   МОЯ КОЛЛЕКЦИЯ НОМЕРОВ").
-	Preserves MonitorScreen SurfaceGui (1120x630, LightInfluence = 0, Brightness = 1)
-	and centered 85% ScreenGui fallback so existing camera zoom mechanics work identically.
-]]
+-- Physical desk and screen overlay share one set of controls.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -58,6 +53,7 @@ type TabButtonHandle = {
 	subStroke: UIStroke,
 }
 
+local MONITOR_SCALE = 1.5
 local CANVAS_WIDTH = 1120
 local CANVAS_HEIGHT = 630
 
@@ -82,14 +78,18 @@ local NAV_TABS: { { id: CanonicalTabId, title: string, sub: string, iconUrl: str
 	},
 }
 
-local OPEN_TWEEN = TweenInfo.new(0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
 
 local LaptopWindow = {}
 
 local screenGui: ScreenGui? = nil
 local surfaceGui: SurfaceGui? = nil
 local backdrop: TextButton? = nil
-local windowGroup: CanvasGroup? = nil
+local art=require(script.Parent.Parent.ReferenceArt)
+local K=require(script.Parent.Parent.Views.DashboardKit)
+local audio=require(script.Parent.Parent.Parent.Controllers.AudioController)
+local teleportRequested:(()->())?=nil
+local windowGroup: Frame? = nil
 local uiScale: UIScale? = nil
 local contentHost: Frame? = nil
 
@@ -147,7 +147,7 @@ end
 
 local function styleTabButton(handle: TabButtonHandle, selected: boolean)
 	if selected then
-		LaptopAssets.applySlice(handle.bgImage, "tab_active_9s", 0.72)
+		handle.bgImage.BackgroundColor3=Color3.fromHex("EF982F")
 		handle.titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 		handle.subLabel.TextColor3 = Color3.fromRGB(255, 245, 204)
 		handle.titleStroke.Color = Color3.fromRGB(102, 46, 4)
@@ -155,7 +155,7 @@ local function styleTabButton(handle: TabButtonHandle, selected: boolean)
 		handle.subStroke.Color = Color3.fromRGB(102, 46, 4)
 		handle.subStroke.Transparency = 0.28
 	else
-		LaptopAssets.applySlice(handle.bgImage, "tab_inactive_9s", 0.72)
+		handle.bgImage.BackgroundColor3=K.raised
 		handle.titleLabel.TextColor3 = Color3.fromRGB(238, 243, 250)
 		handle.subLabel.TextColor3 = Color3.fromRGB(168, 184, 206)
 		handle.titleStroke.Color = Color3.fromRGB(12, 18, 30)
@@ -199,7 +199,7 @@ local function applyTargetHostLayout()
 		windowGroup.AnchorPoint = Vector2.new(0, 0)
 		windowGroup.Position = UDim2.fromScale(0, 0)
 		windowGroup.Size = UDim2.fromOffset(CANVAS_WIDTH, CANVAS_HEIGHT)
-		uiScale.Scale = 1
+		uiScale.Scale = MONITOR_SCALE
 		surfaceGui.Adornee = activeMonitorPart
 		surfaceGui.Enabled = isVisibleState
 		screenGui.Enabled = false
@@ -212,9 +212,9 @@ local function applyTargetHostLayout()
 		local topLeftInset, bottomRightInset = GuiService:GetGuiInset()
 		local safeTop = math.max(topLeftInset.Y, 36)
 		local safeBottom = math.max(bottomRightInset.Y, 10)
-		local availableW = math.max(300, vp.X * 0.85)
-		local availableH = math.max(240, (vp.Y - safeTop - safeBottom) * 0.88)
-		local scaleFactor = math.clamp(math.min(availableW / CANVAS_WIDTH, availableH / CANVAS_HEIGHT), 0.34, 1.0)
+		local availableW = math.max(250, vp.X * 0.96)
+		local availableH = math.max(160, (vp.Y - safeTop - safeBottom) * 0.96)
+		local scaleFactor = math.clamp(math.min(availableW / CANVAS_WIDTH, availableH / CANVAS_HEIGHT), 0.24, 1.18)
 
 		windowGroup.AnchorPoint = Vector2.new(0.5, 0.5)
 		windowGroup.Position = UDim2.new(0.5, 0, 0, math.floor(safeTop + (vp.Y - safeTop - safeBottom) * 0.5))
@@ -249,7 +249,12 @@ function LaptopWindow.setOnCloseRequested(cb: () -> ())
 	onCloseRequested = cb
 end
 
-function LaptopWindow.setOnTeleportRequested(_cb: () -> ())
+function LaptopWindow.setOnTeleportRequested(cb: () -> ())
+	teleportRequested=cb
+end
+
+function LaptopWindow.teleport()
+	if teleportRequested then teleportRequested() end
 end
 
 function LaptopWindow.setOnMaximizeToggle(_cb: () -> ())
@@ -362,7 +367,7 @@ function LaptopWindow.mount()
 	bg.Name = "ModalBackdrop"
 	bg.Size = UDim2.fromScale(1, 1)
 	bg.BackgroundColor3 = Color3.fromRGB(8, 10, 14)
-	bg.BackgroundTransparency = 0.25
+	bg.BackgroundTransparency = 0.49
 	bg.BorderSizePixel = 0
 	bg.Text = ""
 	bg.AutoButtonColor = false
@@ -374,7 +379,7 @@ function LaptopWindow.mount()
 	sGui.ResetOnSpawn = false
 	sGui.Face = Enum.NormalId.Right
 	sGui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	sGui.CanvasSize = Vector2.new(CANVAS_WIDTH, CANVAS_HEIGHT)
+	sGui.CanvasSize = Vector2.new(CANVAS_WIDTH*MONITOR_SCALE, CANVAS_HEIGHT*MONITOR_SCALE)
 	sGui.LightInfluence = 0
 	sGui.Brightness = 1
 	sGui.AlwaysOnTop = false
@@ -383,48 +388,47 @@ function LaptopWindow.mount()
 	sGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	sGui.Parent = playerGui
 
-	-- Keep CanvasGroup completely tint-free (BackgroundTransparency = 1, no UIGradient child)
-	local win = Instance.new("CanvasGroup")
+	local win = Instance.new("Frame")
 	win.Name = "LaptopWindow"
 	win.AnchorPoint = Vector2.new(0, 0)
 	win.Position = UDim2.fromScale(0, 0)
 	win.Size = UDim2.fromOffset(CANVAS_WIDTH, CANVAS_HEIGHT)
 	win.BackgroundTransparency = 1
 	win.BorderSizePixel = 0
-	win.GroupTransparency = 0
+	win.Active = true
 	win.Parent = bg
 
 	local scale = Instance.new("UIScale")
 	scale.Scale = 1
 	scale.Parent = win
 
-	-- 1. MAIN 9-SLICE WINDOW SHELL (Purple -> Cyan Glowing Frame)
-	-- PNG has 12px outer glow padding; visual window spans X=22..1098, Y=26..610
 	local shellImg = Instance.new("ImageLabel")
 	shellImg.Name = "WindowShell"
 	shellImg.Position = UDim2.fromOffset(10, 14)
 	shellImg.Size = UDim2.fromOffset(1100, 608)
 	shellImg.ZIndex = 1
-	LaptopAssets.applySlice(shellImg, "window_shell_9s", 0.92)
+	shellImg.BackgroundColor3=K.base
+	shellImg.BorderSizePixel=0
+	Theme.addCorner(shellImg,UDim.new(0,14))
+	Theme.addStroke(shellImg,K.line,2,0)
+	K.box(shellImg,12,49,1076,2,K.line)
 	shellImg.Parent = win
 
-	-- 2. TOP-LEFT OVERHANGING SLANTED HEADER RIBBON
-	-- PNG 960x118 has 14px top/bot bloom padding; spans X=4..686 overhang cleanly
 	local ribbon = Instance.new("ImageLabel")
 	ribbon.Name = "HeaderRibbon"
 	ribbon.BackgroundTransparency = 1
 	ribbon.Position = UDim2.fromOffset(2, 2)
 	ribbon.Size = UDim2.fromOffset(684, 72)
-	ribbon.Image = LaptopAssets.IMAGES.header_ribbon
+	art(ribbon,1,25,20,42,33,12)
 	ribbon.ScaleType = Enum.ScaleType.Stretch
 	ribbon.ZIndex = 12
 	ribbon.Parent = win
 
 	LaptopAssets.createShadowedText(ribbon, "HeaderTitle", {
-		pos = UDim2.fromOffset(36, 12),
+		pos = UDim2.fromOffset(76, 12),
 		size = UDim2.fromOffset(608, 48),
 		font = Enum.Font.GothamBlack,
-		text = "МЕНЮ НОМЕРОВ • ВЫБИВАНИЕ И УЛУЧШЕНИЕ РФ",
+		text = "ГАРАЖ   /   ЦЕНТР ВЫДАЧИ НОМЕРОВ",
 		color = Color3.fromRGB(255, 255, 255),
 		textSize = 21,
 		xAlign = Enum.TextXAlignment.Left,
@@ -436,7 +440,7 @@ function LaptopWindow.mount()
 	local statusPill = Instance.new("ImageLabel")
 	statusPill.Name = "StatusClusterPill"
 	statusPill.AnchorPoint = Vector2.new(1, 0.5)
-	statusPill.Position = UDim2.fromOffset(1054, 48)
+	statusPill.Position = UDim2.fromOffset(1048, 39)
 	statusPill.AutomaticSize = Enum.AutomaticSize.X
 	statusPill.Size = UDim2.fromOffset(0, 44)
 	statusPill.ZIndex = 12
@@ -481,6 +485,7 @@ function LaptopWindow.mount()
 	cashIcon.LayoutOrder = 1
 	cashIcon.ZIndex = 14
 	cashIcon.Parent = cashGroup
+	if art(cashIcon,51,0,0,24,24,15) then cashIcon.Image="" end
 
 	local cashTextWrap = Instance.new("Frame")
 	cashTextWrap.BackgroundTransparency = 1
@@ -540,6 +545,7 @@ function LaptopWindow.mount()
 	coinIcon.LayoutOrder = 1
 	coinIcon.ZIndex = 14
 	coinIcon.Parent = tokGroup
+	if art(coinIcon,4,0,0,22,22,15) then coinIcon.Image="" end
 
 	local tokTextWrap = Instance.new("Frame")
 	tokTextWrap.BackgroundTransparency = 1
@@ -602,13 +608,15 @@ function LaptopWindow.mount()
 	closeBtn.Name = "CloseButton"
 	closeBtn.BackgroundTransparency = 1
 	closeBtn.AnchorPoint = Vector2.new(0.5, 0.5)
-	closeBtn.Position = UDim2.fromOffset(1092, 30)
+	closeBtn.Position = UDim2.fromOffset(1080, 39)
 	closeBtn.Size = UDim2.fromOffset(54, 54)
-	closeBtn.Image = LaptopAssets.IMAGES.btn_close_red
+	closeBtn.Image = ""
 	closeBtn.ScaleType = Enum.ScaleType.Fit
 	closeBtn.AutoButtonColor = false
 	closeBtn.ZIndex = 16
 	closeBtn.Parent = win
+	local closeFace=K.box(closeBtn,6,6,42,42,Theme.Colors.Danger,8,K.line)
+	K.text(closeFace,0,0,42,42,"X",K.white,19,true)
 
 	closeBtn.MouseEnter:Connect(function()
 		TweenService:Create(closeBtn, TweenInfo.new(0.1), { Size = UDim2.fromOffset(58, 58) }):Play()
@@ -648,7 +656,7 @@ function LaptopWindow.mount()
 		btn.Text = ""
 		btn.AutoButtonColor = false
 		btn.BackgroundTransparency = 1
-		btn.Size = UDim2.fromOffset(228, 66)
+		btn.Size = UDim2.fromOffset(352, 56)
 		btn.LayoutOrder = idx
 		btn.ZIndex = 8
 		btn.Parent = tabBar
@@ -658,6 +666,13 @@ function LaptopWindow.mount()
 		bgImg.Size = UDim2.fromScale(1, 1)
 		bgImg.ZIndex = 8
 		bgImg.Parent = btn
+		bgImg.BorderSizePixel=0
+		Theme.addCorner(bgImg,UDim.new(0,8))
+		Theme.addStroke(bgImg,K.line,1,.1)
+		local fade=Instance.new("UIGradient")
+		fade.Color=ColorSequence.new(K.white,Color3.fromHex("CBD3E2"))
+		fade.Rotation=90
+		fade.Parent=bgImg
 
 		local ico = Instance.new("ImageLabel")
 		ico.Name = "TabIcon"
@@ -669,14 +684,15 @@ function LaptopWindow.mount()
 		ico.ScaleType = Enum.ScaleType.Fit
 		ico.ZIndex = 10
 		ico.Parent = btn
+		ico.Visible=art(btn,({40,41,42})[idx],72,8,50,39,10)==nil
 
 		local tMain, tSh = LaptopAssets.createShadowedText(btn, "Title", {
-			pos = UDim2.fromOffset(64, 15),
+			pos = UDim2.fromOffset(135, 9),
 			size = UDim2.fromOffset(146, 20),
 			font = Enum.Font.GothamBlack,
 			text = tabSpec.title,
 			color = Color3.fromRGB(255, 255, 255),
-			textSize = 15,
+			textSize = 17,
 			xAlign = Enum.TextXAlignment.Left,
 			zIndex = 10,
 		})
@@ -687,7 +703,7 @@ function LaptopWindow.mount()
 		tStroke.Parent = tMain
 
 		local sMain, sSh = LaptopAssets.createShadowedText(btn, "SubTitle", {
-			pos = UDim2.fromOffset(64, 34),
+			pos = UDim2.fromOffset(135, 30),
 			size = UDim2.fromOffset(146, 16),
 			font = Enum.Font.GothamBold,
 			text = tabSpec.sub,
@@ -725,6 +741,7 @@ function LaptopWindow.mount()
 			bgImg.ImageColor3 = Color3.new(1, 1, 1)
 		end)
 		btn.Activated:Connect(function()
+			audio.cue("tab")
 			LaptopWindow.setActivePage(tabSpec.id)
 		end)
 	end
@@ -786,10 +803,12 @@ end
 
 --- Switches between 3D Monitor SurfaceGui (when `monitorScreen` is provided) and ScreenGui fallback.
 function LaptopWindow.setDisplayMode(monitorScreen: BasePart?)
+	if activeMonitorPart and activeMonitorPart~=monitorScreen then setIdleMonitorGuiVisible(activeMonitorPart,true) end
 	if monitorScreen and monitorScreen.Parent then
 		activeMonitorPart = monitorScreen
 		onMonitorState = true
 	else
+		activeMonitorPart=nil
 		onMonitorState = false
 	end
 	applyTargetHostLayout()
@@ -845,12 +864,9 @@ function LaptopWindow.open(garageNumberText: string?, monitorScreen: BasePart?)
 	if garageNumberText then
 		cachedGarageNumber = garageNumberText
 	end
-	if monitorScreen ~= nil then
-		activeMonitorPart = monitorScreen
-		onMonitorState = true
-	elseif monitorScreen == nil and not activeMonitorPart then
-		onMonitorState = false
-	end
+	if activeMonitorPart and activeMonitorPart~=monitorScreen then setIdleMonitorGuiVisible(activeMonitorPart,true) end
+	activeMonitorPart=monitorScreen
+	onMonitorState=monitorScreen~=nil and monitorScreen.Parent~=nil
 	if not screenGui or not windowGroup then
 		return
 	end
@@ -858,10 +874,7 @@ function LaptopWindow.open(garageNumberText: string?, monitorScreen: BasePart?)
 	applyTargetHostLayout()
 	applyNavigationSelection()
 
-	windowGroup.GroupTransparency = 0.15
-	TweenService:Create(windowGroup, OPEN_TWEEN, {
-		GroupTransparency = 0,
-	}):Play()
+	audio.cue("open")
 end
 
 --- Closes the Computer UI and restores IdleMonitorGui if attached to a monitor.
@@ -880,6 +893,10 @@ function LaptopWindow.close()
 	if activeMonitorPart then
 		setIdleMonitorGuiVisible(activeMonitorPart, true)
 	end
+	activeMonitorPart=nil
+	onMonitorState=false
+	surfaceGui.Adornee=nil
+	audio.cue("close")
 end
 
 function LaptopWindow.isOpen(): boolean

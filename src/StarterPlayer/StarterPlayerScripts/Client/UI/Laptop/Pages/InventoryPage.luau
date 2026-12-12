@@ -465,10 +465,12 @@ function InventoryPage.mount(parentFrame: ScrollingFrame, cb: InventoryCallbacks
 	topBar.ZIndex = 5
 	LaptopAssets.applySlice(topBar, "panel_header_9s", 0.72)
 	topBar.Parent = root
+	local art=require(script.Parent.Parent.Parent.ReferenceArt)
+	art(topBar,46,12,7,34,34,7)
 
 	local sumLbl = Instance.new("TextLabel")
 	sumLbl.BackgroundTransparency = 1
-	sumLbl.Position = UDim2.fromOffset(16, 0)
+	sumLbl.Position = UDim2.fromOffset(55, 0)
 	sumLbl.Size = UDim2.fromOffset(520, 48)
 	sumLbl.Font = Enum.Font.GothamBlack
 	sumLbl.Text = `МОИ НОМЕРА: 0/{ProfileConfig.MAX_COLLECTION_SIZE}`
@@ -580,12 +582,13 @@ function InventoryPage.mount(parentFrame: ScrollingFrame, cb: InventoryCallbacks
 	emp.Position=UDim2.fromOffset(10,60)
 	emp.Size=UDim2.fromOffset(680,310)
 	emp.Font = Enum.Font.GothamBold
-	emp.Text = "Номера не найдены. Нажмите [КРУТИТЬ 1X] на вкладке «ВЫБИВАНИЕ»!"
+	emp.Text = "Здесь пока пусто. Проверьте фильтры или откройте «Выбивание»."
 	emp.TextColor3 = Color3.fromRGB(168, 184, 206)
 	emp.TextSize = 15
 	emp.Visible = false
 	emp.ZIndex = 7
 	emp.Parent = bodyPanel
+	art(emp,10,225,47,229,86,8)
 	emptyLabel = emp
 end
 

@@ -1,5 +1,6 @@
 --!strict
 local ui=script.Parent.Parent
+local art=require(ui.ReferenceArt)
 local K=require(script.Parent.DashboardKit)
 local Theme=require(ui.Theme)
 local Plates=require(ui.Components.GostPlateWidget)
@@ -51,7 +52,8 @@ return function(parent:ScreenGui,route:(string)->(),auto:()->())
 	end
 	local controls=K.surface(bar,596,0,222,110)
 	local roll=K.button(controls,9,9,204,44,"",K.gold,function() route("Roll") end)
-	local price=K.text(roll,6,0,192,44,"",K.base,16,true)
+	art(roll,50,5,8,31,28,8)
+	local price=K.text(roll,38,0,159,44,"",K.base,16,true)
 	price.ZIndex=7
 	local toggle=K.button(controls,9,59,99,42,"",K.raised, function() auto() end)
 	local status=K.text(toggle,3,0,93,42,"",K.white,13,true)
@@ -59,7 +61,8 @@ return function(parent:ScreenGui,route:(string)->(),auto:()->())
 	K.button(controls,114,59,99,42,"Тюнинг",Theme.Colors.Primary,function() route("Upgrades") end)
 
 	local wallet=K.surface(bar,828,0,252,110)
-	local cash=K.text(wallet,12,4,228,32,"",K.mint,24,true)
+	art(wallet,51,13,5,34,30,3)
+	local cash=K.text(wallet,51,4,188,32,"",K.mint,24,true)
 	local info=K.text(wallet,10,35,232,18,"",K.muted,12,true)
 	K.button(wallet,10,59,107,42,"Профиль",K.raised,function() route("Profile") end)
 	K.button(wallet,124,59,118,42,"Настройки",K.raised,function() route("Settings") end)

@@ -1,4 +1,5 @@
 --!strict
+local art=require(script.Parent.Parent:WaitForChild("ReferenceArt") :: ModuleScript)
 --[[
 	PassportWindow: Authentic vertical Russian internal passport ("Паспорт РФ / ГСК")
 	modal spread with two pages (Spread 1: Issuance, Photo, Nick, Level, Balance, MRZ;
@@ -1207,6 +1208,7 @@ function PassportWindow.mount(cbs: PassportCallbacks)
 	Theme.addCorner(rBadge, Theme.Radii.Small)
 	Theme.addPadding(rBadge, 2, 7)
 	rBadge.Parent = lRow
+	art(rBadge,33,-29,-3,20,20,7)
 
 	local rBadgeLbl = Instance.new("TextLabel")
 	rBadgeLbl.BackgroundTransparency = 1

@@ -107,7 +107,32 @@ local SLICES: { [string]: SliceAssetSpec } = {
 LaptopAssets.SLICES = table.freeze(SLICES)
 
 --- Configures `img` (`ImageLabel` or `ImageButton`) as a 9-sliced image using `sliceKey`.
+-- Panels and controls are drawn at display resolution, including in offline Studio sessions.
+local fills:{[string]:string}={
+	panel_card_9s="203244",panel_header_9s="354D63",status_pill_9s="172839",
+	tab_active_9s="D88829",tab_inactive_9s="35495D",btn_green_9s="208552",
+	btn_blue_9s="246EAB",btn_gold_9s="BC751F",btn_upgrade_9s="286EA3",
+}
 function LaptopAssets.applySlice(img: ImageLabel | ImageButton, sliceKey: string, sliceScaleOverride: number?)
+	local fill=fills[sliceKey]
+	if fill then
+		img.Image=""
+		img.BackgroundTransparency=img.ImageTransparency
+		img.BackgroundColor3=Color3.fromHex(fill)
+		img.BorderSizePixel=0
+		if not img:FindFirstChildOfClass("UICorner") and not string.match(img.Name,"^UpgradeRow_") and not string.match(img.Name,"^PlateCard_") then
+			local corner=Instance.new("UICorner")
+			corner.CornerRadius=UDim.new(0,8)
+			corner.Parent=img
+		end
+		if not img:FindFirstChildOfClass("UIGradient") then
+			local light=Instance.new("UIGradient")
+			light.Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromHex("D2DDEB"))
+			light.Rotation=90
+			light.Parent=img
+		end
+		return
+	end
 	local spec = SLICES[sliceKey]
 	if not spec then
 		warn(`[LaptopAssets] Unknown slice key: {sliceKey}`)
@@ -158,7 +183,7 @@ function LaptopAssets.createShadowedText(
 	shadow.Font = font
 	shadow.Text = props.text
 	shadow.TextColor3 = Color3.fromRGB(6, 10, 18)
-	shadow.TextTransparency = 0.25
+	shadow.TextTransparency = 0.58
 	shadow.TextSize = textSize
 	shadow.TextXAlignment = xAlign
 	shadow.TextYAlignment = yAlign

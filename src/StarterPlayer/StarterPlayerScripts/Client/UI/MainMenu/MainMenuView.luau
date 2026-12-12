@@ -1,4 +1,5 @@
 --!strict
+local art=require(script.Parent.Parent:WaitForChild("ReferenceArt") :: ModuleScript)
 --[[
 	MainMenuView: Clean, minimal, cinematic Main Menu overlay paired with the live 3D
 	neon garage studio. Zero clutter — just a soft left gradient vignette, crisp brand
@@ -212,6 +213,7 @@ function MainMenuView.mount(onPlayClicked: () -> ()): MenuViewHandle
 		cornerRadius = Theme.Radii.Large,
 	})
 	playBtnHandle.button.Parent = contentPanel
+	art(playBtnHandle.button,3,14,9,42,38,9)
 
 	local pulseTween = TweenService:Create(
 		playBtnHandle.stroke,

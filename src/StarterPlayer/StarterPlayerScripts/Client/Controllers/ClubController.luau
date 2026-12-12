@@ -46,7 +46,7 @@ local function button(f:Instance,x:number,y:number,w:number,h:number,s:string,bg
   borderColor=if bg==gold then gold else c.BorderLight,textColor=if bg==gold then c.TextDark else c.TextPrimary,textSize=15})
  b.button.Position=UDim2.fromOffset(x,y)
  b.button.Parent=f
- b.button.Activated:Connect(fn)
+ b.button.Activated:Connect(function() audio.cue("tab") fn() end)
  return b.button
 end
 local function list(f:Instance,y:number,h:number)
@@ -86,7 +86,8 @@ local show:(string)->()
 local metric,scope=1,"Global"
 local function board(f:Frame)
  for i,name in {"ПО НОМЕРАМ","ПО УРОВНЮ","БОГАТЕЙШИЕ"} do
-  button(f,16+(i-1)*318,68,310,48,name,if metric==i then gold else nil,function() metric=i show("Leaderboard") end)
+  local tab=button(f,16+(i-1)*318,68,310,48,name,if metric==i then gold else nil,function() metric=i show("Leaderboard") end)
+  art(tab,32+i,20,7,30,34,6)
  end
  for i,name in {"Global","Server"} do
   button(f,16+(i-1)*178,127,168,42,if i==1 then "Весь мир" else "Сервер",if scope==name then c.Primary else nil,function() scope=name show("Leaderboard") end)
@@ -141,10 +142,14 @@ local function settings(f:Frame)
  }
  for i,opt in options do
   local a=box(f,18+(i-1)%2*477,77+math.floor((i-1)/2)*190,465,175,c.Surface,c.BorderLight)
+  if i==1 then
+   txt(a,13,134,275,32,"Звуки игры")
+   button(a,299,129,145,42,if audio.effectsOn() then "ВКЛ." else "ВЫКЛ.",if audio.effectsOn() then c.Success else c.Danger,function() audio.toggleEffects() show("Settings") end)
+  end
   art(a,opt[5] :: number,18,16,36,34,2)
   txt(a,65,13,362,41,opt[1] :: string,gold,20)
-  txt(a,13,81,275,51,opt[2] :: string)
-  button(a,299,81,145,51,if opt[3] then "ВКЛ." else "ВЫКЛ.",if opt[3] then c.Success else c.Danger,function()
+  txt(a,13,69,275,48,opt[2] :: string)
+  button(a,299,69,145,48,if opt[3] then "ВКЛ." else "ВЫКЛ.",if opt[3] then c.Success else c.Danger,function()
    local toggle=opt[4] :: ()->()
    toggle()
    show("Settings")
@@ -218,8 +223,7 @@ local function tradeView(f:Frame,d:any)
    txt(side,12,291,400,48,if a.confirmed then "ПОДТВЕРЖДЕНО" elseif a.ready then "ГОТОВ" else "Выбирает номера…",if a.ready then green else c.TextSecondary,20)
   end
  end
- txt(f,442,175,96,60,"-->",c.PrimaryAccent,29)
- txt(f,442,222,96,60,"<--",gold,29)
+ if not art(f,44,442,188,96,80,3) then txt(f,442,185,96,60,"< >",gold,29) end
  txt(f,16,430,941,44,table.concat(session.log,"\n"),c.TextSecondary,15)
  for i,t in {"Добавь номер","Добавь денег","Согласен"} do
   button(f,18+(i-1)*164,476,155,42,t,nil,function() send("phrase",i) end)
@@ -238,7 +242,7 @@ show=function(id:string)
  local d=state.getSnapshot()
  if not d then shade.Visible=false return end
  local title=box(window,2,2,976,54,c.Surface,c.Border)
- art(title,({Leaderboard=5,Quests=7,Trade=11,Settings=23})[id],9,6,47,41,2)
+ art(title,({Leaderboard=30,Quests=7,Trade=43,Settings=23})[id],9,6,47,41,2)
  txt(title,65,6,435,42,(titles :: any)[id],c.TextPrimary,22).TextXAlignment=Enum.TextXAlignment.Left
  txt(title,524,6,235,42,theme.formatCurrency(d.balance),green,21)
  txt(title,767,6,135,42,"LVL "..d.level,gold,19)

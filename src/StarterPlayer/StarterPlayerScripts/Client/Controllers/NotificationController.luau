@@ -121,6 +121,7 @@ local ERROR_MESSAGES: { [string]: string } = {
 local RARITY_RANK = EconomyConfig.RARITY_RANK
 
 local NotificationController = {}
+local audio=require(script.Parent.AudioController)
 
 local connections: { RBXScriptConnection } = {}
 local initialized = false
@@ -136,6 +137,9 @@ function NotificationController.push(
 	durationOverride: number?,
 	highlight: boolean?
 )
+	if category=="PlateSold" or category=="ShopPurchased" then audio.cue("sale")
+	elseif category=="UpgradePurchased" or category=="LevelUp" then audio.cue("upgrade")
+	elseif category=="OperationError" or category=="InsufficientFunds" then audio.cue("error") end
 	local style = CATEGORY_STYLES[category] or CATEGORY_STYLES.OperationError
 	NotificationsView.showToast({
 		tag = tagOverride or style.tag,
@@ -498,6 +502,12 @@ function NotificationController.init()
 		autoRollTickEvent.OnClientEvent:Connect(function(tickResult: unknown)
 			if typeof(tickResult) == "table" then
 				NotificationController.notifyRollResult(tickResult :: { [string]: any })
+				local window=require(UIFolder.Laptop.LaptopWindow)
+				if window.isOpen() and window.getActivePage()=="Roll" then
+					require(UIFolder.Laptop.Pages.RollPage).showServerRollResult(tickResult :: {[string]:any})
+				else
+					audio.cue("win")
+				end
 			end
 		end)
 	)
