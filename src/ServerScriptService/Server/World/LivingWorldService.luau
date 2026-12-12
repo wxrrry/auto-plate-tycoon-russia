@@ -477,7 +477,15 @@ local function updateOwnerGarageCar(player: Player, garage: Model)
 
 	local snap = PlayerDataService.getProfileSnapshot(player)
 	local bestPlate: PlateRecord? = if snap and snap.plates then getBestPlate(snap.plates) else nil
-	local plateKey = if bestPlate then `{bestPlate.id}:{bestPlate.rarity}` else "DEFAULT"
+	local manual=snap and snap.carPlateId~=nil
+	if snap and manual then
+		bestPlate=nil
+		for _,p in snap.plates do
+			if p.id==snap.carPlateId then bestPlate=p break end
+		end
+	end
+	player:SetAttribute("DisplayedPlateId",if bestPlate then bestPlate.id else "")
+	local plateKey = if bestPlate then `{bestPlate.id}:{bestPlate.rarity}:{bestPlate.digits}:{bestPlate.region}:{bestPlate.letters}` elseif manual then "EMPTY" else "DEFAULT"
 
 	if ownerCarsByGarage[garage] and lastCarPlateKeyByGarage[garage] == plateKey then
 		return
@@ -553,28 +561,28 @@ local function updateOwnerGarageCar(player: Player, garage: Model)
 		})
 	end
 
-	-- Mount the owner's best 3D GOST license plate on the front bumper facing out toward the street!
-	local plateLetters = if bestPlate then bestPlate.letters else "ААА"
-	local plateDigits = if bestPlate then bestPlate.digits else "001"
-	local plateRegion = if bestPlate then bestPlate.region else "77"
-	local plateType = if bestPlate then bestPlate.plateType else nil
+	if bestPlate or not manual then
+		local plateLetters = if bestPlate then bestPlate.letters else "ААА"
+		local plateDigits = if bestPlate then bestPlate.digits else "001"
+		local plateRegion = if bestPlate then bestPlate.region else "77"
+		local plateType = if bestPlate then bestPlate.plateType else nil
 
-	PlateModelBuilder.build({
-		name = "OwnerCarFrontPlate",
-		letters = plateLetters,
-		digits = plateDigits,
-		region = plateRegion,
-		rarity = rarity,
-		plateType = plateType,
-		width = 1.65,
-		thickness = 0.045,
-		cframe = baseCF * CFrame.new(0, 1.02, 5.18) * CFrame.Angles(0, math.pi, 0),
-		includeBolts = true,
-		highDetail = false,
-		emitPointLight = (rarity == "Legendary" or rarity == "Mythic" or rarity == "Epic"),
-		parent = carModel,
-	})
-
+		PlateModelBuilder.build({
+			name = "OwnerCarFrontPlate",
+			letters = plateLetters,
+			digits = plateDigits,
+			region = plateRegion,
+			rarity = rarity,
+			plateType = plateType,
+			width = 1.65,
+			thickness = 0.045,
+			cframe = baseCF * CFrame.new(0, 1.02, 5.18) * CFrame.Angles(0, math.pi, 0),
+			includeBolts = true,
+			highDetail = false,
+			emitPointLight = (rarity == "Legendary" or rarity == "Mythic" or rarity == "Epic"),
+			parent = carModel,
+		})
+	end
 	carModel.Parent = garage
 	ownerCarsByGarage[garage] = carModel
 end

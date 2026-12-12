@@ -11,7 +11,6 @@ local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local Theme = require(script.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
 local ComponentsFolder = script.Parent.Parent:WaitForChild("Components")
 local UiIcons = require(ComponentsFolder:WaitForChild("UiIcons") :: ModuleScript)
-local UiWidgets = require(ComponentsFolder:WaitForChild("UiWidgets") :: ModuleScript)
 
 export type LastDropEntry = {
 	plate: GameTypes.PlateRecord,
@@ -22,6 +21,8 @@ export type LastDropEntry = {
 export type HudRenderModel = {
 	plates: {GameTypes.PlateRecord},
 	balance: number,
+	luck: number,
+	carPlateId: string?,
 	garageNumber: string?,
 	hasOwnedGarage: boolean,
 	collectionCount: number,
@@ -69,7 +70,6 @@ local HudView = {}
 local screenGui: ScreenGui? = nil
 local laptopOpenState = false
 local quick:any=nil
-local teleportBtnHandle: UiWidgets.ButtonHandle? = nil
 local leftTileDock: Frame? = nil
 local leftTileScale: UIScale? = nil
 local tileHandles: { TileHandles } = {}
@@ -85,7 +85,9 @@ local onToggleAutoRoll: (() -> ())? = nil
 
 local function updateResponsiveLayout(vp: Vector2)
 	if leftTileScale then leftTileScale.Scale=math.clamp(math.min((vp.Y-185)/310,vp.X/720),.52,1) end
-	if quick then quick.resize(vp) end
+	if quick then
+		quick.resize(vp)
+	end
 end
 
 local TILE_THEME_COLORS: {[string]:Color3} = {
@@ -136,23 +138,24 @@ local function createNavTile(
 	iconSlot.Name = "IconSlot"
 	iconSlot.BackgroundTransparency = 1
 	iconSlot.AnchorPoint = Vector2.new(0.5, 0)
-	iconSlot.Position = UDim2.new(0.5, 0, 0, 6)
-	iconSlot.Size = UDim2.fromScale(0.74, 0.68)
+
 	iconSlot.ZIndex = 2
 	iconSlot.Parent = visualBody
 
 	iconSlot.Position=UDim2.fromOffset(35,4)
 	iconSlot.Size=UDim2.fromOffset(62,49)
 	local offset=if layoutOrder==4 then 6 else 0
-	if not art(iconSlot,layoutOrder,0,offset,62,49-offset,2) then
+	local tile=art(visualBody,53+layoutOrder,0,0,70,70,2)
+	if not tile and not art(iconSlot,layoutOrder,0,offset,62,49-offset,2) then
 		local icon=UiIcons.create(iconKey,42,nil)
 		icon.AnchorPoint=Vector2.new(.5,.5)
 		icon.Position=UDim2.fromScale(.5,.5)
 		icon.Parent=iconSlot
 	end
-	if layoutOrder==1 then art(visualBody,8,49,-15,27,31,6) end
+	if layoutOrder==1 then art(visualBody,75,46,-16,29,31,6) end
 
 	local label = Instance.new("TextLabel")
+	label.Visible=tile==nil
 	label.Name = "Label"
 	label.BackgroundTransparency = 1
 	label.Position = UDim2.fromOffset(1,51)
@@ -268,37 +271,12 @@ function HudView.mount()
 	gui.DisplayOrder = 10
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-	-- 1. Top-left "В бокс" button (visible only when far from PC)
-	local tpHandle = UiWidgets.createButton({
-		name = "TeleportToBoxButton",
-		text = "В бокс",
-		size = UDim2.fromOffset(146, 48),
-		bgColor = Theme.Colors.Primary,
-		textColor = Theme.Colors.TextPrimary,
-		borderColor = Theme.Colors.PrimaryAccent,
-		textSize = 15,
-		uiIconKey = "icon_teleport",
-		iconSize = 30,
-		iconColor = Theme.Colors.TextPrimary,
-		cornerRadius = Theme.Radii.Large,
-	})
-	tpHandle.button.AnchorPoint = Vector2.new(0, 0)
-	tpHandle.button.Position = UDim2.fromOffset(14, 10)
-	tpHandle.button.Visible = false
-	tpHandle.button.Activated:Connect(function()
-		if onTeleportClicked then
-			onTeleportClicked()
-		end
-	end)
-	tpHandle.button.Parent = gui
-
-	-- 2. Left 2x4 extensible tile dock
 	local tileDock = Instance.new("Frame")
 	tileDock.Name = "LeftTileDock"
 	tileDock.BackgroundTransparency = 1
 	tileDock.BorderSizePixel = 0
 	tileDock.AnchorPoint = Vector2.new(0, 0.5)
-	tileDock.Position = UDim2.new(0, 13, 0.45, 0)
+	tileDock.Position = UDim2.new(0, 11, 0.49, 0)
 	tileDock.Size = UDim2.fromOffset(150, 312)
 	tileDock.AutomaticSize = Enum.AutomaticSize.None
 	tileDock.Parent = gui
@@ -326,10 +304,10 @@ function HudView.mount()
 	local colBadge = Instance.new("Frame")
 	colBadge.Name = "CountBadge"
 	colBadge.AnchorPoint = Vector2.new(1, 0)
-	colBadge.Position = UDim2.new(1, 6, 0, -6)
-	colBadge.AutomaticSize = Enum.AutomaticSize.X
-	colBadge.Size = UDim2.fromOffset(0, 16)
-	colBadge.BackgroundColor3 = Theme.Colors.InfoBg
+	colBadge.Position = UDim2.new(1, 6, 0, -5)
+	colBadge.AutomaticSize = Enum.AutomaticSize.None
+	colBadge.Size = UDim2.fromOffset(42, 18)
+	colBadge.BackgroundColor3 = Color3.fromHex("161A20")
 	colBadge.BorderSizePixel = 0
 	colBadge.ZIndex = 4
 	Theme.addCorner(colBadge, Theme.Radii.Small)
@@ -340,12 +318,13 @@ function HudView.mount()
 	local colBadgeLbl = Instance.new("TextLabel")
 	colBadgeLbl.Name = "CountText"
 	colBadgeLbl.BackgroundTransparency = 1
-	colBadgeLbl.AutomaticSize = Enum.AutomaticSize.X
-	colBadgeLbl.Size = UDim2.fromScale(0, 1)
+	colBadgeLbl.AutomaticSize = Enum.AutomaticSize.None
+	colBadgeLbl.Size = UDim2.fromScale(1, 1)
 	colBadgeLbl.Text = "0"
 	colBadgeLbl.TextColor3 = Theme.Colors.TextPrimary
 	colBadgeLbl.Font = Theme.Fonts.Bold
 	colBadgeLbl.TextSize = 9
+	colBadgeLbl.TextScaled=true
 	colBadgeLbl.ZIndex = 5
 	colBadgeLbl.Parent = colBadge
 
@@ -374,14 +353,14 @@ function HudView.mount()
 	local questTile=createNavTile("Quests","КВЕСТЫ","icon_passport",7)
 	questTile.Parent=tileDock
 	quick=require(script.Parent.QuickBar)(gui,function(id:string)
-		if id=="Profile" and onProfileClicked then onProfileClicked()
+		if id=="Teleport" and onTeleportClicked then onTeleportClicked()
+		elseif id=="Profile" and onProfileClicked then onProfileClicked()
 		elseif onTileClicked then onTileClicked(id) end
 	end,function()
 		if onToggleAutoRoll then onToggleAutoRoll() end
 	end)
 	gui.Parent=playerGui
 	screenGui=gui
-	teleportBtnHandle=tpHandle
 	leftTileDock=tileDock
 	leftTileScale=tScale
 	collectionBadgeFrame=colBadge
@@ -398,11 +377,6 @@ function HudView.render(model: HudRenderModel)
 	end
 
 	if quick then quick.render(model) end
-	-- Top-left "В бокс" visibility
-	if teleportBtnHandle then
-		teleportBtnHandle.button.Visible = (not model.isNearComputer) and model.hasOwnedGarage
-	end
-
 	-- Left 2x4 tile badges
 	if collectionBadgeLabel and collectionBadgeFrame then
 		collectionBadgeLabel.Text = `{model.collectionCount}/{model.maxCollection}`

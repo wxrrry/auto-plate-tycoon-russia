@@ -1,20 +1,11 @@
 --!strict
-local art=require(script.Parent.Parent:WaitForChild("ReferenceArt") :: ModuleScript)
---[[
-	MainMenuView: Clean, minimal, cinematic Main Menu overlay paired with the live 3D
-	neon garage studio. Zero clutter — just a soft left gradient vignette, crisp brand
-	typography with Russian tricolor accent, one short tagline, a bold tactile "НАЧАТЬ ИГРУ"
-	CTA button, and a smooth full-screen transition curtain.
-]]
-
-local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
-
-local UIFolder = script.Parent.Parent
-local Theme = require(UIFolder:WaitForChild("Theme", 10) :: ModuleScript)
-local ComponentsFolder = UIFolder:WaitForChild("Components", 10) :: Folder
-local UiWidgets = require(ComponentsFolder:WaitForChild("UiWidgets", 10) :: ModuleScript)
-
+local Players=game:GetService("Players")
+local TweenService=game:GetService("TweenService")
+local ui=script.Parent.Parent
+local K=require(ui.Views.DashboardKit)
+local Theme=require(ui.Theme)
+local art=require(ui.ReferenceArt)
+local audio=require(ui.Parent.Controllers.AudioController)
 export type MenuViewHandle = {
 	screenGui: ScreenGui,
 	playEntrance: () -> (),
@@ -26,321 +17,148 @@ export type MenuViewHandle = {
 
 local MainMenuView = {}
 
---- Mounts the minimal cinematic Main Menu ScreenGui into PlayerGui and wires `onPlayClicked`.
-function MainMenuView.mount(onPlayClicked: () -> ()): MenuViewHandle
-	local localPlayer = Players.LocalPlayer
-	local playerGui = localPlayer:WaitForChild("PlayerGui", 10) :: PlayerGui
 
-	local existing = playerGui:FindFirstChild("MainMenuGui")
-	if existing then
-		existing:Destroy()
+function MainMenuView.mount(onPlayClicked:()->()):MenuViewHandle
+	local me=Players.LocalPlayer
+	local playerGui=me:WaitForChild("PlayerGui")
+	local old=playerGui:FindFirstChild("MainMenuGui")
+	if old then old:Destroy() end
+	local gui=Instance.new("ScreenGui")
+	gui.Name="MainMenuGui"
+	gui.DisplayOrder=100
+	gui.IgnoreGuiInset=true
+	gui.ResetOnSpawn=false
+	gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+	local ink=Color3.fromHex("091121")
+	local amber=Color3.fromHex("FFBD34")
+	local cyan=Color3.fromHex("58E6FF")
+	local veil=K.box(gui,0,0,1,1,ink)
+	veil.Size=UDim2.fromScale(1,1)
+	local gradient=Instance.new("UIGradient",veil)
+	gradient.Transparency=NumberSequence.new({
+		NumberSequenceKeypoint.new(0,.01),NumberSequenceKeypoint.new(.24,.18),
+		NumberSequenceKeypoint.new(.55,.95),NumberSequenceKeypoint.new(.82,1),NumberSequenceKeypoint.new(1,.28)})
+	local panel=K.box(gui,0,0,476,388,ink)
+	panel.Name="Title"
+	panel.BackgroundTransparency=1
+	panel.ZIndex=4
+	local scale=Instance.new("UIScale",panel)
+	local brand=K.box(panel,0,0,476,232,ink)
+	brand.BackgroundTransparency=1
+	brand.Rotation=-4
+	local function stripe(host:Instance,x:number,y:number,w:number,h:number,c:Color3)
+		local line=K.box(host,x,y,w,h,c,1)
+		line.Rotation=-19
+		return line
 	end
-
-	local screenGui = Instance.new("ScreenGui")
-	screenGui.Name = "MainMenuGui"
-	screenGui.ResetOnSpawn = false
-	screenGui.IgnoreGuiInset = true
-	screenGui.DisplayOrder = 100
-	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-
-	-- Soft left cinematic gradient vignette (no boxy card framing, full focus on 3D scene)
-	local vignette = Instance.new("Frame")
-	vignette.Name = "LeftVignette"
-	vignette.Size = UDim2.fromScale(0.58, 1)
-	vignette.Position = UDim2.fromScale(0, 0)
-	vignette.BackgroundColor3 = Color3.fromRGB(7, 10, 18)
-	vignette.BorderSizePixel = 0
-	vignette.ZIndex = 1
-	vignette.Parent = screenGui
-
-	local vignetteGrad = Instance.new("UIGradient")
-	vignetteGrad.Rotation = 0
-	vignetteGrad.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.12),
-		NumberSequenceKeypoint.new(0.50, 0.42),
-		NumberSequenceKeypoint.new(0.82, 0.82),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	vignetteGrad.Parent = vignette
-
-	-- Subtle bottom letterbox gradient for cinematic depth
-	local bottomFade = Instance.new("Frame")
-	bottomFade.Name = "BottomVignette"
-	bottomFade.AnchorPoint = Vector2.new(0, 1)
-	bottomFade.Position = UDim2.fromScale(0, 1)
-	bottomFade.Size = UDim2.new(1, 0, 0.18, 0)
-	bottomFade.BackgroundColor3 = Color3.fromRGB(7, 10, 18)
-	bottomFade.BorderSizePixel = 0
-	bottomFade.ZIndex = 1
-	bottomFade.Parent = screenGui
-
-	local bottomGrad = Instance.new("UIGradient")
-	bottomGrad.Rotation = 270
-	bottomGrad.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.35),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	bottomGrad.Parent = bottomFade
-
-	-- Clean floating left hero stack (zero heavy container box)
-	local contentPanel = Instance.new("Frame")
-	contentPanel.Name = "HeroContent"
-	contentPanel.AnchorPoint = Vector2.new(0, 0.5)
-	contentPanel.Position = UDim2.new(0, 72, 0.5, 0)
-	contentPanel.Size = UDim2.fromOffset(420, 290)
-	contentPanel.BackgroundTransparency = 1
-	contentPanel.ZIndex = 5
-	contentPanel.Parent = screenGui
-
-	local contentScale = Instance.new("UIScale")
-	contentScale.Scale = 1
-	contentScale.Parent = contentPanel
-
-	local contentLayout = Instance.new("UIListLayout")
-	contentLayout.FillDirection = Enum.FillDirection.Vertical
-	contentLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	contentLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	contentLayout.Padding = UDim.new(0, 14)
-	contentLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	contentLayout.Parent = contentPanel
-
-	-- Thin sleek Russian tricolor accent bar
-	local tricolorRow = Instance.new("Frame")
-	tricolorRow.Name = "TricolorBar"
-	tricolorRow.Size = UDim2.fromOffset(108, 4)
-	tricolorRow.BackgroundTransparency = 1
-	tricolorRow.LayoutOrder = 1
-	tricolorRow.Parent = contentPanel
-
-	local tricolorLayout = Instance.new("UIListLayout")
-	tricolorLayout.FillDirection = Enum.FillDirection.Horizontal
-	tricolorLayout.Padding = UDim.new(0, 3)
-	tricolorLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	tricolorLayout.Parent = tricolorRow
-
-	for idx, col in {
-		Color3.fromRGB(244, 247, 252),
-		Color3.fromRGB(38, 108, 224),
-		Color3.fromRGB(224, 56, 48),
-	} do
-		local seg = Instance.new("Frame")
-		seg.Name = `Band_{idx}`
-		seg.Size = UDim2.fromOffset(34, 4)
-		seg.BackgroundColor3 = col
-		seg.BorderSizePixel = 0
-		seg.LayoutOrder = idx
-		Theme.addCorner(seg, Theme.Radii.Pill)
-		seg.Parent = tricolorRow
-	end
-
-	-- Bold crisp title block
-	local titleWrap = Instance.new("Frame")
-	titleWrap.Name = "TitleWrap"
-	titleWrap.Size = UDim2.new(1, 0, 0, 86)
-	titleWrap.BackgroundTransparency = 1
-	titleWrap.LayoutOrder = 2
-	titleWrap.Parent = contentPanel
-
-	local titleLayout = Instance.new("UIListLayout")
-	titleLayout.FillDirection = Enum.FillDirection.Vertical
-	titleLayout.Padding = UDim.new(0, 2)
-	titleLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	titleLayout.Parent = titleWrap
-
-	local mainTitle = Instance.new("TextLabel")
-	mainTitle.Name = "MainTitle"
-	mainTitle.BackgroundTransparency = 1
-	mainTitle.Size = UDim2.new(1, 0, 0, 54)
-	mainTitle.Font = Theme.Fonts.Bold
-	mainTitle.Text = "АВТОНОМЕР-ПРО"
-	mainTitle.TextSize = 46
-	mainTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
-	mainTitle.TextXAlignment = Enum.TextXAlignment.Left
-	mainTitle.LayoutOrder = 1
-	mainTitle.Parent = titleWrap
-
-	local titleGrad = Instance.new("UIGradient")
-	titleGrad.Rotation = 90
-	titleGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(206, 222, 244)),
-	})
-	titleGrad.Parent = mainTitle
-
-	local subTitle = Instance.new("TextLabel")
-	subTitle.Name = "SubTitle"
-	subTitle.BackgroundTransparency = 1
-	subTitle.Size = UDim2.new(1, 0, 0, 22)
-	subTitle.Font = Theme.Fonts.Bold
-	subTitle.Text = "AUTO PLATE TYCOON  ·  RUSSIA"
-	subTitle.TextSize = 15
-	subTitle.TextColor3 = Theme.Colors.AccentAmber
-	subTitle.TextXAlignment = Enum.TextXAlignment.Left
-	subTitle.LayoutOrder = 2
-	subTitle.Parent = titleWrap
-
-	-- Single short atmospheric tagline
-	local tagline = Instance.new("TextLabel")
-	tagline.Name = "Tagline"
-	tagline.BackgroundTransparency = 1
-	tagline.Size = UDim2.new(1, 0, 0, 24)
-	tagline.Font = Theme.Fonts.Regular
-	tagline.Text = "Охота за легендарными госномерами"
-	tagline.TextSize = 16
-	tagline.TextColor3 = Theme.Colors.TextSecondary
-	tagline.TextXAlignment = Enum.TextXAlignment.Left
-	tagline.LayoutOrder = 3
-	tagline.Parent = contentPanel
-
-	-- Breathing spacer
-	local spacer = Instance.new("Frame")
-	spacer.Name = "Spacer"
-	spacer.Size = UDim2.new(1, 0, 0, 10)
-	spacer.BackgroundTransparency = 1
-	spacer.LayoutOrder = 4
-	spacer.Parent = contentPanel
-
-	-- Bold primary CTA button: "НАЧАТЬ ИГРУ"
-	local playBtnHandle = UiWidgets.createButton({
-		name = "StartGameButton",
-		text = "НАЧАТЬ ИГРУ",
-		size = UDim2.fromOffset(296, 58),
-		bgColor = Theme.Colors.Primary,
-		textColor = Theme.Colors.TextPrimary,
-		borderColor = Theme.Colors.AccentAmber,
-		textSize = 20,
-		layoutOrder = 5,
-		cornerRadius = Theme.Radii.Large,
-	})
-	playBtnHandle.button.Parent = contentPanel
-	art(playBtnHandle.button,3,14,9,42,38,9)
-
-	local pulseTween = TweenService:Create(
-		playBtnHandle.stroke,
-		TweenInfo.new(1.05, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-		{ Transparency = 0.02 }
-	)
-	pulseTween:Play()
-
-	-- Full-screen cinematic transition curtain
-	local curtain = Instance.new("Frame")
-	curtain.Name = "TransitionCurtain"
-	curtain.Size = UDim2.fromScale(1, 1)
-	curtain.Position = UDim2.fromScale(0, 0)
-	curtain.BackgroundColor3 = Color3.fromRGB(7, 10, 18)
-	curtain.BackgroundTransparency = 0
-	curtain.BorderSizePixel = 0
-	curtain.ZIndex = 50
-	curtain.Parent = screenGui
-
-	local clickConn = playBtnHandle.button.Activated:Connect(function()
-		onPlayClicked()
-	end)
-
-	local function updateScale()
-		local cam = workspace.CurrentCamera
-		if not cam then
-			return
+	for i,c in {K.white,Color3.fromHex("378CFF"),Color3.fromHex("FF464C")} do stripe(brand,16*i,6,11,20,c) end
+	K.text(brand,76,2,365,27,"РОССИЯ    /    ГАРАЖНЫЙ КЛУБ",cyan,16)
+	local function headline(y:number,w:number,word:string,top:Color3,bottom:Color3)
+		for _,depth in {7,0} do
+			local t=K.text(brand,depth,y+depth,w,108,word,if depth==0 then K.white else ink,103)
+			t.Font=Enum.Font.GothamBlack
+			t.TextStrokeColor3=ink
+			t.TextStrokeTransparency=.12
+			if depth==0 then
+				local g=Instance.new("UIGradient",t)
+				g.Color=ColorSequence.new(top,bottom)
+				g.Rotation=90
+			end
 		end
-		local vp = cam.ViewportSize
-		local scale = math.clamp(math.min(vp.X / 1280, vp.Y / 720), 0.72, 1.15)
-		contentScale.Scale = scale
-		contentPanel.Position = UDim2.new(0, math.floor(68 * scale), 0.5, 0)
 	end
-	updateScale()
-
-	local vpConn: RBXScriptConnection? = nil
-	if workspace.CurrentCamera then
-		vpConn = workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+	headline(20,318,"АВТО",K.white,Color3.fromHex("BDDFFF"))
+	headline(106,470,"НОМЕРА",Color3.fromHex("FFF693"),Color3.fromHex("FF890D"))
+	for i=1,3 do stripe(brand,326+i*26,53,14,54,if i==3 then amber else cyan).BackgroundTransparency=(3-i)*.25 end
+	K.box(brand,7,213,440,4,amber,2)
+	K.text(panel,8,238,445,29,"Собирай номера. Прокачивай гараж.",K.white,18)
+	local play=K.button(panel,6,284,360,76,"",amber,onPlayClicked)
+	play.Name="Play"
+	local playText=K.text(play,23,0,270,76,"ИГРАТЬ",ink,33,true)
+	playText.ZIndex=6
+	for i=0,1 do
+		for _,dir in {-1,1} do
+			local slash=K.box(play,291+i*17,35+dir*7,23,6,ink,2)
+			slash.Rotation=-dir*45
+			slash.ZIndex=6
+		end
 	end
-
-	screenGui.Parent = playerGui
-
-	local destroyed = false
-
-	local handle: MenuViewHandle = {
-		screenGui = screenGui,
-
-		playEntrance = function()
-			if destroyed then
-				return
-			end
-			local targetPos = contentPanel.Position
-			contentPanel.Position = UDim2.new(targetPos.X.Scale, targetPos.X.Offset - 44, targetPos.Y.Scale, targetPos.Y.Offset)
-			TweenService:Create(
-				contentPanel,
-				TweenInfo.new(0.65, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-				{ Position = targetPos }
-			):Play()
-			TweenService:Create(
-				curtain,
-				TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ BackgroundTransparency = 1 }
-			):Play()
+	local music:TextButton
+	local function refreshMusic()
+		local on=audio.isMusicEnabled()
+		music.BackgroundTransparency=1
+		local mute=music:FindFirstChild("Muted") :: Frame
+		mute.Visible=not on
+	end
+	music=K.button(panel,379,284,76,76,"",K.raised,function()
+		audio.toggleMusic()
+		refreshMusic()
+	end)
+	music.Name="Music"
+	if not art(music,24,21,22,34,32,5) then K.text(music,2,2,72,72,"ЗВУК",K.white,15,true).ZIndex=5 end
+	local slash=K.box(music,14,36,48,4,Color3.fromHex("FF6060"),2)
+	slash.Name="Muted"
+	slash.Rotation=-45
+	slash.ZIndex=7
+	refreshMusic()
+	local hint=K.text(panel,12,365,350,22,"ENTER   /   ПРОБЕЛ",K.muted,12,true)
+	hint.Visible=not game:GetService("UserInputService").TouchEnabled
+	local curtain=K.box(gui,0,0,1,1,ink)
+	curtain.Size=UDim2.fromScale(1,1)
+	curtain.ZIndex=20
+	gui.Parent=playerGui
+	local function fade(target:number,duration:number)
+		local t=TweenService:Create(curtain,TweenInfo.new(duration,Enum.EasingStyle.Quad),{BackgroundTransparency=target})
+		t:Play()
+		return t
+	end
+	local target=UDim2.fromScale(.07,.5)
+	local entered=false
+	local exiting=false
+	local move:Tween?=nil
+	local function slide(to:UDim2,duration:number)
+		if move then move:Cancel() end
+		local t=TweenService:Create(panel,TweenInfo.new(duration,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Position=to})
+		move=t
+		t:Play()
+	end
+	local unbind=Theme.bindViewportChanged(function(v:Vector2)
+		if exiting then return end
+		local portrait=v.X/v.Y<1.1
+		gradient.Rotation=if portrait then -90 else 0
+		panel.AnchorPoint=if portrait then Vector2.new(.5,1) else Vector2.new(0,.5)
+		target=if portrait then UDim2.new(.5,0,1,-18) else UDim2.fromScale(.067,.51)
+		scale.Scale=if portrait then math.min(v.X/525,v.Y/870) else math.min(v.X/1150,(v.Y-68)/433,1.58)
+		if move then move:Cancel() end
+		panel.Position=if entered then target else target+UDim2.fromOffset(-88,26)
+	end)
+	local musicKey=game:GetService("UserInputService").InputBegan:Connect(function(key)
+		if key.KeyCode==Enum.KeyCode.M then task.defer(function() if gui.Parent then refreshMusic() end end) end
+	end)
+	return {
+		screenGui=gui,
+		playEntrance=function()
+			if exiting then return end
+			entered=true
+			fade(1,.55)
+			slide(target,.86)
 		end,
-
-		playExit = function()
-			if destroyed then
-				return
-			end
-			pulseTween:Cancel()
-			local currentPos = contentPanel.Position
-			TweenService:Create(
-				contentPanel,
-				TweenInfo.new(0.38, Enum.EasingStyle.Quart, Enum.EasingDirection.In),
-				{ Position = UDim2.new(currentPos.X.Scale, currentPos.X.Offset - 100, currentPos.Y.Scale, currentPos.Y.Offset) }
-			):Play()
-			TweenService:Create(
-				vignette,
-				TweenInfo.new(0.40, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ BackgroundTransparency = 1 }
-			):Play()
-			TweenService:Create(
-				bottomFade,
-				TweenInfo.new(0.40, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ BackgroundTransparency = 1 }
-			):Play()
+		playExit=function()
+			exiting=true
+			audio.cue("upgrade")
+			slide(target-UDim2.fromOffset(690*scale.Scale,0),.48)
 		end,
-
-		tweenCurtain = function(targetTransparency: number, duration: number): Tween
-			local tween = TweenService:Create(
-				curtain,
-				TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
-				{ BackgroundTransparency = targetTransparency }
-			)
-			tween:Play()
-			return tween
+		setButtonBusy=function(busy:boolean)
+			play.Interactable=not busy
+			music.Interactable=not busy
+			playText.Text=if busy then "В ГАРАЖ..." else "ИГРАТЬ"
 		end,
-
-		setButtonBusy = function(busy: boolean)
-			if destroyed then
-				return
-			end
-			playBtnHandle.setStyle(
-				if busy then "ЗАГРУЗКА..." else "НАЧАТЬ ИГРУ",
-				if busy then Theme.Colors.PrimaryHover else Theme.Colors.Primary,
-				Theme.Colors.TextPrimary,
-				Theme.Colors.AccentAmber,
-				not busy
-			)
-		end,
-
-		destroy = function()
-			if destroyed then
-				return
-			end
-			destroyed = true
-			pulseTween:Cancel()
-			clickConn:Disconnect()
-			if vpConn then
-				vpConn:Disconnect()
-				vpConn = nil
-			end
-			screenGui:Destroy()
+		tweenCurtain=fade,
+		destroy=function()
+			unbind()
+			musicKey:Disconnect()
+			if move then move:Cancel() end
+			gui:Destroy()
 		end,
 	}
-
-	return handle
 end
-
 return MainMenuView

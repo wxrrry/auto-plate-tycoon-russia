@@ -79,6 +79,7 @@ local function refreshHud()
 		then BasementConfig.getPreserve(activeBuff.activeId)
 		else nil
 
+	local shopLuck = 0
 	local shopDiscount = 0
 	local shopSpeed = 0
 	local shopParts: { string } = {}
@@ -86,7 +87,9 @@ local function refreshHud()
 		for _, buff in snapshot.activeShopBuffs do
 			local rem = math.max(0, (buff.expiresAt or 0) - now)
 			if rem > 0 then
-				if buff.effectKind == "rollDiscount" then
+				if buff.effectKind=="luck" then
+					shopLuck=math.max(shopLuck,buff.value)
+				elseif buff.effectKind == "rollDiscount" then
 					shopDiscount = math.max(shopDiscount, buff.value or 0)
 				elseif buff.effectKind == "autoRollSpeed" then
 					shopSpeed = math.max(shopSpeed, buff.value or 0)
@@ -138,6 +141,8 @@ local function refreshHud()
 
 	HudView.render({
 		plates = snapshot.plates,
+		luck=(1+levelBonuses.luckBonus+shopLuck+(if preserveSpec then math.max(0,preserveSpec.rareWeightMultiplier-1) else 0)) * (if BasementConfig.isNightHour(BasementConfig.getMoscowClockTime()) then BasementConfig.NIGHT_LUCK_MULTIPLIER else 1),
+		carPlateId=snapshot.carPlateId,
 		balance = snapshot.balance,
 		garageNumber = garageNumber,
 		hasOwnedGarage = hasOwnedGarage,

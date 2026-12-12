@@ -31,6 +31,7 @@ type SlotKind = GameTypes.SlotKind
 
 export type InventoryCallbacks = {
 	onTrade: () -> (),
+	onMount: (string) -> (),
 	onPlacePlate: (plateId: string, slotKind: SlotKind) -> (),
 	onRemovePlate: (plateId: string) -> (),
 	onSellPlate: (plateId: string) -> (),
@@ -147,6 +148,7 @@ end
 local function buildFingerprint(snapshot: ProfileSnapshot): string
 	local parts = table.create((if snapshot.plates then #snapshot.plates else 0) + 4)
 	table.insert(parts, tostring(activeFilter))
+	table.insert(parts,tostring(snapshot.carPlateId))
 	table.insert(parts, tostring(snapshot.upgrades.autoSell))
 	table.insert(parts, tostring(cachedNearComputer))
 	table.insert(parts, tostring(cachedBusy))
@@ -312,9 +314,14 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 		big.Parent=side
 		caption(147,rarityName,rColor,18)
 		caption(177,table.concat(statusParts,"  /  "),Theme.Colors.TextSecondary,14)
-		createCardActionButton(side,"ОБМЕН","btn_blue_9s",UDim2.fromOffset(189,202),UDim2.fromOffset(128,44),false,function() if callbacks then callbacks.onTrade() end end)
+		local mountedId=snapshot.carPlateId or game:GetService("Players").LocalPlayer:GetAttribute("DisplayedPlateId")
+		local mountedHere=mountedId==plate.id
+		createCardActionButton(side,if mountedHere then "Снять с авто" else "На авто","btn_green_9s",UDim2.fromOffset(114,202),UDim2.fromOffset(112,44),cachedBusy,function()
+			if callbacks then callbacks.onMount(if mountedHere then "" else plate.id) end
+		end)
+		createCardActionButton(side,"ОБМЕН","btn_blue_9s",UDim2.fromOffset(232,202),UDim2.fromOffset(87,44),false,function() if callbacks then callbacks.onTrade() end end)
 		local price=pLbl:Clone()
-		price.Position=UDim2.fromOffset(10,203) price.Size=UDim2.fromOffset(174,42)
+		price.Position=UDim2.fromOffset(10,203) price.Size=UDim2.fromOffset(98,42)
 		price.TextScaled=true price.TextXAlignment=Enum.TextXAlignment.Center price.Parent=side
 		local slot=0
 		local function action(_parent:Instance,txt:string,style:string,_pos:UDim2,_size:UDim2,disabled:boolean,cb:()->())

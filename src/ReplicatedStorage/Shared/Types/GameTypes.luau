@@ -163,6 +163,7 @@ export type PlayerProfile = {
 	plates: { PlateRecord },
 	-- String keys ("1".."125" and "1".."6") prevent DataStore sparse-array errors.
 	garageRackPlacements: { [string]: string },
+	carPlateId: string?,
 	wallPlacements: { [string]: string },
 	upgrades: UpgradeLevels,
 	unlocks: PlayerUnlocks,
@@ -183,6 +184,7 @@ export type ProfileSnapshot = {
 	level: number,
 	plates: { PlateRecord },
 	garageRackPlacements: { [string]: string },
+	carPlateId: string?,
 	wallPlacements: { [string]: string },
 	upgrades: UpgradeLevels,
 	unlocks: PlayerUnlocks,

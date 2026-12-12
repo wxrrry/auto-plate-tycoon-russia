@@ -499,6 +499,17 @@ local function trackGarageModel(garage: Model)
 	end
 end
 
+local function mountPlate(id:string)
+	runExclusiveAction(function()
+		local result=LaptopApi.club("mount",id,nil)
+		if result.ok then
+			NotificationController.push("Teleport","Автомобиль",if id=="" then "Номер снят" else "Номер установлен на авто")
+		else
+			NotificationController.push("OperationError","Автомобиль",result.error or "Попробуйте ещё раз")
+		end
+	end)
+end
+
 local function mountPages()
 	LaptopWindow.mount()
 	LaptopWindow.setOnCloseRequested(function()
@@ -687,6 +698,7 @@ local function mountPages()
 
 	local inventoryScroll = LaptopWindow.registerPage("Inventory", InventoryPage.render)
 	InventoryPage.mount(inventoryScroll, {
+		onMount=mountPlate,
 		onTrade=function()
 			LaptopController.close()
 			require(ControllersFolder:WaitForChild("ClubController") :: ModuleScript).show("Trade")
@@ -795,6 +807,10 @@ function LaptopController.init()
 
 	local club=require(ControllersFolder:WaitForChild("ClubController") :: ModuleScript)
 	HudView.setOnQuickAction(function(actionId: string)
+		if actionId:sub(1,6)=="Mount:" then
+			mountPlate(actionId:sub(7))
+			return
+		end
 		if actionId:sub(1,6)=="Plate:" then
 			InventoryPage.focusPlate(actionId:sub(7))
 			LaptopController.openToPage("Inventory")

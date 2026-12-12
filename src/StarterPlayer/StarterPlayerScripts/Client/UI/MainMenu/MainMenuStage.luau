@@ -26,8 +26,6 @@ export type StageHandle = {
 
 local STAGE_ORIGIN = Vector3.new(0, 1400, 0)
 local CHAR_STAND_OFFSET = Vector3.new(1.65, 0, 0.55)
-local CAMERA_BASE_OFFSET = Vector3.new(0.15, 3.60, 7.85)
-local CAMERA_LOOK_OFFSET = Vector3.new(0.65, 3.30, 0.55)
 
 local MainMenuStage = {}
 
@@ -65,6 +63,72 @@ local function makePart(props: {
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Parent = props.parent
 	return p
+end
+
+-- A local display car. Its lights and workshop reflections stay inside the menu stage.
+local function buildShowCar(parent:Instance,origin:CFrame)
+	local car=Instance.new("Model")
+	car.Name="ClubSedan"
+	car.Parent=parent
+	local base=origin*CFrame.new(6.45,.02,-1.25)*CFrame.Angles(0,math.rad(-32),0)
+	local paint=Color3.fromHex("DF3A27")
+	local black=Color3.fromHex("141B26")
+	local glass=Color3.fromHex("274059")
+	local steel=Color3.fromHex("B2C6D9")
+	local lamp=Color3.fromHex("FFF0BE")
+	local neon=Enum.Material.Neon
+	local metal=Enum.Material.Metal
+	local function part(name:string,dim:Vector3,cf:CFrame,color:Color3,mat:Enum.Material?,round:boolean?)
+		return makePart({name=name,size=dim,cframe=base*cf,color=color,material=mat or Enum.Material.SmoothPlastic,
+			reflectance=if color==paint then .12 elseif color==glass then .24 else 0,
+			shape=if round then Enum.PartType.Cylinder else nil,parent=car})
+	end
+	local V,C,R=Vector3.new,CFrame.new,CFrame.Angles
+	local function trim(name:string,x:number,y:number,z:number,w:number,h:number,d:number,col:Color3,mat:Enum.Material?)
+		return part(name,V(w,h,d),C(x,y,z),col,mat)
+	end
+	trim("Chassis",0,.64,0,4,.34,8.35,black)
+	trim("Body",0,1.3,0,4.35,1.26,8.45,paint)
+	trim("Bonnet",0,1.98,2.95,4.22,.13,2.48,paint)
+	trim("Cabin",0,2.43,-.45,3.98,1.15,3.8,glass)
+	trim("Roof",0,3.08,-.45,4.07,.15,3.85,paint)
+	part("Windshield",V(3.88,1.36,.1),C(0,2.49,1.77)*R(math.rad(-29),0,0),glass)
+	trim("Bumper",0,.82,4.29,4.52,.32,.28,black)
+	trim("Chrome",0,.99,4.43,4.48,.06,.04,steel,metal)
+	trim("Grille",0,1.49,4.24,2.07,.68,.08,black)
+	for i=1,5 do trim("Slat",0,1.15+i*.105,4.295,1.97,.027,.035,steel,metal) end
+	trim("Badge",0,1.5,4.32,.23,.26,.04,steel,metal)
+	local beams:{PointLight}={}
+	for _,sign in {-1,1} do
+		trim("Sill",sign*2.18,1.62,0,.048,.095,8.28,black)
+		trim("Pillar",sign*2,2.5,-.4,.09,1.15,.17,paint)
+		trim("RearPillar",sign*2,2.5,-2.25,.1,1.15,.27,paint)
+		part("Pillar",V(.14,1.4,.14),C(sign*1.98,2.48,1.76)*R(math.rad(-29),0,0),paint)
+		trim("Mirror",sign*2.27,2.1,1.49,.5,.26,.27,black)
+		trim("DoorSeam",sign*2.18,1.36,-.4,.026,1.08,.025,black)
+		for _,z in {-.18,-1.85} do trim("Handle",sign*2.2,1.78,z,.06,.09,.38,steel,metal) end
+		for _,z in {-2.7,2.73} do
+			local axle=C(sign*2.08,.81,z)*R(0,0,math.pi/2)
+			part("Tyre",V(.55,1.62,1.62),axle,black,Enum.Material.Rubber,true)
+			part("Rim",V(.59,1.13,1.13),axle,steel,metal,true)
+			part("Inset",V(.605,.99,.99),axle,black,metal,true)
+			for i=1,5 do
+				part("Spoke",V(.055,.105,.95),C(sign*2.4,.81,z)*R(i*math.pi/5,0,0),steel,metal)
+			end
+			part("Hub",V(.69,.31,.31),axle,steel,metal,true)
+		end
+		trim("LensFrame",sign*1.58,1.5,4.255,1.05,.64,.12,black)
+		local light=trim("Headlamp",sign*1.52,1.51,4.33,.81,.45,.06,lamp,neon)
+		trim("Indicator",sign*2.03,1.5,4.33,.16,.45,.06,Color3.fromHex("FF9024"),neon)
+		local beam=Instance.new("PointLight",light)
+		beam.Range=5.8
+		beam.Color=lamp
+		beam.Brightness=0
+		table.insert(beams,beam)
+	end
+	PlateModelBuilder.build({name="ClubPlate",letters="ООО",digits="007",region="777",rarity="Rare",width=1.58,
+		thickness=.045,highDetail=true,emitPointLight=false,cframe=base*C(0,.84,4.49)*R(0,math.pi,0),parent=car})
+	return beams
 end
 
 local function buildNeonGarageStudio(parent: Instance)
@@ -166,61 +230,22 @@ local function buildNeonGarageStudio(parent: Instance)
 		parent = parent,
 	})
 
-	-- Silhouetted dark BMW-style coupe parked cleanly behind & right of the avatar (4+ studs clear of hero!)
-	local carCF = origin * CFrame.new(7.4, 0.05, -3.5) * CFrame.Angles(0, math.rad(-34), 0)
-	local carColor = Color3.fromRGB(22, 26, 34)
-	makePart({
-		name = "BgCarBody",
-		size = Vector3.new(4.2, 1.55, 8.0),
-		cframe = carCF * CFrame.new(0, 1.25, 0),
-		color = carColor,
-		material = Enum.Material.SmoothPlastic,
-		reflectance = 0.25,
-		parent = parent,
-	})
-	makePart({
-		name = "BgCarCabin",
-		size = Vector3.new(3.7, 1.3, 4.4),
-		cframe = carCF * CFrame.new(0, 2.6, -0.4),
-		color = carColor,
-		material = Enum.Material.SmoothPlastic,
-		reflectance = 0.25,
-		parent = parent,
-	})
-	makePart({
-		name = "BgCarWindshield",
-		size = Vector3.new(3.4, 1.05, 0.14),
-		cframe = carCF * CFrame.new(0, 2.55, 1.82) * CFrame.Angles(math.rad(-24), 0, 0),
-		color = Color3.fromRGB(98, 152, 206),
-		material = Enum.Material.Glass,
-		transparency = 0.3,
-		parent = parent,
-	})
-	-- Glowing BMW-style twin LED angel-eye headlights facing forward toward the camera
-	for _, xEye in { -1.45, 1.45 } do
-		makePart({
-			name = "BgCarHeadlight",
-			size = Vector3.new(0.85, 0.30, 0.14),
-			cframe = carCF * CFrame.new(xEye, 1.42, 4.02),
-			color = Color3.fromRGB(218, 238, 255),
-			material = Enum.Material.Neon,
-			parent = parent,
-		})
+	local beams=buildShowCar(parent,origin)
+	local chase:{Part}={}
+	for idx=1,13 do
+		local x=(idx-7)*1.58
+		local rail=makePart({name="WorkshopRail",size=Vector3.new(1.38,.12,.08),
+			cframe=origin*CFrame.new(x,6.6,-5.65),color=Color3.fromHex("194568"),material=Enum.Material.Neon,parent=parent})
+		table.insert(chase,rail)
 	end
-	for _, xW in { -1.95, 1.95 } do
-		for _, zW in { -2.45, 2.45 } do
-			makePart({
-				name = "BgCarWheel",
-				size = Vector3.new(0.55, 1.55, 1.55),
-				cframe = carCF * CFrame.new(xW, 0.78, zW) * CFrame.Angles(0, 0, math.pi / 2),
-				color = Color3.fromRGB(24, 26, 30),
-				material = Enum.Material.Rubber,
-				shape = Enum.PartType.Cylinder,
-				parent = parent,
-			})
+	for _,side in {-1,1} do
+		for i=1,4 do
+			makePart({name="Strip",size=Vector3.new(.115,4,.1),
+				cframe=origin*CFrame.new(side*(4.4+i*.52),4.67,-5.58)*CFrame.Angles(0,0,math.rad(-19)),
+				color=if i==4 then Color3.fromHex("FFAD34") else Color3.fromHex("30BFFF"),
+				material=Enum.Material.Neon,parent=parent})
 		end
 	end
-
 	-- Background showcase 3D plates mounted on the brick wall behind the avatar
 	local bgPlates = {
 		{ X = -0.8, Y = 5.4, Letters = "ООО", Digits = "001", Region = "97", Rarity = "Epic" },
@@ -289,6 +314,21 @@ local function buildNeonGarageStudio(parent: Instance)
 	rimLight.Range = 20
 	rimLight.Shadows = false
 	rimLight.Parent = rimAnchor
+	local warm=Color3.fromHex("FF9752")
+	local cool=Color3.fromHex("52CCFF")
+	local blue=Color3.fromHex("214977")
+	return function(time:number,lift:number)
+		local phase=(time*2.6)%18-2
+		for i,rail in chase do
+			local pulse=math.exp(-((i-phase)^2)*.55)
+			rail.Color=blue:Lerp(cool,pulse)
+		end
+		rimLight.Color=cool:Lerp(warm,.22+.22*math.sin(time*.8))
+		rimLight.Brightness=2.1+.5*math.sin(time*1.2)+lift
+		for _,beam in beams do
+			beam.Brightness=(1.15+.28*math.cos(time*.94)+lift)*math.clamp((time-.28)*3,0,1)
+		end
+	end
 end
 
 local function buildFallbackMannequin(parent: Instance): Model
@@ -521,7 +561,7 @@ function MainMenuStage.create(): StageHandle
 	stageFolder.Name = "LocalMainMenuStage"
 	stageFolder.Parent = Workspace
 
-	buildNeonGarageStudio(stageFolder)
+	local animateGarage=buildNeonGarageStudio(stageFolder)
 
 	-- Subtle cinematic depth-of-field while in Main Menu (removed cleanly on destroy)
 	local dof = Instance.new("DepthOfFieldEffect")
@@ -744,10 +784,19 @@ function MainMenuStage.create(): StageHandle
 			mouseNormY: number,
 			transitionAlpha: number
 		): CFrame
-			local idleX = math.sin(elapsed * 0.55) * 0.22 + mouseNormX * 0.48
-			local idleY = math.cos(elapsed * 0.72) * 0.10 - mouseNormY * 0.24
-			local idlePos = STAGE_ORIGIN + CAMERA_BASE_OFFSET + Vector3.new(idleX, idleY, 0)
-			local idleLook = STAGE_ORIGIN + CAMERA_LOOK_OFFSET + Vector3.new(mouseNormX * 0.14, -mouseNormY * 0.08, 0)
+			local camera=Workspace.CurrentCamera
+			local vp=if camera then camera.ViewportSize else Vector2.new(1280,720)
+			local aspect=vp.X/math.max(1,vp.Y)
+			local portrait=aspect<1.1
+			local intro=math.exp(-elapsed*1.65)
+			local wave=math.sin(elapsed*.37)
+			local drift=1.34*wave+mouseNormX*.4
+			local depth=9.55+math.cos(elapsed*.42)*.68+intro*1.1
+			local anchor=if portrait then Vector3.new(1.65,.96,.6) else Vector3.new(1.65-math.min(2.6,aspect*1.39),2.87,.6)
+			local look=anchor+Vector3.new(.18*mouseNormX,-.12*mouseNormY,0)
+			local pos=Vector3.new((if portrait then 1.65 else -.34)+drift+intro*3.4,3.18+.34*math.sin(elapsed*.58)-intro*1.48-mouseNormY*.27,depth)
+			local idlePos=STAGE_ORIGIN+pos
+			local idleLook=STAGE_ORIGIN+look
 
 			if transitionAlpha <= 0 then
 				return CFrame.lookAt(idlePos, idleLook)
@@ -765,6 +814,7 @@ function MainMenuStage.create(): StageHandle
 			if destroyed then
 				return
 			end
+			animateGarage(elapsed,transitionAlpha)
 			poseArmsAndPlate(elapsed, transitionAlpha, mouseNormX or 0, mouseNormY or 0)
 		end,
 

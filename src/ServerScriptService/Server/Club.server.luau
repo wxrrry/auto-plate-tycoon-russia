@@ -28,6 +28,17 @@ local function sync(s:any)
 end
 local function act(p:Player,op:string,arg:any,rev:any):string?
  local s=sessions[p]
+ if op=="mount" and type(arg)=="string" and #arg<=128 then
+  local ok=data.updateProfile(p,function(profile)
+   if arg=="" then profile.carPlateId="" return true,nil end
+   for _,plate in profile.plates do
+    if plate.id==arg then profile.carPlateId=arg return true,nil end
+   end
+   return false,"PlateNotFound"
+  end)
+  if not ok then return "Не удалось изменить номер. Проверьте коллекцию." end
+  return nil
+ end
  if op=="privacy" and type(arg)=="boolean" then
   blocked[p]=arg
   if arg then invites[p]=nil end

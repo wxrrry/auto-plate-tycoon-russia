@@ -415,6 +415,11 @@ function ProfileSchema.reconcileAndSanitize(raw: unknown, now: number): PlayerPr
 
 	local src = raw :: { [string]: unknown }
 	local cleanPlates, validPlateIds = sanitizePlates(src.plates)
+	-- nil keeps automatic best-plate selection for existing profiles. Empty means removed.
+	local carPlateId: string? = nil
+	if type(src.carPlateId)=="string" then
+		carPlateId=if validPlateIds[src.carPlateId] then src.carPlateId else ""
+	end
 	local cleanCrates = sanitizeBasementCrates(src.basementCrates, validPlateIds)
 	local cleanCellarBuffs = sanitizeCellarBuffs(src.cellarBuffs, now)
 	local assignedPlates: { [string]: boolean } = {}
@@ -520,6 +525,7 @@ function ProfileSchema.reconcileAndSanitize(raw: unknown, now: number): PlayerPr
 		plates = cleanPlates,
 		garageRackPlacements = rackPlacements,
 		wallPlacements = wallPlacements,
+		carPlateId = carPlateId,
 		upgrades = {
 			multiRoll = multiRollLevel,
 			autoRoll = autoRollLevel,
@@ -603,6 +609,7 @@ function ProfileSchema.toClientSnapshot(profile: PlayerProfile): ProfileSnapshot
 		plates = ProfileSchema.deepClone(profile.plates),
 		garageRackPlacements = ProfileSchema.deepClone(profile.garageRackPlacements),
 		wallPlacements = ProfileSchema.deepClone(profile.wallPlacements),
+		carPlateId = profile.carPlateId,
 		upgrades = ProfileSchema.deepClone(profile.upgrades),
 		unlocks = ProfileSchema.deepClone(profile.unlocks),
 		automation = ProfileSchema.deepClone(profile.automation),
