@@ -163,6 +163,7 @@ local function executeRollInternal(player: Player, explicitCount: number?, useSe
 		unlockedMilestones = unlocked
 
 		for _, plate in batch do
+			profile.achievements["Region_" .. plate.region] = 1
 			if profile.drive.boostAllowed and profile.drive.boostUntil>now then plate.bound=true end
 			if shouldAutoSellNewPlate(profile, plate) then
 				local creditOk, credited, creditErr = EconomyService.applySaleCreditToProfile(profile, plate, true)

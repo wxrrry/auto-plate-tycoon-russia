@@ -14,8 +14,17 @@ local audio=require(script.Parent.AudioController)
 local notices=require(ui.Views.NotificationsView)
 local garage=require(folder.Showroom)
 local progress=require(folder.Progress)
-local views:{[string]:(any)->number}={Sales=require(folder.Sales),Garage=garage,Workshop=require(folder.Workshop),Tree=garage,Store=require(folder.Premium),Progress=progress,Luck=progress}
+local views:{[string]:(any)->number}={Guide=require(folder.Guide),Sales=require(folder.Sales),Garage=garage,Workshop=require(folder.Workshop),Tree=garage,Store=require(folder.Premium),Progress=progress,Luck=progress}
+local Guide=require(A.config.LaunchGuide)
 local Drive={}
+local welcomePending=false
+local preview=game:GetService("RunService"):IsStudio()
+local noProducts=not preview and not next(Shop.products) and not next(Shop.passes)
+if noProducts then
+ for i,t in A.tabs do
+  if t[1]=="Store" then A.tabs[i]={"Guide","Альбом","passport"} end
+ end
+end
 local gui:ScreenGui
 local shade:Frame
 local main:Frame
@@ -85,7 +94,7 @@ local function run(fn:()->any,msg:string)
  else toast(false,"Сервер не ответил. Проверь соединение.") end
 end
 local function act(op:string,id:string?,key:string?,n:number?)
- local msgs:{[string]:string}={renovate="Бокс обновлён",buy="Машина куплена",select="Машина в гараже",upgrade="Деталь установлена",paint="Цвет изменён",collect="Номер добавлен",unmount="Номер снят"}
+ local msgs:{[string]:string}={skipGuide="Обучение доступно во вкладке «Сезон»",renovate="Бокс обновлён",buy="Машина куплена",select="Машина в гараже",upgrade="Деталь установлена",paint="Цвет изменён",collect="Номер добавлен",unmount="Номер снят"}
  run(function() return api.drive(op,id,key,n) end,msgs[op] or "Награда получена")
 end
 local function travel()
@@ -111,9 +120,11 @@ end
 local function nav(id:string,item:string?)
  if busy then return end
  audio.cue("tab")
+ if id=="Store" and noProducts then toast(false,"Покупки за Robux пока недоступны") return end
  if views[id] then Drive.show(id) return end
  Drive.close()
- if id=="Tea" then require(script.Parent.ShopController).open()
+ if id=="Roll" then require(script.Parent.LaptopController).openToPage("Roll")
+ elseif id=="Tea" then require(script.Parent.ShopController).open()
  elseif id=="Equipment" then require(script.Parent.LaptopController).openToPage("Upgrade")
  elseif id=="Quests" then require(script.Parent.ClubController).show(id)
  elseif id=="Grid" or id=="Inventory" then
@@ -140,7 +151,7 @@ local function shell()
  K.text(main,12,5,math.min(192,span),44,"ГСК-Тюнинг",K.white,25)
  if span>320 then
   T.stripes(main,192,15,2)
-  K.text(main,242,5,span-238,44,({Sales="АВТОПРОДАЖА",Garage="ГАРАЖ",Workshop="МОЙ БОКС",Tree="ТЮНИНГ",Inventory="ИНВЕНТАРЬ",Store="ДОНАТ",Progress="СЕЗОН",Luck="УДАЧА"})[page],K.gold,21)
+  K.text(main,242,5,span-238,44,({Guide="КНИГА ГСК",Sales="АВТОПРОДАЖА",Garage="ГАРАЖ",Workshop="МОЙ БОКС",Tree="ТЮНИНГ",Inventory="ИНВЕНТАРЬ",Store="ДОНАТ",Progress="СЕЗОН",Luck="УДАЧА"})[page],K.gold,21)
  end
  local cash=K.box(main,width-wallet-62,6,wallet,44,T.Club.Ink,L.Gap)
  A.art(cash,"icon_coin_rub",4,8,28,28,2)
@@ -176,13 +187,16 @@ local function draw(top:boolean?,rebuild:boolean?)
   scroll:ClearAllChildren()
   if not s then A.loading(scroll,w,12,"Загружаем профиль") return end
   balance.Text=A.cash(s.balance)
-  local model={q=q,w=w,s=s,d=s.drive,host=scroll,page=page,nav=nav,act=act,draw=draw,travel=travel,ensureDesk=ensureDesk,confirm=confirm,api=api,run=run,toast=toast}
+  local model={noProducts=noProducts,q=q,w=w,s=s,d=s.drive,host=scroll,page=page,nav=nav,act=act,draw=draw,travel=travel,ensureDesk=ensureDesk,confirm=confirm,api=api,run=run,toast=toast}
   local h=views[page](model)
   scroll.CanvasSize=UDim2.fromOffset(0,h+L.Gap)
   scroll.CanvasPosition=pos
  end)
 end
 function Drive.show(id:string)
+ welcomePending=false
+ if id=="Store" and noProducts then nav("Tea") return end
+ if id=="Guide" then q.album=noProducts and page~="Progress" and page~="" end
  if id=="Inventory" then nav("Grid") return end
  if not views[id] then return end
  if id=="Sales" then q.sales=nil end
@@ -196,6 +210,11 @@ function Drive.show(id:string)
  end
  page=id gui.Enabled=true
  draw(true,true)
+end
+function Drive.welcome()
+ local s=state.getSnapshot()
+ welcomePending=s==nil
+ if s and s.stats.totalRolled<5 and Guide.active(s) and page=="" then Drive.show("Guide") end
 end
 local function connectBoard()
  local proximity=require(script.Parent.ProximityController)
@@ -244,6 +263,7 @@ function Drive.init()
  shade:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if page~="" then dismiss() draw(false,true) end end)
  local previous=""
  state.onStateChanged(function(s)
+  if welcomePending then Drive.welcome() end
   if page=="" then return end
   if balance and balance.Parent then balance.Text=A.cash(s.balance) end
   if page=="Sales" then
@@ -254,6 +274,7 @@ function Drive.init()
    return
   end
   local components:any={page=page,drive=s.drive}
+  if page=="Guide" then components.achievements=s.achievements components.stats=s.stats end
   if page=="Progress" then
    components.items=s.shopInventory components.plates=s.plates components.rolls=s.stats.totalRolled
    components.crates=s.basementCrates

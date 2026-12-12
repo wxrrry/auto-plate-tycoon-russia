@@ -16,25 +16,21 @@ local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: Modu
 local Theme = {}
 
 Theme.Colors = table.freeze({
-	-- Modern Slate / Dark Gray Flat Desktop UI palette
-	Background = Color3.fromRGB(22, 32, 44),
-	Surface = Color3.fromRGB(32, 47, 62),
-	SurfaceElevated = Color3.fromRGB(44, 63, 81),
-	SurfaceMuted = Color3.fromRGB(20, 30, 42),
-	Border = Color3.fromRGB(71, 94, 112),
-	BorderLight = Color3.fromRGB(108, 132, 151),
-
-	-- Typography contrast hierarchy (high contrast on Slate surfaces)
+	-- TRIQ | ESLL • graphite panels, silver highlights and semantic status colours
+	Background = Color3.fromRGB(17, 17, 19),
+	Surface = Color3.fromRGB(32, 32, 35),
+	SurfaceElevated = Color3.fromRGB(49, 49, 53),
+	SurfaceMuted = Color3.fromRGB(23, 23, 26),
+	Border = Color3.fromRGB(79, 79, 84),
+	BorderLight = Color3.fromRGB(131, 131, 138),
 	TextPrimary = Color3.fromRGB(255, 255, 255),
-	TextSecondary = Color3.fromRGB(218, 226, 238),
-	TextMuted = Color3.fromRGB(168, 178, 194),
-	TextDark = Color3.fromRGB(14, 18, 24),
-
-	-- Semantic Flat Action Colors (teal-blue active tab, juicy green roll with >=4.5:1 white text, red close)
-	Primary = Color3.fromRGB(18, 106, 157),
-	PrimaryHover = Color3.fromRGB(20, 112, 165),
-	PrimaryAccent = Color3.fromRGB(56, 189, 248),
-	AccentAmber = Color3.fromRGB(245, 194, 46),
+	TextSecondary = Color3.fromRGB(222, 222, 226),
+	TextMuted = Color3.fromRGB(180, 180, 186),
+	TextDark = Color3.fromRGB(15, 15, 17),
+	Primary = Color3.fromRGB(82, 82, 92),
+	PrimaryHover = Color3.fromRGB(100, 100, 110),
+	PrimaryAccent = Color3.fromRGB(207, 207, 219),
+	AccentAmber = Color3.fromRGB(237, 236, 232),
 	Success = Color3.fromRGB(18, 121, 55),
 	SuccessBg = Color3.fromRGB(20, 62, 38),
 	Warning = Color3.fromRGB(245, 176, 38),
@@ -54,11 +50,11 @@ Theme.Layout = table.freeze({
 	PageSize=12, CompactLimit=620, CompactPadding=8, WideLimit=1080,
 })
 Theme.Club = table.freeze({
-	Ink=Color3.fromHex("091121"), Mint=Color3.fromHex("86F3AE"),
-	Gold=Color3.fromHex("FFD16A"), Blue=Color3.fromHex("7CD6FF"),
-	Glow=Color3.fromHex("58E6FF"), Highlight=Color3.fromHex("FFF693"),
-	Orange=Color3.fromHex("FFAD34"), Panel=Color3.fromHex("172839"),
-	Silver=Color3.fromHex("C5D8E9"), Bronze=Color3.fromHex("F3B682"),
+	Ink=Color3.fromHex("0A0A0C"), Mint=Color3.fromHex("86F3AE"),
+	Gold=Color3.fromHex("F1F0EC"), Blue=Color3.fromHex("CCD0DC"),
+	Glow=Color3.fromHex("DADBE2"), Highlight=Color3.fromHex("FFFFFF"),
+	Orange=Color3.fromHex("FFAD34"), Panel=Color3.fromHex("171719"),
+	Silver=Color3.fromHex("C7C7CD"), Bronze=Color3.fromHex("F3B682"),
 })
 Theme.Fonts = table.freeze({
 	Display = Enum.Font.GothamBlack,

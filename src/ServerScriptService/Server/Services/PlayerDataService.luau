@@ -54,14 +54,6 @@ type LoadState = "Loading" | "Loaded" | "Failed" | "Ended"
 
 local PlayerDataService = {}
 
-local INFINITE_MONEY_USERNAMES: { [string]: boolean } = {
-	ghostfurys = true,
-}
-
-local function hasInfiniteMoney(player: Player): boolean
-	return INFINITE_MONEY_USERNAMES[string.lower(player.Name)] == true
-end
-
 local playerStore: ProfileStoreInstance? = nil
 local profiles: { [Player]: ProfileObject } = {}
 local loadStates: { [number]: LoadState } = {}
@@ -233,10 +225,12 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 
-	profile.Data = sanitizedData
-	if hasInfiniteMoney(player) then
-		profile.Data.balance = EconomyConfig.MAX_BALANCE
+	-- Import plates owned before the album was added, including stored plates.
+	for _, plate in sanitizedData.plates do sanitizedData.achievements["Region_" .. plate.region] = 1 end
+	for _, crate in sanitizedData.basementCrates do
+		for _, plate in crate.plates do sanitizedData.achievements["Region_" .. plate.region] = 1 end
 	end
+	profile.Data = sanitizedData
 
 	profile.OnSessionEnd:Connect(function()
 		cancelPendingSave(userId)
@@ -418,9 +412,6 @@ function PlayerDataService.updateProfile(
 
 	activeMutations[userId] = true
 	local workingCopy = ProfileSchema.deepClone(profile.Data)
-	if hasInfiniteMoney(player) then
-		workingCopy.balance = EconomyConfig.MAX_BALANCE
-	end
 
 	local ok, accepted, reason = pcall(mutator, workingCopy)
 	activeMutations[userId] = nil
@@ -434,9 +425,6 @@ function PlayerDataService.updateProfile(
 		return false, reason or "Rejected"
 	end
 
-	if hasInfiniteMoney(player) then
-		workingCopy.balance = EconomyConfig.MAX_BALANCE
-	end
 
 	-- Re-verify session stayed active & validate key economic invariants before commit
 	if not profile:IsActive() then
@@ -483,6 +471,7 @@ function PlayerDataService.swapOffers(a:Player,b:Player,first:any,second:any):bo
 		for _,p in items do
 			p.id=`p_{profile.nextPlateSeq}`
 			profile.nextPlateSeq+=1
+			profile.achievements["Region_" .. p.region] = 1
 			table.insert(profile.plates,p)
 		end
 		profile.balance+=amount

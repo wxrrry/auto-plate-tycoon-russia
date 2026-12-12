@@ -205,7 +205,8 @@ function MainMenuController.init()
 			-- Show gameplay HUD and dispose Main Menu GUI
 			HudView.setVisible(true)
 			view.destroy()
-			if destination then require(script.Parent.DriveController).show(destination) end
+			local drive=require(script.Parent.DriveController)
+			if destination then drive.show(destination) else drive.welcome() end
 		end)
 	end
 

@@ -12,6 +12,8 @@ local Registry=require(net.RemoteRegistry)
 local Check=require(net.InputValidator)
 local limit=require(net.RateLimiter).new(10,2)
 local requests=Check.createRequestDeduplicator(64)
+local Guide=require(shared.Config.LaunchGuide)
+local Economy=require(shared.Config.EconomyConfig)
 local Service={}
 function Service.canPrestige(build:Config.Build):boolean
  return Config.total(build)==#Config.branches*#Config.factors
@@ -24,6 +26,25 @@ local function charge(p:any,sum:number):boolean
 end
 function Service.apply(p:any,op:string,id:string,key:string,n:number):(boolean,string?)
  local d=p.drive
+ if op=="skipGuide" then p.achievements.SkipGuide=1 return true,nil end
+ if op=="guide" or op=="album" then
+  local flag=(if op=="guide" then "Guide_" else "Album_")..n
+  if p.achievements[flag] then return false,"Уже получено" end
+  local reward=0
+  if op=="guide" then
+   local goal=Guide.steps[n]
+   if not goal or not Guide.done(p,n) then return false,"Сначала выполни задание" end
+   reward=goal.reward
+  else
+   local milestone=Guide.milestones[n]
+   if not milestone or Guide.count(p)<milestone.goal then return false,"Собери больше регионов" end
+   reward=milestone.reward
+  end
+  if p.balance+reward>Economy.MAX_BALANCE then return false,"Достигнут лимит баланса" end
+  p.achievements[flag]=1
+  p.balance+=reward
+  return true,nil
+ end
  if op=="renovate" then
   local err=Workshop.reason(d,key,n)
   if err then return false,err end

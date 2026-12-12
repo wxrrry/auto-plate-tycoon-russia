@@ -71,11 +71,11 @@ local function buildShowCar(parent:Instance,origin:CFrame)
 	car.Name="ClubSedan"
 	car.Parent=parent
 	local base=origin*CFrame.new(6.45,.02,-1.25)*CFrame.Angles(0,math.rad(-32),0)
-	local paint=Color3.fromHex("DF3A27")
+	local paint=Color3.fromHex("212123")
 	local black=Color3.fromHex("141B26")
-	local glass=Color3.fromHex("274059")
+	local glass=Color3.fromHex("34353A")
 	local steel=Color3.fromHex("B2C6D9")
-	local lamp=Color3.fromHex("FFF0BE")
+	local lamp=Color3.fromHex("FFFFFF")
 	local neon=Enum.Material.Neon
 	local metal=Enum.Material.Metal
 	local function part(name:string,dim:Vector3,cf:CFrame,color:Color3,mat:Enum.Material?,round:boolean?)
@@ -157,7 +157,7 @@ local function buildNeonGarageStudio(parent: Instance)
 		name = "PlatformTrimFront",
 		size = Vector3.new(5.4, 0.06, 0.08),
 		cframe = origin * CFrame.new(1.65, 0.04, 2.75),
-		color = Color3.fromRGB(50, 146, 255),
+		color = Color3.fromRGB(191, 191, 202),
 		material = Enum.Material.Neon,
 		parent = parent,
 	})
@@ -165,7 +165,7 @@ local function buildNeonGarageStudio(parent: Instance)
 		name = "PlatformTrimSide",
 		size = Vector3.new(0.08, 0.06, 4.4),
 		cframe = origin * CFrame.new(-1.05, 0.04, 0.55),
-		color = Color3.fromRGB(245, 190, 48),
+		color = Color3.fromRGB(251, 250, 247),
 		material = Enum.Material.Neon,
 		parent = parent,
 	})
@@ -192,7 +192,7 @@ local function buildNeonGarageStudio(parent: Instance)
 		name = "BackNeonAmber",
 		size = Vector3.new(22.4, 0.10, 0.10),
 		cframe = origin * CFrame.new(0, 2.86, -5.68),
-		color = Color3.fromRGB(245, 190, 48),
+		color = Color3.fromRGB(251, 250, 247),
 		material = Enum.Material.Neon,
 		parent = parent,
 	})
@@ -200,7 +200,7 @@ local function buildNeonGarageStudio(parent: Instance)
 		name = "BackNeonBlue",
 		size = Vector3.new(12.5, 0.12, 0.12),
 		cframe = origin * CFrame.new(1.8, 8.6, -5.68),
-		color = Color3.fromRGB(64, 158, 255),
+		color = Color3.fromRGB(191, 191, 202),
 		material = Enum.Material.Neon,
 		parent = parent,
 	})
@@ -235,14 +235,14 @@ local function buildNeonGarageStudio(parent: Instance)
 	for idx=1,13 do
 		local x=(idx-7)*1.58
 		local rail=makePart({name="WorkshopRail",size=Vector3.new(1.38,.12,.08),
-			cframe=origin*CFrame.new(x,6.6,-5.65),color=Color3.fromHex("194568"),material=Enum.Material.Neon,parent=parent})
+			cframe=origin*CFrame.new(x,6.6,-5.65),color=Color3.fromHex("39393E"),material=Enum.Material.Neon,parent=parent})
 		table.insert(chase,rail)
 	end
 	for _,side in {-1,1} do
 		for i=1,4 do
 			makePart({name="Strip",size=Vector3.new(.115,4,.1),
 				cframe=origin*CFrame.new(side*(4.4+i*.52),4.67,-5.58)*CFrame.Angles(0,0,math.rad(-19)),
-				color=if i==4 then Color3.fromHex("FFAD34") else Color3.fromHex("30BFFF"),
+				color=if i==4 then Color3.fromHex("FFF9F3") else Color3.fromHex("E4E4ED"),
 				material=Enum.Material.Neon,parent=parent})
 		end
 	end
@@ -277,7 +277,7 @@ local function buildNeonGarageStudio(parent: Instance)
 		parent = parent,
 	})
 	local keyLight = Instance.new("PointLight")
-	keyLight.Color = Color3.fromRGB(255, 236, 206)
+	keyLight.Color = Color3.fromRGB(251, 250, 247)
 	keyLight.Brightness = 2.6
 	keyLight.Range = 28
 	keyLight.Shadows = false
@@ -309,14 +309,14 @@ local function buildNeonGarageStudio(parent: Instance)
 		parent = parent,
 	})
 	local rimLight = Instance.new("PointLight")
-	rimLight.Color = Color3.fromRGB(72, 162, 255)
+	rimLight.Color = Color3.fromRGB(191, 191, 202)
 	rimLight.Brightness = 2.1
 	rimLight.Range = 20
 	rimLight.Shadows = false
 	rimLight.Parent = rimAnchor
-	local warm=Color3.fromHex("FF9752")
-	local cool=Color3.fromHex("52CCFF")
-	local blue=Color3.fromHex("214977")
+	local warm=Color3.fromHex("FFF9F3")
+	local cool=Color3.fromHex("E4E4ED")
+	local blue=Color3.fromHex("39393E")
 	return function(time:number,lift:number)
 		local phase=(time*2.6)%18-2
 		for i,rail in chase do
@@ -346,7 +346,7 @@ local function buildFallbackMannequin(parent: Instance): Model
 	local torso = Instance.new("Part")
 	torso.Name = "UpperTorso"
 	torso.Size = Vector3.new(2, 2, 1)
-	torso.Color = Color3.fromRGB(36, 86, 178)
+	torso.Color = Color3.fromRGB(26, 26, 28)
 	torso.Material = Enum.Material.SmoothPlastic
 	torso.Anchored = true
 	torso.CanCollide = false
@@ -650,21 +650,21 @@ function MainMenuStage.create(): StageHandle
 		parent = stageFolder,
 	})
 
-	-- Golden dust sparkles around the legendary А777АА 77 plate
+	-- Silver dust sparkles around the legendary А777АА 77 plate
 	local sparkleAnchor = makePart({
 		name = "PlateSparkleAnchor",
 		size = Vector3.new(2.0, 0.50, 0.25),
 		cframe = initialPlateCF,
-		color = Color3.fromRGB(255, 220, 120),
+		color = Color3.fromRGB(191, 191, 202),
 		material = Enum.Material.SmoothPlastic,
 		transparency = 1,
 		parent = stageFolder,
 	})
 	local sparkles = Instance.new("ParticleEmitter")
-	sparkles.Name = "GoldDust"
+	sparkles.Name = "SilverDust"
 	sparkles.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 232, 130)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(245, 178, 42)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(251, 250, 247)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(191, 191, 202)),
 	})
 	sparkles.Size = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.03),

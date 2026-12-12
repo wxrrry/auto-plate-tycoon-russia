@@ -30,7 +30,7 @@ function MainMenuView.mount(onPlayClicked:(string?)->()):MenuViewHandle
 	gui.ResetOnSpawn=false
 	gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 	local ink=Theme.Club.Ink
-	local amber=K.gold
+	local silver=K.gold
 	local cyan=Theme.Club.Glow
 	local veil=K.box(gui,0,0,1,1,ink)
 	veil.Size=UDim2.fromScale(1,1)
@@ -46,13 +46,44 @@ function MainMenuView.mount(onPlayClicked:(string?)->()):MenuViewHandle
 	local brand=K.box(panel,0,0,476,232,ink)
 	brand.BackgroundTransparency=1
 	brand.Rotation=-4
-	local function stripe(host:Instance,x:number,y:number,w:number,h:number,c:Color3)
-		local line=K.box(host,x,y,w,h,c,1)
-		line.Rotation=-19
-		return line
+	K.text(brand,8,2,435,27,"TRIQ  |  ESLL       /       ГСК-ТЮНИНГ",cyan,17)
+	local function orbit(angle:number,minor:number)
+		local function point(a:number):(number,number)
+			local x,y=40*math.cos(a),minor*math.sin(a)
+			return 391+x*math.cos(angle)-y*math.sin(angle),76+x*math.sin(angle)+y*math.cos(angle)
+		end
+		for i=1,28 do
+			local a=i*math.pi/14
+			local x,y=point(a)
+			local u,v=point(a+math.pi/14)
+			local arc=K.box(brand,(x+u)/2,(y+v)/2,math.sqrt((x-u)^2+(y-v)^2)+1.4,4,K.white,2)
+			arc.BackgroundTransparency=.24+.22*math.sin(a+angle)
+			arc.AnchorPoint=Vector2.new(.5,.5)
+			arc.Rotation=math.deg(math.atan2(v-y,u-x))
+		end
 	end
-	for i,c in {K.white,Color3.fromHex("378CFF"),Color3.fromHex("FF464C")} do stripe(brand,16*i,6,11,20,c) end
-	K.text(brand,76,2,365,27,"ГСК-ТЮНИНГ    /    РОССИЯ",cyan,16)
+	orbit(0,40)
+	orbit(-.78,15)
+	orbit(.78,23)
+	for i=0,9 do
+		for j=0,2 do
+			local dot=K.box(brand,324+i*11,8+j*7,3,3,K.white,2)
+			dot.BackgroundTransparency=.23+.07*i
+		end
+	end
+	local function blossom(x:number,y:number,r:number)
+		for i=1,5 do
+			local angle=i*2*math.pi/5
+			local petal=K.box(brand,x+r*math.cos(angle),y+r*math.sin(angle),1.76*r,1.3*r,K.white,r)
+			petal.AnchorPoint=Vector2.new(.5,.5)
+			petal.Rotation=math.deg(angle)
+		end
+		local bud=K.box(brand,x,y,r*.85,r*.85,ink,r)
+		bud.AnchorPoint=Vector2.new(.5,.5)
+	end
+	blossom(429,49,7)
+	blossom(443,68,4)
+	blossom(414,36,3)
 	local function headline(y:number,w:number,word:string,top:Color3,bottom:Color3)
 		for _,depth in {7,0} do
 			local t=K.text(brand,depth,y+depth,w,108,word,if depth==0 then K.white else ink,103)
@@ -66,22 +97,21 @@ function MainMenuView.mount(onPlayClicked:(string?)->()):MenuViewHandle
 			end
 		end
 	end
-	headline(20,318,"АВТО",K.white,Color3.fromHex("BDDFFF"))
-	headline(106,470,"НОМЕРА",Color3.fromHex("FFF693"),Color3.fromHex("FF890D"))
-	for i=1,3 do stripe(brand,326+i*26,53,14,54,if i==3 then amber else cyan).BackgroundTransparency=(3-i)*.25 end
-	K.box(brand,7,213,440,4,amber,2)
+	headline(20,318,"АВТО",K.white,Color3.fromHex("ADADB5"))
+	headline(106,470,"НОМЕРА",Color3.fromHex("FFFFFF"),Color3.fromHex("B4B4BD"))
+	K.box(brand,7,213,440,4,silver,2)
 	K.text(panel,8,238,445,29,"Собирай номера. Прокачивай гараж.",K.white,18)
-	local play=K.button(panel,6,284,360,76,"",Theme.Colors.Success,function() onPlayClicked(nil) end)
+	local play=K.button(panel,6,284,360,76,"",silver,function() onPlayClicked(nil) end)
 	play.Name="Play"
 	Theme.addCorner(play,Theme.Radii.Large)
-	local rim=Theme.addStroke(play,K.mint,Theme.Layout.Stroke,.25)
+	local rim=Theme.addStroke(play,K.white,Theme.Layout.Stroke,.25)
 	local pulse=TweenService:Create(rim,TweenInfo.new(Theme.Motion.Pulse,Theme.Motion.Ease,Theme.Motion.Direction,-1,true),{Transparency=.86})
 	pulse:Play()
-	local playText=K.text(play,23,0,270,76,"ИГРАТЬ",K.white,33,true)
+	local playText=K.text(play,23,0,270,76,"ИГРАТЬ",ink,33,true)
 	playText.ZIndex=6
 	for i=0,1 do
 		for _,dir in {-1,1} do
-			local slash=K.box(play,291+i*17,35+dir*7,23,6,K.white,2)
+			local slash=K.box(play,291+i*17,35+dir*7,23,6,ink,2)
 			slash.Rotation=-dir*45
 			slash.ZIndex=6
 		end

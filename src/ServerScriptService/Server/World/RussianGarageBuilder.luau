@@ -3149,6 +3149,18 @@ function RussianGarageBuilder.applyGarageUpgrades(model: Model, state: GarageUpg
 	end
 
 	local basementFolder = model:FindFirstChild("Basement")
+	if basementUnlocked and not basementFolder then
+		local shell = Instance.new("Model")
+		buildBasement(shell, Vector3.zero)
+		shell.WorldPivot = CFrame.identity
+		shell:PivotTo(model:GetPivot())
+		basementFolder = shell:FindFirstChild("Basement")
+		if basementFolder then basementFolder.Parent = model end
+		shell:Destroy()
+	elseif basementFolder and not basementUnlocked then
+		basementFolder:Destroy()
+		basementFolder = nil
+	end
 	if basementFolder then
 		for _, child in basementFolder:GetChildren() do
 			if child.Name == "BasementCrateDisplays" then
@@ -3667,7 +3679,6 @@ function RussianGarageBuilder.build(options: GarageOptions?): Model
 	buildInteriorProps(model, localOrigin)
 	buildComputerStation(model, localOrigin, garageNumber)
 	buildPlateRacks(model, localOrigin)
-	buildBasement(model, localOrigin)
 	buildWallPlateMounts(model, localOrigin)
 	buildOwnerPortrait(model, localOrigin)
 

@@ -29,6 +29,7 @@ local function luck(c:any):number
  local panel=K.box(p,w-width,if compact then y+8 else 0,width,364,K.base,L.Radius)
  local line=A.odds(panel,0,width,info,false)
  for _,entry in {{"Inventory","Установить номера","number"},{"Progress","Мастерство и награды","pass"},{"Store","Буст удачи","clover"}} do
+  if c.noProducts and entry[1]=="Store" then continue end
   button(panel,0,line,width,L.Tab,entry[2],A.c.Primary,entry[3],function()
    if entry[1]=="Store" then c.q.category=require(A.config.DonationShop).byKey.boost.category end
    c.nav(entry[1])
@@ -50,7 +51,8 @@ local function progress(c:any):number
  K.text(hero,106,42,w-118,22,"Мастерство "..mastery.."    /    "..boost(mastery*P.masteryBonus),K.white,16)
  K.text(hero,106,64,w-118,18,"Выбито "..total.."   •   "..P.rollParts.." дет. за номер, звезда за "..P.starInterval,K.muted,14)
  A.bar(hero,106,88,w-124,if mastery==P.maxMastery then 1 else total%P.masteryStep/P.masteryStep,K.mint)
- local y=112
+ button(p,0,112,w,L.Tab,"Первые шаги   /   Альбом регионов",A.c.Primary,"passport",function() c.nav("Guide") end)
+ local y=120+L.Tab
  local function reward(i:number,title:string,details:string,have:number,goal:number,claimed:boolean,seasonal:boolean)
   local panel=K.surface(p,0,y,w,84)
   local can=not claimed and have>=goal
@@ -84,10 +86,12 @@ local function progress(c:any):number
   K.text(panel,w-78,0,72,60,boost(v.luck),if done==#v.regions then K.mint else K.muted,17,true)
   y+=68
  end
- A.head(p,y,w,"КЛУБНЫЙ ПРОПУСК","pass")
- y+=42
- for i,v in P.passRewards do
-  reward(i,"Выбито",v.parts.." деталей   "..v.stars.." зв.",if code==d.season then d.seasonRolls else 0,v.goal,code==d.season and d.claimed[tostring(i)]==true,true)
+ if not c.noProducts or d.passes.pass then
+  A.head(p,y,w,"КЛУБНЫЙ ПРОПУСК","pass")
+  y+=42
+  for i,v in P.passRewards do
+   reward(i,"Выбито",v.parts.." деталей   "..v.stars.." зв.",if code==d.season then d.seasonRolls else 0,v.goal,code==d.season and d.claimed[tostring(i)]==true,true)
+  end
  end
  button(p,0,y,w,L.Tab,"Все квесты",A.c.Primary,"gift",function() c.nav("Quests") end)
  return y+56
