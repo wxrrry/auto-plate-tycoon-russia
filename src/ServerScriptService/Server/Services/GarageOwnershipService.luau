@@ -78,6 +78,7 @@ end
 local function releaseGarage(player: Player)
 	local garage = playerToGarage[player]
 	if garage then
+		require(script.Parent.Showroom).update(garage, nil)
 		playerToGarage[player] = nil
 		RussianGarageBuilder.setOwner(garage, nil)
 	end
