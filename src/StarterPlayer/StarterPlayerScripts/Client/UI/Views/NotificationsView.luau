@@ -1,16 +1,9 @@
 --!strict
---[[
-	NotificationsView: Unified, animated toast stack rendered in a single ScreenGui.
-	Supports smooth slide/fade animations via TweenService, queuing/eviction above
-	MAX_VISIBLE, and responsive sizing across desktop and mobile viewports.
-]]
-
-local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
-
-local Theme = require(script.Parent.Parent:WaitForChild("Theme") :: ModuleScript)
-local ComponentsFolder = script.Parent.Parent:WaitForChild("Components")
-local UiIcons = require(ComponentsFolder:WaitForChild("UiIcons") :: ModuleScript)
+local Players=game:GetService("Players")
+local Tween=game:GetService("TweenService")
+local K=require(script.Parent.DashboardKit)
+local Theme=require(script.Parent.Parent.Theme)
+local art=require(script.Parent.Parent.ReferenceArt)
 
 export type ToastSpec = {
 	tag: string,
@@ -22,318 +15,117 @@ export type ToastSpec = {
 	highlight: boolean?,
 }
 
-type ActiveToast = {
-	wrapper: Frame,
-	card: CanvasGroup,
-	dismissed: boolean,
-}
+type Entry={spec:ToastSpec,count:number,time:string}
+type Card={frame:Frame,entry:Entry,counter:TextLabel,meter:Frame,timer:Tween?,generation:number}
+local N={}
+local history:{Entry}={}
+local cards:{Card}={}
+local host:Frame
+local limit=3
+local icons:{[string]:number}={icon_roll_press=1,icon_coin_rub=11,icon_autosell_tag=6,icon_upgrade_wrench=2,
+	icon_auto_turbo=14,icon_garage_box=4,icon_teleport=3,icon_lock=26,club=5}
+local motion=TweenInfo.new(.21,Enum.EasingStyle.Quart,Enum.EasingDirection.Out)
+local changed=Instance.new("BindableEvent")
+N.changed=changed.Event
+function N.history() return table.clone(history) end
 
-local MAX_VISIBLE_TOASTS = 4
-local DEFAULT_DURATION = 3.6
-local TWEEN_IN_INFO = TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local TWEEN_OUT_INFO = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-
-local NotificationsView = {}
-
-local screenGui: ScreenGui? = nil
-local stackContainer: Frame? = nil
-local stackLayout: UIListLayout? = nil
-local uiScale: UIScale? = nil
-local maxVisibleToasts = MAX_VISIBLE_TOASTS
-local activeToasts: { ActiveToast } = {}
-local nextLayoutOrder = 0
-local unbindViewport: (() -> ())? = nil
-
-local function updateResponsiveScale(vp: Vector2)
-	if not uiScale or not stackContainer then
-		return
-	end
-	if vp.Y < 480 then
-		maxVisibleToasts = 2
-		uiScale.Scale = 0.78
-		stackContainer.Size = UDim2.new(0, math.min(296, math.floor(vp.X * 0.46)), 0.44, 0)
-		stackContainer.Position = UDim2.new(1, -10, 0, 4)
-		stackContainer.AnchorPoint = Vector2.new(1, 0)
-		if stackLayout then
-			stackLayout.Padding = UDim.new(0, 4)
-		end
-	elseif vp.X < 640 then
-		maxVisibleToasts = 3
-		uiScale.Scale = 0.86
-		stackContainer.Size = UDim2.new(0, math.max(220, math.floor(vp.X * 0.62)), 0.45, 0)
-		stackContainer.Position = UDim2.new(1, -10, 0, 8)
-		stackContainer.AnchorPoint = Vector2.new(1, 0)
-		if stackLayout then
-			stackLayout.Padding = UDim.new(0, 8)
-		end
-	elseif vp.X < 1000 then
-		maxVisibleToasts = 4
-		uiScale.Scale = 0.94
-		stackContainer.Size = UDim2.new(0, 320, 0.55, 0)
-		stackContainer.Position = UDim2.new(1, -14, 0, 12)
-		stackContainer.AnchorPoint = Vector2.new(1, 0)
-		if stackLayout then
-			stackLayout.Padding = UDim.new(0, 8)
-		end
-	else
-		maxVisibleToasts = 4
-		uiScale.Scale = 1
-		stackContainer.Size = UDim2.new(0, 340, 0.6, 0)
-		stackContainer.Position = UDim2.new(1, -18, 0, 14)
-		stackContainer.AnchorPoint = Vector2.new(1, 0)
-		if stackLayout then
-			stackLayout.Padding = UDim.new(0, 8)
-		end
+local function arrange()
+	for i,item in cards do
+		Tween:Create(item.frame,motion,{Position=UDim2.fromOffset(0,(i-1)*106)}):Play()
 	end
 end
 
-local function dismissToast(toast: ActiveToast)
-	if toast.dismissed then
-		return
-	end
-	toast.dismissed = true
+local function remove(item:Card)
+	local index=table.find(cards,item)
+	if not index then return end
+	table.remove(cards,index)
+	if item.timer then item.timer:Cancel() end
+	Tween:Create(item.frame,motion,{Position=UDim2.fromOffset(405,item.frame.Position.Y.Offset)}):Play()
+	task.delay(.23,function() item.frame:Destroy() end)
+	arrange()
+end
 
-	local idx = table.find(activeToasts, toast)
-	if idx then
-		table.remove(activeToasts, idx)
-	end
-
-	local tween = TweenService:Create(toast.card, TWEEN_OUT_INFO, {
-		GroupTransparency = 1,
-		Position = UDim2.fromOffset(24, 0),
-	})
-	tween:Play()
-	tween.Completed:Connect(function()
-		if toast.wrapper.Parent then
-			toast.wrapper:Destroy()
-		end
+function N.mount()
+	if host then return end
+	local gui=Instance.new("ScreenGui")
+	gui.ResetOnSpawn=false
+	gui.DisplayOrder=94
+	gui.Name="NotificationsGui"
+	gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+	host=K.box(gui,0,0,374,0,K.base)
+	host.BackgroundTransparency=1
+	host.AnchorPoint=Vector2.new(1,0)
+	host.Position=UDim2.new(1,-14,0,64)
+	local scale=Instance.new("UIScale",host)
+	gui.Parent=Players.LocalPlayer:WaitForChild("PlayerGui")
+	Theme.bindViewportChanged(function(v:Vector2)
+		scale.Scale=math.min(1.08,(v.X-32)/374,math.max(.68,v.Y/680))
+		limit=if v.Y<395 then 1 elseif v.Y<570 or v.X<600 then 2 else 3
+		while #cards>limit do remove(cards[#cards]) end
 	end)
 end
 
---- Builds the Notifications ScreenGui under LocalPlayer.PlayerGui.
-function NotificationsView.mount()
-	if screenGui then
-		return
-	end
-
-	local player = Players.LocalPlayer
-	local playerGui = player:WaitForChild("PlayerGui")
-
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "NotificationsGui"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = false
-	gui.DisplayOrder = 30
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-
-	local container = Instance.new("Frame")
-	container.Name = "ToastStack"
-	container.BackgroundTransparency = 1
-	container.Size = UDim2.new(0, 340, 0.6, 0)
-	container.Position = UDim2.new(1, -18, 0, 14)
-	container.AnchorPoint = Vector2.new(1, 0)
-
-	local scale = Instance.new("UIScale")
-	scale.Parent = container
-
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Vertical
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	layout.VerticalAlignment = Enum.VerticalAlignment.Top
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 8)
-	layout.Parent = container
-
-	container.Parent = gui
-	gui.Parent = playerGui
-
-	screenGui = gui
-	stackContainer = container
-	stackLayout = layout
-	uiScale = scale
-
-	if unbindViewport then
-		unbindViewport()
-	end
-	unbindViewport = Theme.bindViewportChanged(updateResponsiveScale)
+local function countdown(item:Card)
+	item.generation+=1
+	local stamp=item.generation
+	local seconds=math.clamp(item.entry.spec.duration or 3.8,1,15)
+	if item.timer then item.timer:Cancel() end
+	item.meter.Size=UDim2.fromScale(1,1)
+	local timer=Tween:Create(item.meter,TweenInfo.new(seconds,Enum.EasingStyle.Linear),{Size=UDim2.fromScale(0,1)})
+	item.timer=timer
+	timer:Play()
+	task.delay(seconds,function() if item.generation==stamp then remove(item) end end)
 end
 
---- Displays an animated notification toast in the unified stack.
-function NotificationsView.showToast(spec: ToastSpec)
-	if not stackContainer then
-		NotificationsView.mount()
+function N.showToast(spec:ToastSpec)
+	N.mount()
+	local time=os.date("%H:%M:%S") :: string
+	for i,item in cards do
+		local prior=item.entry.spec
+		if prior.tag==spec.tag and prior.title==spec.title and prior.message==spec.message then
+			item.entry.count+=1
+			item.entry.time=time
+			item.counter.Text="x"..item.entry.count
+			table.remove(cards,i)
+			table.insert(cards,1,item)
+			local pos=table.find(history,item.entry)
+			if pos then table.remove(history,pos) end
+			table.insert(history,1,item.entry)
+			countdown(item)
+			arrange()
+			changed:Fire()
+			return
+		end
 	end
-	local container = stackContainer
-	if not container then
-		return
-	end
-
-	while #activeToasts >= maxVisibleToasts do
-		dismissToast(activeToasts[1])
-	end
-
-	nextLayoutOrder += 1
-
-	local wrapper = Instance.new("Frame")
-	wrapper.Name = "ToastWrapper"
-	wrapper.BackgroundTransparency = 1
-	wrapper.Size = UDim2.new(1, 0, 0, 0)
-	wrapper.AutomaticSize = Enum.AutomaticSize.Y
-	wrapper.LayoutOrder = nextLayoutOrder
-
-	local card = Instance.new("CanvasGroup")
-	card.Name = "ToastCard"
-	card.Size = UDim2.new(1, 0, 0, 0)
-	card.AutomaticSize = Enum.AutomaticSize.Y
-	card.Position = UDim2.fromOffset(26, 0)
-	card.GroupTransparency = 1
-	card.BackgroundColor3 = Theme.Colors.Surface
-	card.BorderSizePixel = 0
-
-	local minSizeConstraint = Instance.new("UISizeConstraint")
-	minSizeConstraint.MinSize = Vector2.new(0, 52)
-	minSizeConstraint.Parent = card
-
-	local isHighlighted = spec.highlight == true
-	Theme.addCorner(card, Theme.Radii.Large)
-	Theme.addStroke(
-		card,
-		if isHighlighted then spec.accentColor else Theme.Colors.BorderLight,
-		2,
-		if isHighlighted then 0 else 0.12
-	)
-	Theme.addShadow(card, 0.42)
-	Theme.addMetallicGradient(card, 90)
-
-	local accentBar = Instance.new("Frame")
-	accentBar.Name = "AccentBar"
-	accentBar.Size = UDim2.new(0, 5, 1, 0)
-	accentBar.BackgroundColor3 = spec.accentColor
-	accentBar.BorderSizePixel = 0
-	accentBar.Parent = card
-
-	local hasIcon = spec.iconKey ~= nil and spec.iconKey ~= ""
-	if hasIcon then
-		local iconSlot = Instance.new("Frame")
-		iconSlot.Name = "IconSlot"
-		iconSlot.Size = UDim2.fromOffset(42, 42)
-		iconSlot.AnchorPoint = Vector2.new(0, 0.5)
-		iconSlot.Position = UDim2.new(0, 12, 0.5, 0)
-		iconSlot.BackgroundColor3 = Theme.Colors.SurfaceElevated
-		iconSlot.BorderSizePixel = 0
-		Theme.addCorner(iconSlot, Theme.Radii.Medium)
-		Theme.addStroke(iconSlot, spec.accentColor, 2, if isHighlighted then 0.08 else 0.3)
-
-		local iconTint = if Theme.Colors.SurfaceElevated:GetContrastRatio(spec.accentColor) < 3.0
-			then spec.accentColor:Lerp(Theme.Colors.TextPrimary, 0.35)
-			else spec.accentColor
-		local icon = UiIcons.create(spec.iconKey :: string, 32, iconTint)
-		icon.AnchorPoint = Vector2.new(0.5, 0.5)
-		icon.Position = UDim2.fromScale(0.5, 0.5)
-		icon.Parent = iconSlot
-
-		iconSlot.Parent = card
-	end
-
-	local contentLeft = if hasIcon then 60 else 12
-	local content = Instance.new("Frame")
-	content.Name = "Content"
-	content.BackgroundTransparency = 1
-	content.Position = UDim2.fromOffset(contentLeft, 0)
-	content.Size = UDim2.new(1, -(contentLeft + 4), 0, 0)
-	content.AutomaticSize = Enum.AutomaticSize.Y
-
-	Theme.addPadding(content, 10, 10)
-
-	local contentLayout = Instance.new("UIListLayout")
-	contentLayout.FillDirection = Enum.FillDirection.Vertical
-	contentLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	contentLayout.Padding = UDim.new(0, 4)
-	contentLayout.Parent = content
-
-	local headerRow = Instance.new("Frame")
-	headerRow.Name = "HeaderRow"
-	headerRow.BackgroundTransparency = 1
-	headerRow.Size = UDim2.new(1, 0, 0, 20)
-	headerRow.LayoutOrder = 1
-
-	local headerLayout = Instance.new("UIListLayout")
-	headerLayout.FillDirection = Enum.FillDirection.Horizontal
-	headerLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	headerLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	headerLayout.Padding = UDim.new(0, 8)
-	headerLayout.Parent = headerRow
-
-	local tagBadge = Instance.new("TextLabel")
-	tagBadge.Name = "TagBadge"
-	tagBadge.AutomaticSize = Enum.AutomaticSize.X
-	tagBadge.Size = UDim2.new(0, 0, 0, 18)
-	tagBadge.BackgroundColor3 = spec.accentColor
-	tagBadge.BorderSizePixel = 0
-	tagBadge.Text = spec.tag
-	tagBadge.TextColor3 = Theme.readableTextColor(spec.accentColor, Theme.Colors.TextDark)
-	tagBadge.Font = Theme.Fonts.Bold
-	tagBadge.TextSize = 10
-	tagBadge.LayoutOrder = 1
-	Theme.addCorner(tagBadge, Theme.Radii.Small)
-	Theme.addPadding(tagBadge, 2, 7)
-	tagBadge.Parent = headerRow
-
-	local titleLabel = Instance.new("TextLabel")
-	titleLabel.Name = "TitleLabel"
-	titleLabel.BackgroundTransparency = 1
-	titleLabel.Size = UDim2.new(0, 0, 0, 20)
-	titleLabel.Text = spec.title
-	titleLabel.TextColor3 = Theme.Colors.TextPrimary
-	titleLabel.Font = Theme.Fonts.Bold
-	titleLabel.TextSize = 14
-	titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-	titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	titleLabel.LayoutOrder = 2
-
-	local titleFlex = Instance.new("UIFlexItem")
-	titleFlex.FlexMode = Enum.UIFlexMode.Fill
-	titleFlex.Parent = titleLabel
-
-	titleLabel.Parent = headerRow
-
-	headerRow.Parent = content
-
-	local bodyLabel = Instance.new("TextLabel")
-	bodyLabel.Name = "BodyLabel"
-	bodyLabel.BackgroundTransparency = 1
-	bodyLabel.Size = UDim2.new(1, 0, 0, 0)
-	bodyLabel.AutomaticSize = Enum.AutomaticSize.Y
-	bodyLabel.Text = spec.message
-	bodyLabel.TextColor3 = Theme.Colors.TextSecondary
-	bodyLabel.Font = Theme.Fonts.SemiBold
-	bodyLabel.TextSize = 12
-	bodyLabel.TextWrapped = true
-	bodyLabel.TextXAlignment = Enum.TextXAlignment.Left
-	bodyLabel.LayoutOrder = 2
-	bodyLabel.Parent = content
-
-	content.Parent = card
-	card.Parent = wrapper
-	wrapper.Parent = container
-
-	local toast: ActiveToast = {
-		wrapper = wrapper,
-		card = card,
-		dismissed = false,
-	}
-	table.insert(activeToasts, toast)
-
-	local enterTween = TweenService:Create(card, TWEEN_IN_INFO, {
-		GroupTransparency = 0,
-		Position = UDim2.fromOffset(0, 0),
-	})
-	enterTween:Play()
-
-	local duration = spec.duration or DEFAULT_DURATION
-	task.delay(duration, function()
-		dismissToast(toast)
-	end)
+	local entry={spec=spec,count=1,time=time}
+	table.insert(history,1,entry)
+	if #history>30 then table.remove(history) end
+	changed:Fire()
+	local color=if spec.highlight then K.gold else spec.accentColor:Lerp(K.white,.21)
+	local f=K.surface(host,405,0,374,96)
+	K.box(f,5,14,4,66,color,2)
+	local tile=K.box(f,17,17,58,58,K.base:Lerp(color,.16),12,color)
+	local id=if spec.tag=="УРОВЕНЬ" then 5 else icons[spec.iconKey or ""] or 7
+	if not art(tile,id,4,5,50,48,3) then K.text(tile,4,5,50,48,"!",color,26,true) end
+	K.text(f,86,6,210,17,spec.tag,color,12)
+	local counter=K.text(f,294,6,40,17,"",K.gold,13,true)
+	K.text(f,339,5,26,20,"X",K.muted,12,true)
+	K.text(f,86,23,274,24,spec.title,K.white,18)
+	local message=K.text(f,86,48,274,36,spec.message,K.muted,14)
+	message.TextWrapped=true
+	message.TextYAlignment=Enum.TextYAlignment.Top
+	local track=K.box(f,18,88,338,3,K.raised,2)
+	local item:Card={frame=f,entry=entry,counter=counter,meter=K.box(track,0,0,338,3,color,2),generation=0,timer=nil}
+	local hit=Instance.new("TextButton")
+	hit.Text=""
+	hit.BackgroundTransparency=1
+	hit.Size=UDim2.fromScale(1,1)
+	hit.ZIndex=10
+	hit.Parent=f
+	hit.Activated:Connect(function() remove(item) end)
+	table.insert(cards,1,item)
+	if #cards>limit then remove(cards[#cards]) end
+	countdown(item)
+	arrange()
 end
-
-return NotificationsView
+return N

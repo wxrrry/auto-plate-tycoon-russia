@@ -1,109 +1,114 @@
 --!strict
 local ui=script.Parent.Parent
-local theme=require(ui.Theme)
-local widget=require(ui.Components.GostPlateWidget)
-local widgets=require(ui.Components.UiWidgets)
-local c=theme.Colors
-local gold=Color3.fromRGB(255,209,94)
-local green=Color3.fromRGB(131,232,140)
-local function mount(parent:ScreenGui,route:(string)->(),auto:()->())
- local bar=Instance.new("Frame")
- bar.Name="CollectionQuickBar"
- bar.Size=UDim2.fromOffset(1280,88)
- bar.Position=UDim2.fromScale(.5,1) bar.AnchorPoint=Vector2.new(.5,1)
- bar.BackgroundColor3=c.Background bar.BackgroundTransparency=.11 bar.BorderSizePixel=0
- bar.Parent=parent
- theme.addStroke(bar,c.BorderLight,1,.25)
- local scale=Instance.new("UIScale") scale.Parent=bar
- local function label(x:number,y:number,w:number,h:number,text:string,color:Color3,size:number)
-  local t=Instance.new("TextLabel")
-  t.Position=UDim2.fromOffset(x,y) t.Size=UDim2.fromOffset(w,h)
-  t.Text=text t.TextColor3=color t.TextScaled=true t.BackgroundTransparency=1 t.Font=theme.Fonts.Bold
-  local m=Instance.new("UITextSizeConstraint") m.MaxTextSize=size m.Parent=t
-  t.Parent=bar return t
- end
- local function button(x:number,y:number,w:number,h:number,text:string,color:Color3,click:()->())
-  local b=widgets.createButton({name="QuickAction",text=text,size=UDim2.fromOffset(w,h),bgColor=color,textSize=13})
-  b.button.Position=UDim2.fromOffset(x,y) b.button.Parent=bar
-  b.button.Activated:Connect(click)
-  return b
- end
- local level=label(12,5,205,20,"",gold,15)
- local track,hp=widgets.createProgressBar("Health",12,Color3.fromRGB(223,67,62))
- track.Position=UDim2.fromOffset(17,30) track.Size=UDim2.fromOffset(195,12) track.Parent=bar
- local function watch(character:Model)
-  local human=character:WaitForChild("Humanoid",10) :: Humanoid?
-  if human then
-   local function update() hp(math.clamp(human.Health/math.max(1,human.MaxHealth),0,1)) end
-   human.HealthChanged:Connect(update) update()
-  end
- end
- local me=game:GetService("Players").LocalPlayer
- me.CharacterAdded:Connect(watch)
- if me.Character then task.spawn(watch,me.Character) end
- local xp=label(10,46,209,17,"",c.TextPrimary,13)
- local xpBar,progress=widgets.createProgressBar("Progress",9,gold)
- xpBar.Position=UDim2.fromOffset(17,68) xpBar.Size=UDim2.fromOffset(195,9) xpBar.Parent=bar
- local selected:string?=nil
- local current=button(230,-31,221,111,"",c.Surface,function() route(if selected then "Plate:"..selected else "Collection") end)
- local currentLabel=label(235,-26,211,22,"ТЕКУЩИЙ НОМЕР",gold,14)
- currentLabel.ZIndex=4
- local caption=label(237,55,207,18,"ОТКРЫТЬ КОЛЛЕКЦИЮ",c.TextSecondary,12)
- caption.ZIndex=4
- button(460,1,175,42,"ВЫБИТЬ НОМЕР",c.Success,function() route("Roll") end)
- button(460,45,175,42,"ТЮНИНГ",c.Primary,function() route("Upgrades") end)
- local cash=label(1062,3,202,36,"",green,23)
- local slots:{TextButton}={}
- local keys:{string}={}
- local values:{any}={}
- local function display(host:TextButton,p:any,w:number,h:number,y:number)
-  local old=host:FindFirstChild("Preview")
-  if old then old:Destroy() end
-  if not p then return end
-  local a=widget.create({width=w,height=h,letters=p.letters,digits=p.digits,region=p.region,rarity=p.rarity,showFooter=false,showStarBadge=false,zIndex=5})
-  a.root.Name="Preview" a.root.Position=UDim2.new(.5,-w/2,0,y) a.root.Parent=host
- end
- local function selectPlate(p:any)
-  selected=if p then p.id else nil
-  display(current.button,p,186,49,32)
-  currentLabel.Text=if p then "ТЕКУЩИЙ НОМЕР" else "КОЛЛЕКЦИЯ ПУСТА"
-  for i,b in slots do
-   local border=b:FindFirstChildOfClass("UIStroke")
-   if border then border.Thickness=if values[i] and values[i].id==selected then 3 else 1 end
-  end
- end
- for i=1,6 do
-  local x=646+(i-1)*69
-  local b=button(x,9,62,69,"",c.Surface,function()
-   if values[i] then selectPlate(values[i]) else route("Collection") end
-  end).button
-  slots[i]=b
-  theme.addStroke(b,c.BorderLight,1,0)
-  label(x+3,11,16,16,tostring(i),c.TextSecondary,12).ZIndex=5
- end
- local toggle=button(1065,42,55,42,"АВТО",c.SurfaceElevated,auto)
- local buff=label(545,-32,470,25,"",green,15)
- local function render(model:any)
-  cash.Text=theme.formatCurrency(model.balance)
-  level.Text="УРОВЕНЬ "..(model.level or 1).."   /   "..model.collectionCount.." из "..model.maxCollection
-  xp.Text="XP   "..theme.formatNumber(model.xp or 0).." / "..theme.formatNumber(model.xpForNextLevel or 1)
-  progress(math.clamp((model.xp or 0)/math.max(1,model.xpForNextLevel or 1),0,1))
-  buff.Text=if model.preserveBuffVisible then model.preserveBuffText elseif model.autoRollActive then "Автокрутка включена" else ""
-  toggle.button.Visible=model.autoRollUnlocked
-  local found=false
-  for i,b in slots do
-   local p=model.plates[#model.plates-i+1]
-   values[i]=p
-   if p and p.id==selected then found=true end
-   local key=if p then p.id else ""
-   if keys[i]~=key then
-    keys[i]=key display(b,p,56,17,28)
-    local border=b:FindFirstChildOfClass("UIStroke")
-    if border then border.Color=if p then theme.getRarityColor(p.rarity) else c.BorderLight end
-   end
-  end
-  if not found and (selected or values[1]) then selectPlate(values[1]) end
- end
- return {frame=bar,scale=scale,render=render}
+local K=require(script.Parent.DashboardKit)
+local Theme=require(ui.Theme)
+local Plates=require(ui.Components.GostPlateWidget)
+local Widgets=require(ui.Components.UiWidgets)
+local me=game:GetService("Players").LocalPlayer
+
+return function(parent:ScreenGui,route:(string)->(),auto:()->())
+	local bar=K.box(parent,0,0,1080,110,K.base)
+	bar.Name="Dashboard"
+	bar.BackgroundTransparency=1
+	bar.Position=UDim2.new(.5,0,1,-12)
+	bar.AnchorPoint=Vector2.new(.5,1)
+	local scale=Instance.new("UIScale",bar)
+	local driver=K.surface(bar,0,0,236,110)
+	K.avatar(driver,me.UserId,12,12,48)
+	local level=K.text(driver,70,10,154,21,"",K.gold,16)
+	local hpText=K.text(driver,70,33,154,16,"",K.white,12)
+	local function meter(x:number,y:number,w:number,color:Color3)
+		local track=K.box(driver,x,y,w,8,K.base,4)
+		return K.box(track,0,0,w,8,color,4)
+	end
+	local hp=meter(70,52,154,Color3.fromHex("FF6865"))
+	local xp=K.text(driver,14,66,208,19,"",K.muted,13)
+	local progress=meter(14,88,208,K.ice)
+	local function watch(character:Model)
+		local h=character:WaitForChild("Humanoid",10) :: Humanoid?
+		if not h or me.Character~=character then return end
+		local function update()
+			hp.Size=UDim2.fromScale(math.clamp(h.Health/math.max(1,h.MaxHealth),0,1),1)
+			hpText.Text="Здоровье   "..math.ceil(h.Health).." / "..math.ceil(h.MaxHealth)
+		end
+		h.HealthChanged:Connect(update)
+		h:GetPropertyChangedSignal("MaxHealth"):Connect(update)
+		update()
+	end
+	me.CharacterAdded:Connect(watch)
+	if me.Character then task.spawn(watch,me.Character) end
+
+	local shelf=K.surface(bar,246,0,340,110)
+	K.text(shelf,14,6,205,23,"ПОСЛЕДНИЕ НОМЕРА",K.white,14)
+	local count=K.text(shelf,222,6,105,23,"",K.ice,14,true)
+	local slots:{TextButton}={}
+	local ids:{[number]:string?}={}
+	for i=1,3 do
+		local slot=K.button(shelf,10+(i-1)*108,34,103,64,"+",K.raised,function()
+			route(if ids[i] then "Plate:"..ids[i] else "Collection")
+		end)
+		slots[i]=slot
+	end
+	local controls=K.surface(bar,596,0,222,110)
+	local roll=K.button(controls,9,9,204,44,"",K.gold,function() route("Roll") end)
+	local price=K.text(roll,6,0,192,44,"",K.base,16,true)
+	price.ZIndex=7
+	local toggle=K.button(controls,9,59,99,42,"",K.raised, function() auto() end)
+	local status=K.text(toggle,3,0,93,42,"",K.white,13,true)
+	status.ZIndex=7
+	K.button(controls,114,59,99,42,"Тюнинг",Theme.Colors.Primary,function() route("Upgrades") end)
+
+	local wallet=K.surface(bar,828,0,252,110)
+	local cash=K.text(wallet,12,4,228,32,"",K.mint,24,true)
+	local info=K.text(wallet,10,35,232,18,"",K.muted,12,true)
+	K.button(wallet,10,59,107,42,"Профиль",K.raised,function() route("Profile") end)
+	K.button(wallet,124,59,118,42,"Настройки",K.raised,function() route("Settings") end)
+	local buff=K.box(bar,0,-36,330,28,K.base,9,K.gold)
+	buff.AnchorPoint=Vector2.new(.5,0)
+	buff.Position=UDim2.new(.5,0,0,-36)
+	buff.Visible=false
+	local buffLabel=K.text(buff,8,2,314,24,"",K.gold,14,true)
+	local function resize(v:Vector2)
+		local compact=v.X<880 or v.Y<490
+		driver.Visible=not compact
+		shelf.Visible=not compact
+		controls.Position=UDim2.fromOffset(if compact then 0 else 596,0)
+		wallet.Position=UDim2.fromOffset(if compact then 232 else 828,0)
+		local width=if compact then 484 else 1080
+		bar.Size=UDim2.fromOffset(width,110)
+		local available=if compact and v.X>v.Y then v.X-224 else v.X-24
+		scale.Scale=math.clamp(math.min(available/width,v.Y/495),.42,if compact then .92 else 1.18)
+	end
+	local function render(m:any)
+		level.Text="УР. "..(m.level or 1).."    БОКС "..(m.garageNumber or "-")
+		xp.Text="ОПЫТ     "..Theme.formatNumber(m.xp or 0).." / "..Theme.formatNumber(m.xpForNextLevel or 1)
+		progress.Size=UDim2.fromScale(math.clamp((m.xp or 0)/math.max(1,m.xpForNextLevel or 1),0,1),1)
+		cash.Text=Theme.formatCurrency(m.balance)
+		count.Text=m.collectionCount.." / "..m.maxCollection
+		info.Text="Номера  "..count.Text.."   |   Автоскуп "..(if m.autoSellActive then "вкл" else "выкл")
+		price.Text="ВЫБИТЬ x"..m.selectedRollCount.."   "..Theme.formatCurrency(m.rollCost)
+		status.Text=if m.autoRollActive then "АВТО  ВКЛ" elseif m.autoRollUnlocked then "АВТО  ВЫКЛ" else "АВТО"
+		status.TextColor3=if m.autoRollActive then K.mint else K.white
+		buff.Visible=m.preserveBuffVisible
+		buffLabel.Text=m.preserveBuffText
+		buffLabel.TextColor3=m.preserveBuffColor or K.gold
+		for i,slot in slots do
+			local p=m.plates[#m.plates-i+1]
+			if ids[i]~=(if p then p.id else nil) then
+				ids[i]=if p then p.id else nil
+				local old=slot:FindFirstChild("Preview")
+				if old then old:Destroy() end
+				if p then
+					local preview=K.box(slot,2,2,99,60,K.base,8,Theme.getRarityColor(p.rarity))
+					preview.Name="Preview"
+					preview.ZIndex=6
+					local plate=Plates.create({width=93,height=26,letters=p.letters,digits=p.digits,region=p.region,
+						rarity=p.rarity,showFooter=false,showStarBadge=false,zIndex=7})
+					plate.root.Position=UDim2.fromOffset(3,17)
+					plate.root.Parent=preview
+				end
+			end
+		end
+	end
+	return {frame=bar,resize=resize,render=render}
 end
-return mount

@@ -235,7 +235,7 @@ function ShopController.init()
 			if gameProcessed then
 				return
 			end
-			if ShopWindow.isOpen() and (input.KeyCode == Enum.KeyCode.Tab or input.KeyCode == Enum.KeyCode.Backspace) then
+			if ShopWindow.isOpen() and input.KeyCode == Enum.KeyCode.Backspace then
 				ShopController.close()
 			end
 		end)

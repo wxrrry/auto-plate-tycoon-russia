@@ -312,7 +312,7 @@ function BasementController.init()
 			if gameProcessed then
 				return
 			end
-			if BasementWindow.isOpen() and (input.KeyCode == Enum.KeyCode.Tab or input.KeyCode == Enum.KeyCode.Backspace) then
+			if BasementWindow.isOpen() and input.KeyCode == Enum.KeyCode.Backspace then
 				BasementController.close()
 			end
 		end)

@@ -124,7 +124,14 @@ local function getStore(): ProfileStoreInstance
 	return created
 end
 
+local function publishStats(player: Player, profile: PlayerProfile)
+	player:SetAttribute("BoardLevel", profile.level or 1)
+	player:SetAttribute("BoardCount", #profile.plates)
+	player:SetAttribute("BoardCash", profile.balance)
+end
+
 local function emitLoaded(player: Player, profileData: PlayerProfile)
+	publishStats(player, profileData)
 	for _, listener in table.clone(loadedListeners) do
 		local snap = ProfileSchema.deepClone(profileData)
 		task.spawn(function()
@@ -137,6 +144,7 @@ local function emitLoaded(player: Player, profileData: PlayerProfile)
 end
 
 local function emitChanged(player: Player, profileData: PlayerProfile)
+	publishStats(player, profileData)
 	for _, listener in table.clone(changedListeners) do
 		local snap = ProfileSchema.deepClone(profileData)
 		task.spawn(function()

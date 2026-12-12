@@ -72,11 +72,9 @@ local function resize()
 end
 shade:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 local page=""
+local notices=require(ui.Views.NotificationsView)
 local function notify(s:string)
- local badge=box(root,0,6,320,40,c.Surface,gold)
- badge.AnchorPoint=Vector2.new(.5,0) badge.Position=UDim2.new(.5,0,0,6) badge.ZIndex=10
- txt(badge,6,0,308,40,s,gold)
- game:GetService("Debris"):AddItem(badge,3)
+ notices.showToast({tag="КЛУБ",title="Гаражный клуб",message=s,accentColor=gold,iconKey="club"})
 end
 local trade:any=nil
 local function send(op:string,arg:any?):boolean

@@ -849,7 +849,7 @@ function LaptopController.init()
 			if gameProcessed then
 				return
 			end
-			if LaptopWindow.isOpen() and (input.KeyCode == Enum.KeyCode.Tab or input.KeyCode == Enum.KeyCode.Backspace) then
+			if LaptopWindow.isOpen() and input.KeyCode == Enum.KeyCode.Backspace then
 				LaptopController.close()
 			end
 		end)

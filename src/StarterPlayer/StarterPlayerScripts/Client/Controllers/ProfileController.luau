@@ -118,7 +118,6 @@ function ProfileController.init()
 				and (
 					input.KeyCode == Enum.KeyCode.Escape
 					or input.KeyCode == Enum.KeyCode.Backspace
-					or input.KeyCode == Enum.KeyCode.Tab
 				)
 			then
 				ProfileController.close()

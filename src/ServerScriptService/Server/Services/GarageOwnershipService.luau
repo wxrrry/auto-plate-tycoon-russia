@@ -43,6 +43,7 @@ local function extractGarageNumber(garage: Model): string
 end
 
 local function emitAssigned(player: Player, garage: Model)
+	player:SetAttribute("BoardGarage", extractGarageNumber(garage))
 	for _, listener in table.clone(assignedListeners) do
 		task.spawn(function()
 			local ok, err = pcall(listener, player, garage)
@@ -54,6 +55,7 @@ local function emitAssigned(player: Player, garage: Model)
 end
 
 local function emitReleased(player: Player, garage: Model)
+	player:SetAttribute("BoardGarage", nil)
 	for _, listener in table.clone(releasedListeners) do
 		local ok, err = pcall(listener, player, garage)
 		if not ok then
