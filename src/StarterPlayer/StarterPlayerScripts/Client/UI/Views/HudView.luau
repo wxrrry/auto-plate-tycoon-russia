@@ -84,7 +84,7 @@ local onToggleAutoRoll: (() -> ())? = nil
 
 
 local function updateResponsiveLayout(vp: Vector2)
-	if leftTileScale then leftTileScale.Scale=math.clamp(math.min((vp.Y-185)/310,vp.X/720),.52,1) end
+	if leftTileScale then leftTileScale.Scale=math.clamp(math.min((vp.Y-185)/310,vp.X/700),.65,1) end
 	if quick then
 		quick.resize(vp)
 	end
@@ -145,17 +145,29 @@ local function createNavTile(
 	iconSlot.Position=UDim2.fromOffset(35,4)
 	iconSlot.Size=UDim2.fromOffset(62,49)
 	local offset=if layoutOrder==4 then 6 else 0
-	local tile=art(visualBody,53+layoutOrder,0,0,70,70,2)
-	if not tile and not art(iconSlot,layoutOrder,0,offset,62,49-offset,2) then
+	if not art(iconSlot,layoutOrder,0,offset,62,49-offset,2) then
 		local icon=UiIcons.create(iconKey,42,nil)
 		icon.AnchorPoint=Vector2.new(.5,.5)
 		icon.Position=UDim2.fromScale(.5,.5)
 		icon.Parent=iconSlot
 	end
-	if layoutOrder==1 then art(visualBody,75,46,-16,29,31,6) end
+	if layoutOrder==1 then
+		local hot=Instance.new("TextLabel")
+		hot.Name="Featured"
+		hot.Size=UDim2.fromOffset(34,18)
+		hot.Position=UDim2.fromOffset(41,-6)
+		hot.BackgroundColor3=Theme.Colors.Danger
+		hot.TextColor3=Theme.Colors.TextPrimary
+		hot.Text="HOT"
+		hot.TextSize=Theme.Type.Caption
+		hot.Font=Theme.Fonts.Display
+		hot.ZIndex=6
+		Theme.addCorner(hot,Theme.Radii.Pill)
+		Theme.addStroke(hot,tileAccent,1,.1)
+		hot.Parent=visualBody
+	end
 
 	local label = Instance.new("TextLabel")
-	label.Visible=tile==nil
 	label.Name = "Label"
 	label.BackgroundTransparency = 1
 	label.Position = UDim2.fromOffset(1,51)
@@ -366,7 +378,8 @@ function HudView.mount()
 	collectionBadgeFrame=colBadge
 	collectionBadgeLabel=colBadgeLbl
 	upgradeDot=upgDot
-	Theme.bindViewportChanged(updateResponsiveLayout)
+	local unbind=Theme.bindViewportChanged(updateResponsiveLayout)
+	gui.Destroying:Connect(unbind)
 	require(script.Parent.ServerBoard)(gui)
 	HudView.setLaptopOpen(laptopOpenState)
 end

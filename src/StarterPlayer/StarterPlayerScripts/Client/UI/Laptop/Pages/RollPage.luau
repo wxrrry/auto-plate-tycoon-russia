@@ -231,14 +231,12 @@ function RollPage.mount(parent:ScrollingFrame,cb:RollCallbacks)
 		local handle=widgets.createButton({name="Action",text="",textSize=16,size=UDim2.fromOffset(w,h),bgColor=K.raised})
 		handle.button.Position=UDim2.fromOffset(x,y)
 		handle.button.Parent=host
-		handle.label.TextScaled=true
-		local cap=Instance.new("UITextSizeConstraint",handle.label)
-		cap.MaxTextSize=17
+		handle.label.Visible=true
 		handle.button.Activated:Connect(fn)
 		return handle
 	end
-	art(main,1,16,6,43,34,2)
-	K.text(main,70,6,350,34,"СТЕНД ВЫДАЧИ",K.white,19)
+	art(main,"roll",16,3,44,40,2)
+	K.text(main,70,6,350,34,"ВЫДАЧА НОМЕРОВ",K.white,19)
 	local collection=K.text(main,445,6,256,34,"",K.ice,15,true)
 	local stage=K.box(main,16,46,688,172,Color3.fromHex("102333"),10,K.line)
 	local wash=Instance.new("UIGradient",stage)
@@ -254,7 +252,7 @@ function RollPage.mount(parent:ScrollingFrame,cb:RollCallbacks)
 	for i=1,5 do
 		local w=i*15
 		for _,x in {120-w,568} do
-			K.box(stage,x,58+13*i,w,4,K.ice,2).BackgroundTransparency=.88-i*.10
+			K.box(stage,x,58+13*i,w,4,Theme.Club.Gold,2).BackgroundTransparency=.92-i*.105
 		end
 	end
 	local reel=K.box(main,19,230,ROULETTE_VIEWPORT_W,54,K.base,0,K.line)
@@ -296,7 +294,7 @@ function RollPage.mount(parent:ScrollingFrame,cb:RollCallbacks)
 	art(side,2,16,6,42,34,2)
 	K.text(side,67,6,250,34,"МАСТЕРСКАЯ",K.white,19)
 	local photo=K.box(side,14,47,304,109,K.base,9,K.line)
-	art(photo,21,39,6,226,96,2)
+	art(photo,"bench",8,5,288,99,2)
 	local nextName=K.text(side,12,164,308,27,"",K.gold,18,true)
 	local nextCost=K.text(side,12,193,308,24,"",K.muted,15,true)
 	K.button(side,15,227,302,48,"Улучшить оборудование",Theme.Colors.Primary,cb.onOpenUpgrades)
@@ -306,9 +304,39 @@ function RollPage.mount(parent:ScrollingFrame,cb:RollCallbacks)
 		elseif cb.onToggleAutoSell then cb.onToggleAutoSell(not sell) end
 	end)
 	local storage=K.box(side,15,347,302,96,K.base,9,K.line)
-	art(storage,10,6,7,152,80,2)
+	art(storage,"sedan",4,7,148,80,2)
 	local used=K.text(storage,162,9,130,26,"",K.ice,15,true)
 	K.button(storage,156,40,136,44,"Мои номера",K.raised,function() window.setActivePage("Inventory") end)
+	-- The reel always uses its original pitch. Clip equally at both ends on phones.
+	local reelClip=K.box(main,0,0,1,1,K.base)
+	reelClip.ClipsDescendants=true
+	reelClip.Visible=false
+	local stageScale=Instance.new("UIScale",stage)
+	local layout=Theme.Layout
+	window.responsive("Roll",function(page,w,move)
+		reelClip.Visible=w>0
+		stageScale.Scale=if w==0 then 1 else w/688
+		if w==0 then return end
+		local y=math.round(172*stageScale.Scale)+layout.Gap
+		move(stage,page,0,0,688,172)
+		move(reelClip,page,0,y,w,54)
+		move(reel,reelClip,math.round((w-ROULETTE_VIEWPORT_W)/2),0,ROULETTE_VIEWPORT_W,54)
+		y+=54+layout.Gap
+		move(go.button,page,2,y,w-4,layout.Row)
+		y+=layout.Row+layout.Gap
+		for i,btn in rolls do
+			move(btn.button,page,math.floor((i-1)*w/5)+2,y,math.floor(w/5)-4,layout.Touch)
+		end
+		y+=layout.Row
+		move(hint,page,0,y,w,32)
+		y+=36
+		for _,btn in {automate,sales,fast} do
+			move(btn.button,page,2,y,w-4,layout.Touch)
+			y+=layout.Row
+		end
+		move(collection,page,0,y,w,30)
+		page.CanvasSize=UDim2.fromOffset(0,y+36)
+	end)
 	local initial=true
 	refresh=function(snapshot:ProfileSnapshot,active:boolean,pending:boolean,atDesk:boolean)
 		busy,near,auto=pending,atDesk,active

@@ -45,6 +45,7 @@ local COLOR_EMERALD = Color3.fromRGB(74, 222, 128)
 local COLOR_CYAN = Color3.fromRGB(56, 189, 248)
 
 local UpgradePage = {}
+local window=require(script.Parent.Parent.LaptopWindow)
 
 local mounted = false
 local callbacks: UpgradeCallbacks? = nil
@@ -123,7 +124,7 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 	scroll.Parent = listPanel
 
 	local art=require(script.Parent.Parent.Parent:WaitForChild("ReferenceArt") :: ModuleScript)
-	art(listHeader,37,11,4,30,30,9)
+	Theme.stripes(listHeader,14,8,9)
 	local listLayout = Instance.new("UIGridLayout")
 	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	listLayout.CellSize=UDim2.fromOffset(216,189)
@@ -145,7 +146,7 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 		card.ZIndex = 7
 		LaptopAssets.applySlice(card, "status_pill_9s", 0.75)
 		card.Parent = scroll
-		local illustration=({14,21,11,16,12,22,9,10,15})[idx] or 13
+		local illustration=({"roll","icon_auto_turbo","money","illus_empty_rack","bench","cellar","clover","rewards","garage"})[idx] or "tune"
 		art(card,illustration,5,28,206,64,8)
 		Theme.addCorner(card,Theme.Radii.Medium)
 		Theme.addStroke(card,Theme.Colors.BorderLight,1,.12)
@@ -210,7 +211,8 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 		})
 
 		buyBtn.Activated:Connect(function()
-			if callbacks and not cachedBusy then
+			if not cachedNearComputer then window.teleport() return end
+			if callbacks and not cachedBusy and buyBtn.Interactable then
 				callbacks.onPurchaseUpgrade(upgradeId)
 			end
 		end)
@@ -243,7 +245,7 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 	autoHeader.ZIndex = 6
 	LaptopAssets.applySlice(autoHeader, "panel_header_9s", 0.72)
 	autoHeader.Parent = autoPanel
-	art(autoHeader,38,10,5,30,29,9)
+	art(autoHeader,"icon_auto_turbo",10,5,30,29,9)
 
 	LaptopAssets.createShadowedText(autoHeader, "Title", {
 		font = Enum.Font.GothamBlack,
@@ -416,6 +418,33 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 			callbacks.onBackToRoll()
 		end
 	end)
+	local jump=require(UIFolder.Views.DashboardKit).button(root,0,0,0,0,"К ВЫДАЧЕ И АВТОМАТИЗАЦИИ",Theme.Colors.Primary,cb.onBackToRoll)
+	jump.Name="Automation"
+	jump.Visible=false
+	listLayout.HorizontalAlignment=Enum.HorizontalAlignment.Center
+	window.responsive("Upgrade",function(page,w,move)
+		if w==0 then
+			listLayout.FillDirectionMaxCells=3
+			scroll.ScrollingEnabled=true
+			scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
+			scroll.ScrollBarThickness=6
+			scroll.CanvasSize=UDim2.fromOffset(0,0)
+			jump.Visible=false
+			return
+		end
+		jump.Visible=true
+		move(jump,page,2,2,w-4,Theme.Layout.Touch)
+		local cols=if w>=456 then 2 else 1
+		listLayout.FillDirectionMaxCells=cols
+		local h=math.ceil(#rowHandles/cols)*197
+		scroll.ScrollingEnabled=false
+		scroll.ScrollBarThickness=0
+		scroll.AutomaticCanvasSize=Enum.AutomaticSize.None
+		scroll.CanvasPosition=Vector2.zero
+		scroll.CanvasSize=UDim2.fromOffset(0,h)
+		move(scroll,page,0,Theme.Layout.Row,w,h)
+		page.CanvasSize=UDim2.fromOffset(0,h+Theme.Layout.Row)
+	end)
 end
 
 --- Updates upgrade statuses, prices, and automation toggle states from `snapshot`.
@@ -463,6 +492,7 @@ function UpgradePage.render(
 			local nextLine = if info.nextEffectText then ` -> След: {info.nextEffectText}` else ""
 			handle.effectLabel.Text = `{info.currentEffectText}{nextLine}`
 
+			handle.buyBtn.Interactable=not isBusy and info.isUnlocked and not info.isMaxLevel and (not cachedNearComputer or snapshot.balance>=(info.nextCost or math.huge))
 			if info.isMaxLevel then
 				LaptopAssets.applySlice(handle.buyBtn, "tab_inactive_9s", 0.58)
 				handle.buyBtn.BackgroundTransparency = 0.25
@@ -478,8 +508,8 @@ function UpgradePage.render(
 				LaptopAssets.setShadowedText(
 					handle.buyBtnLabel,
 					handle.buyBtnShadow,
-					"УЛУЧШИТЬ   "..Theme.formatCurrency(info.nextCost),
-					if canAfford then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(248, 113, 113)
+					if cachedNearComputer then "УЛУЧШИТЬ   "..Theme.formatCurrency(info.nextCost) else "К КОМПЬЮТЕРУ",
+					if canAfford or not cachedNearComputer then Theme.Colors.TextPrimary else Theme.Club.Gold
 				)
 			end
 		end
@@ -501,7 +531,7 @@ function UpgradePage.render(
 		else
 			LaptopAssets.applySlice(entry.btn, "tab_inactive_9s", 0.55)
 			entry.btn.BackgroundTransparency = 0.55
-			entry.label.TextColor3 = Color3.fromRGB(100, 116, 139)
+			entry.label.TextColor3 = Theme.Colors.TextSecondary
 		end
 	end
 

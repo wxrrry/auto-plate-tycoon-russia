@@ -145,29 +145,61 @@ local function setIdleMonitorGuiVisible(monitorPart: BasePart?, visible: boolean
 	end
 end
 
-local function styleTabButton(handle: TabButtonHandle, selected: boolean)
-	if selected then
-		handle.bgImage.BackgroundColor3=Color3.fromHex("EF982F")
-		handle.titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-		handle.subLabel.TextColor3 = Color3.fromRGB(255, 245, 204)
-		handle.titleStroke.Color = Color3.fromRGB(102, 46, 4)
-		handle.titleStroke.Transparency = 0.2
-		handle.subStroke.Color = Color3.fromRGB(102, 46, 4)
-		handle.subStroke.Transparency = 0.28
-	else
-		handle.bgImage.BackgroundColor3=K.raised
-		handle.titleLabel.TextColor3 = Color3.fromRGB(238, 243, 250)
-		handle.subLabel.TextColor3 = Color3.fromRGB(168, 184, 206)
-		handle.titleStroke.Color = Color3.fromRGB(12, 18, 30)
-		handle.titleStroke.Transparency = 0.35
-		handle.subStroke.Color = Color3.fromRGB(12, 18, 30)
-		handle.subStroke.Transparency = 0.4
+-- Move the same controls between monitor and phone. No duplicate bindings or state.
+local pocket:Frame?=nil
+local pocketBalance:TextLabel?=nil
+local mobileWidth=0
+local mobilePages:{[string]:ScrollingFrame}={}
+local mobileTabs:{[string]:Frame}={}
+local layouts:{[string]:(number)->()}={}
+type Original={host:Instance?,pos:UDim2,size:UDim2,anchor:Vector2}
+type Move=(GuiObject,Instance,number,number,number,number)->()
+function LaptopWindow.responsive(id:CanonicalTabId,layout:(ScrollingFrame,number,Move)->())
+	local page=mobilePages[id]
+	local saved:{[GuiObject]:Original}={}
+	local function move(node:GuiObject,parent:Instance,x:number,y:number,w:number,h:number)
+		if not saved[node] then
+			saved[node]={host=node.Parent,pos=node.Position,size=node.Size,anchor=node.AnchorPoint}
+		end
+		node.AnchorPoint=Vector2.zero
+		node.Position=UDim2.fromOffset(x,y)
+		node.Size=UDim2.fromOffset(w,h)
+		node.Parent=parent
 	end
+	local function apply(w:number)
+		if w==0 then
+			for node,record in saved do
+				node.Position=record.pos
+				node.Size=record.size
+				node.AnchorPoint=record.anchor
+				node.Parent=record.host
+			end
+			table.clear(saved)
+		end
+		layout(page,w,move)
+	end
+	layouts[id]=apply
+	apply(mobileWidth)
+end
+
+local function styleTabButton(handle: TabButtonHandle, selected: boolean)
+	handle.bgImage.BackgroundColor3=if selected then K.gold else K.raised
+	handle.titleLabel.TextColor3=if selected then K.base else K.white
+	handle.subLabel.TextColor3=if selected then K.base else K.muted
+	handle.titleShadow.Visible=false
+	handle.subShadow.Visible=false
+	handle.titleStroke.Transparency=1
+	handle.subStroke.Transparency=1
 end
 
 local function applyNavigationSelection()
 	for _, tabSpec in NAV_TABS do
 		local isSelected = (tabSpec.id == currentTab)
+		local mobile=mobilePages[tabSpec.id]
+		if mobile then
+			mobile.Visible=isSelected
+			mobileTabs[tabSpec.id].Visible=isSelected
+		end
 		local handle = tabHandles[tabSpec.id]
 		if handle then
 			styleTabButton(handle, isSelected)
@@ -192,7 +224,35 @@ local function applyTargetHostLayout()
 		return
 	end
 
-	if onMonitorState and activeMonitorPart and activeMonitorPart.Parent then
+	local compact=Theme.isCompact(lastViewport)
+	windowGroup.Visible=not compact
+	if pocket then
+		local inset,bottom=GuiService:GetGuiInset()
+		local pad=Theme.Layout.CompactPadding
+		local width=math.min(Theme.Layout.CompactLimit,lastViewport.X-2*pad)
+		local top=math.max(inset.Y,pad)
+		pocket.Visible=compact
+		pocket.Position=UDim2.new(.5,0,0,top)
+		pocket.Size=UDim2.fromOffset(width,lastViewport.Y-top-math.max(bottom.Y,pad))
+		local inner=if compact then width-2*pad-4 else 0
+		if mobileWidth~=inner then
+			mobileWidth=inner
+			for _,apply in layouts do apply(inner) end
+		end
+		if statusToastFrame and statusToastLabel then
+			statusToastFrame.Parent=if compact then pocket else windowGroup
+			statusToastFrame.AutomaticSize=if compact then Enum.AutomaticSize.None else Enum.AutomaticSize.X
+			statusToastFrame.Size=if compact then UDim2.new(1,-16,0,44) else UDim2.fromOffset(0,28)
+			statusToastLabel.AutomaticSize=if compact then Enum.AutomaticSize.None else Enum.AutomaticSize.X
+			statusToastLabel.Size=UDim2.fromScale(if compact then 1 else 0,1)
+			statusToastLabel.TextWrapped=compact
+		end
+	end
+	if compact then
+		screenGui.Enabled=isVisibleState
+		surfaceGui.Enabled=false
+		if activeMonitorPart then setIdleMonitorGuiVisible(activeMonitorPart,true) end
+	elseif onMonitorState and activeMonitorPart and activeMonitorPart.Parent then
 		if windowGroup.Parent ~= surfaceGui then
 			windowGroup.Parent = surfaceGui
 		end
@@ -374,6 +434,47 @@ function LaptopWindow.mount()
 	bg.Modal = true
 	bg.Parent = gui
 
+	local sheet=K.surface(bg,0,0,0,0)
+	sheet.Name="CompactComputer"
+	sheet.AnchorPoint=Vector2.new(.5,0)
+	sheet.Active=true
+	pocket=sheet
+	local layout=Theme.Layout
+	local pad=layout.CompactPadding
+	local balance=K.text(sheet,pad,0,0,26,"",K.mint,Theme.Type.Body,true)
+	balance.Size=UDim2.new(1,-2*pad,0,26)
+	pocketBalance=balance
+	local rail=K.box(sheet,pad,26,0,layout.Touch,K.base)
+	rail.Size=UDim2.new(1,-2*pad-layout.Touch-4,0,layout.Touch)
+	rail.BackgroundTransparency=1
+	for i,tab in NAV_TABS do
+		local btn=K.button(rail,0,0,0,0,({"Выбить","Тюнинг","Номера"})[i],K.raised,function()
+			audio.cue("tab")
+			LaptopWindow.setActivePage(tab.id)
+		end)
+		btn.Size=UDim2.new(1/3,-4,1,0)
+		btn.Position=UDim2.fromScale((i-1)/3,0)
+		local line=K.box(btn,pad,layout.Touch-4,0,3,K.gold,2)
+		line.Size=UDim2.new(1,-2*pad,0,3)
+		line.ZIndex=7
+		mobileTabs[tab.id]=line
+		local page=Instance.new("ScrollingFrame")
+		page.Name=tab.id
+		page.BackgroundTransparency=1
+		page.BorderSizePixel=0
+		page.ScrollBarThickness=4
+		page.ScrollBarImageColor3=K.gold
+		page.ScrollingDirection=Enum.ScrollingDirection.Y
+		page.Size=UDim2.new(1,-2*pad,1,-(26+layout.Touch+2*pad))
+		page.Position=UDim2.fromOffset(pad,26+layout.Touch+pad)
+		page.CanvasSize=UDim2.fromOffset(0,0)
+		page.Parent=sheet
+		mobilePages[tab.id]=page
+	end
+	local cross=K.button(sheet,0,26,layout.Touch,layout.Touch,"X",Theme.Colors.Danger,function()
+		if onCloseRequested then onCloseRequested() else LaptopWindow.close() end
+	end)
+	cross.Position=UDim2.new(1,-pad-layout.Touch,0,26)
 	local sGui = Instance.new("SurfaceGui")
 	sGui.Name = "MonitorOsGui"
 	sGui.ResetOnSpawn = false
@@ -419,7 +520,7 @@ function LaptopWindow.mount()
 	ribbon.BackgroundTransparency = 1
 	ribbon.Position = UDim2.fromOffset(2, 2)
 	ribbon.Size = UDim2.fromOffset(684, 72)
-	art(ribbon,1,25,20,42,33,12)
+	Theme.stripes(ribbon,30,25,12)
 	ribbon.ScaleType = Enum.ScaleType.Stretch
 	ribbon.ZIndex = 12
 	ribbon.Parent = win
@@ -485,7 +586,7 @@ function LaptopWindow.mount()
 	cashIcon.LayoutOrder = 1
 	cashIcon.ZIndex = 14
 	cashIcon.Parent = cashGroup
-	if art(cashIcon,51,0,0,24,24,15) then cashIcon.Image="" end
+	if art(cashIcon,"money",0,0,24,24,15) then cashIcon.Image="" end
 
 	local cashTextWrap = Instance.new("Frame")
 	cashTextWrap.BackgroundTransparency = 1
@@ -545,7 +646,7 @@ function LaptopWindow.mount()
 	coinIcon.LayoutOrder = 1
 	coinIcon.ZIndex = 14
 	coinIcon.Parent = tokGroup
-	if art(coinIcon,4,0,0,22,22,15) then coinIcon.Image="" end
+	if art(coinIcon,"crate",0,0,22,22,15) then coinIcon.Image="" end
 
 	local tokTextWrap = Instance.new("Frame")
 	tokTextWrap.BackgroundTransparency = 1
@@ -684,7 +785,7 @@ function LaptopWindow.mount()
 		ico.ScaleType = Enum.ScaleType.Fit
 		ico.ZIndex = 10
 		ico.Parent = btn
-		ico.Visible=art(btn,({40,41,42})[idx],72,8,50,39,10)==nil
+		ico.Visible=art(btn,({"roll","tune","bag"})[idx],72,8,50,39,10)==nil
 
 		local tMain, tSh = LaptopAssets.createShadowedText(btn, "Title", {
 			pos = UDim2.fromOffset(135, 9),
@@ -799,6 +900,7 @@ function LaptopWindow.mount()
 		unbindViewport()
 	end
 	unbindViewport = Theme.bindViewportChanged(updateResponsiveLayout)
+	gui.Destroying:Connect(function() if unbindViewport then unbindViewport() end end)
 end
 
 --- Switches between 3D Monitor SurfaceGui (when `monitorScreen` is provided) and ScreenGui fallback.
@@ -833,6 +935,7 @@ function LaptopWindow.render(
 		cachedNearComputer = isNearComputer
 	end
 
+	if pocketBalance then pocketBalance.Text=Theme.formatCurrency(snapshot.balance).."    /    LVL "..(snapshot.level or 1) end
 	LaptopAssets.setShadowedText(balanceValueLabel, balanceShadowLabel, Theme.formatCurrency(snapshot.balance))
 
 	local shopTotal = 0
@@ -874,6 +977,7 @@ function LaptopWindow.open(garageNumberText: string?, monitorScreen: BasePart?)
 	applyTargetHostLayout()
 	applyNavigationSelection()
 
+	if pocket and pocket.Visible then Theme.enter(pocket,pocket.Position) end
 	audio.cue("open")
 end
 

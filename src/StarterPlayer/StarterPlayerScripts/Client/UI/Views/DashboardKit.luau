@@ -3,14 +3,14 @@ local ui = script.Parent.Parent
 local Theme = require(ui:WaitForChild("Theme") :: ModuleScript)
 local Widgets = require(ui:WaitForChild("Components"):WaitForChild("UiWidgets") :: ModuleScript)
 local K = {}
-K.base = Color3.fromHex("192B3D")
-K.raised = Color3.fromHex("31485E")
-K.line = Color3.fromHex("637D92")
-K.muted = Color3.fromHex("BED0DF")
-K.white = Color3.fromHex("F6FAFF")
-K.gold = Color3.fromHex("FFD16A")
-K.mint = Color3.fromHex("78E9B3")
-K.ice = Color3.fromHex("7CD6FF")
+K.base=Theme.Colors.Background
+K.raised=Theme.Colors.SurfaceElevated
+K.line=Theme.Colors.BorderLight
+K.muted=Theme.Colors.TextSecondary
+K.white=Theme.Colors.TextPrimary
+K.gold=Theme.Colors.AccentAmber
+K.mint=Theme.Club.Mint
+K.ice=Theme.Club.Blue
 
 function K.box(parent:Instance,x:number,y:number,w:number,h:number,bg:Color3,r:number?,edge:Color3?):Frame
 	local a=Instance.new("Frame")
@@ -25,9 +25,9 @@ function K.box(parent:Instance,x:number,y:number,w:number,h:number,bg:Color3,r:n
 end
 
 function K.surface(parent:Instance,x:number,y:number,w:number,h:number):Frame
-	local a=K.box(parent,x,y,w,h,K.white,13,K.line)
+	local a=K.box(parent,x,y,w,h,K.white,Theme.Layout.Radius,K.line)
 	local g=Instance.new("UIGradient")
-	g.Color=ColorSequence.new(Color3.fromHex("2B4257"),Color3.fromHex("12202F"))
+	g.Color=ColorSequence.new(Theme.Colors.SurfaceElevated,Theme.Club.Panel)
 	g.Rotation=80
 	g.Parent=a
 	return a
@@ -39,7 +39,7 @@ function K.text(parent:Instance,x:number,y:number,w:number,h:number,str:string,c
 	t.BackgroundTransparency=1
 	t.Position=UDim2.fromOffset(x,y)
 	t.Size=UDim2.fromOffset(w,h)
-	t.Font=if size>=18 then Enum.Font.GothamBlack else Enum.Font.GothamBold
+	t.Font=if size>=18 then Theme.Fonts.Display else Theme.Fonts.Bold
 	t.TextColor3=col
 	t.TextXAlignment=if center then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
 	t.TextScaled=true
@@ -51,7 +51,7 @@ function K.text(parent:Instance,x:number,y:number,w:number,h:number,str:string,c
 end
 
 function K.button(parent:Instance,x:number,y:number,w:number,h:number,name:string,bg:Color3,cb:()->()):TextButton
-	local a=Widgets.createButton({name="Action",size=UDim2.fromOffset(w,h),text=name,textSize=14,
+	local a=Widgets.createButton({name="Action",size=UDim2.fromOffset(w,h),text=name,textSize=Theme.Type.Body,
 		bgColor=bg,borderColor=bg:Lerp(K.white,.24),textColor=if bg==K.gold then K.base else K.white})
 	a.button.Position=UDim2.fromOffset(x,y)
 	a.button.Parent=parent

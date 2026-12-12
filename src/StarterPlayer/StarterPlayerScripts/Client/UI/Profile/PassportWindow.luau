@@ -84,6 +84,8 @@ local screenGui: ScreenGui? = nil
 local backdrop: TextButton? = nil
 local coverGroup: CanvasGroup? = nil
 local shellScale: UIScale? = nil
+local rail:Frame?=nil
+local indicators:{Frame}={}
 local spreadHost: CanvasGroup? = nil
 local spreadScale: UIScale? = nil
 local spreadOne: Frame? = nil
@@ -255,9 +257,10 @@ local function updateResponsiveScale(vp: Vector2)
 	end
 	local topInset, bottomInset = GuiService:GetGuiInset()
 	local availW = math.max(280, vp.X - 36)
-	local availH = math.max(260, vp.Y - topInset.Y - bottomInset.Y - 28)
+	local availH = math.max(120, vp.Y - topInset.Y - bottomInset.Y - Theme.Layout.Row - 28)
 	local factor = math.min(availW / COVER_WIDTH, availH / COVER_HEIGHT)
-	shellScale.Scale = math.clamp(factor, 0.40, 1.0)
+	shellScale.Scale = math.clamp(factor,.16,1)
+	if rail then rail.Position=UDim2.new(.5,0,.5,math.round(COVER_HEIGHT*shellScale.Scale/2)-Theme.Layout.Row/2+Theme.Layout.Gap) end
 end
 
 local function createVerticalSerial(parent: Frame, centerY: number)
@@ -618,6 +621,7 @@ local function createCurledCornerButton(
 end
 
 local function applyPageVisibilityImmediate(pageIndex: number)
+	for i,bar in indicators do bar.Visible=pageIndex==i end
 	activePage = pageIndex
 	if spreadOne then
 		spreadOne.Visible = (activePage == 1)
@@ -759,7 +763,7 @@ function PassportWindow.mount(cbs: PassportCallbacks)
 	local cover = Instance.new("CanvasGroup")
 	cover.Name = "PassportCover"
 	cover.AnchorPoint = Vector2.new(0.5, 0.5)
-	cover.Position = UDim2.fromScale(0.5, 0.5)
+	cover.Position = UDim2.new(.5,0,.5,-Theme.Layout.Row/2)
 	cover.Size = UDim2.fromOffset(COVER_WIDTH, COVER_HEIGHT)
 	cover.BackgroundTransparency = 1
 	cover.BorderSizePixel = 0
@@ -1494,6 +1498,32 @@ function PassportWindow.mount(cbs: PassportCallbacks)
 		end
 	end)
 
+	local K=require(UIRoot.Views.DashboardKit)
+	local L=Theme.Layout
+	local controls=K.box(gui,0,0,0,L.Touch,K.base,L.Radius)
+	controls.AnchorPoint=Vector2.new(.5,0)
+	controls.Size=UDim2.new(1,-2*L.Gap,0,L.Touch)
+	controls.ZIndex=20
+	local limit=Instance.new("UISizeConstraint",controls)
+	limit.MaxSize=Vector2.new(COVER_WIDTH,L.Touch)
+	rail=controls
+	local tabs=K.box(controls,0,0,0,0,K.base)
+	tabs.BackgroundTransparency=1
+	tabs.Size=UDim2.new(1,-L.Row,1,0)
+	for i,caption in {"Паспорт","Статистика"} do
+		local tab=K.button(tabs,0,0,0,0,caption,K.raised,function() flipToPage(i) end)
+		tab.Size=UDim2.new(.5,-4,1,0)
+		tab.Position=UDim2.fromScale((i-1)/2,0)
+		local line=K.box(tab,L.Gap,L.Touch-4,0,3,K.gold,2)
+		line.Size=UDim2.new(1,-2*L.Gap,0,3)
+		line.ZIndex=7
+		indicators[i]=line
+	end
+	local exit=K.button(controls,0,0,L.Touch,L.Touch,"X",Theme.Colors.Danger,function()
+		if callbacks then callbacks.onCloseRequested() end
+	end)
+	exit.Position=UDim2.new(1,-L.Touch,0,0)
+	closeBtn.Visible=false
 	gui.Parent = playerGui
 	screenGui = gui
 	backdrop = bg
@@ -1503,6 +1533,7 @@ function PassportWindow.mount(cbs: PassportCallbacks)
 		unbindViewport()
 	end
 	unbindViewport = Theme.bindViewportChanged(updateResponsiveScale)
+	gui.Destroying:Connect(function() if unbindViewport then unbindViewport() end end)
 end
 
 --- Renders current player identity, level, balance, and account statistics into both passport spreads.
@@ -1687,7 +1718,7 @@ function PassportWindow.open()
 	TweenService:Create(backdrop, OPEN_TWEEN, { BackgroundTransparency = 0.44 }):Play()
 	TweenService:Create(coverGroup, OPEN_TWEEN, {
 		GroupTransparency = 0,
-		Position = UDim2.fromScale(0.5, 0.5),
+		Position = UDim2.new(.5,0,.5,-Theme.Layout.Row/2),
 	}):Play()
 end
 

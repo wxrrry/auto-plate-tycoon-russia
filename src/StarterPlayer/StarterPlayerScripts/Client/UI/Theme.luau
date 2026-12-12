@@ -31,15 +31,15 @@ Theme.Colors = table.freeze({
 	TextDark = Color3.fromRGB(14, 18, 24),
 
 	-- Semantic Flat Action Colors (teal-blue active tab, juicy green roll with >=4.5:1 white text, red close)
-	Primary = Color3.fromRGB(14, 148, 212),
-	PrimaryHover = Color3.fromRGB(26, 164, 230),
+	Primary = Color3.fromRGB(18, 106, 157),
+	PrimaryHover = Color3.fromRGB(20, 112, 165),
 	PrimaryAccent = Color3.fromRGB(56, 189, 248),
 	AccentAmber = Color3.fromRGB(245, 194, 46),
-	Success = Color3.fromRGB(18, 134, 58),
+	Success = Color3.fromRGB(18, 121, 55),
 	SuccessBg = Color3.fromRGB(20, 62, 38),
 	Warning = Color3.fromRGB(245, 176, 38),
 	WarningBg = Color3.fromRGB(70, 50, 18),
-	Danger = Color3.fromRGB(216, 46, 56),
+	Danger = Color3.fromRGB(194, 45, 54),
 	DangerBg = Color3.fromRGB(76, 24, 30),
 	Info = Color3.fromRGB(56, 172, 246),
 	InfoBg = Color3.fromRGB(22, 52, 82),
@@ -47,7 +47,21 @@ Theme.Colors = table.freeze({
 	LockedBg = Color3.fromRGB(42, 47, 56),
 })
 
+Theme.Type = table.freeze({ Caption=12, Body=14, Action=16, Heading=20, Display=26 })
+Theme.Layout = table.freeze({
+	Touch=44, Row=52, Header=60, Tab=48, CompactWidth=960,
+	CompactHeight=554, Margin=12, Gap=8, Radius=10, Stroke=1.5, Art=44,
+	PageSize=12, CompactLimit=620, CompactPadding=8, WideLimit=1080,
+})
+Theme.Club = table.freeze({
+	Ink=Color3.fromHex("091121"), Mint=Color3.fromHex("86F3AE"),
+	Gold=Color3.fromHex("FFD16A"), Blue=Color3.fromHex("7CD6FF"),
+	Glow=Color3.fromHex("58E6FF"), Highlight=Color3.fromHex("FFF693"),
+	Orange=Color3.fromHex("FFAD34"), Panel=Color3.fromHex("172839"),
+	Silver=Color3.fromHex("C5D8E9"), Bronze=Color3.fromHex("F3B682"),
+})
 Theme.Fonts = table.freeze({
+	Display = Enum.Font.GothamBlack,
 	Bold = Enum.Font.GothamBold,
 	SemiBold = Enum.Font.GothamMedium,
 	Regular = Enum.Font.Gotham,
@@ -71,6 +85,9 @@ Theme.Spacing = table.freeze({
 
 Theme.Motion = table.freeze({
 	Press = 0.12,
+	Ease=Enum.EasingStyle.Quad,
+	Direction=Enum.EasingDirection.Out,
+	Pulse=1.45,
 	Fast = 0.14,
 	Standard = 0.22,
 	Slow = 0.30,
@@ -314,4 +331,31 @@ function Theme.bindViewportChanged(onViewportChanged: (viewportSize: Vector2) ->
 	end
 end
 
+function Theme.isCompact(v:Vector2):boolean
+	local layout=Theme.Layout
+	return v.X<layout.CompactWidth or v.Y<layout.CompactHeight or
+		(game:GetService("UserInputService").TouchEnabled and v.X<layout.WideLimit)
+end
+
+function Theme.stripes(parent:GuiObject, x:number, y:number, layer:number)
+	local spacing=Theme.Spacing
+	for i=1,3 do
+		local bar=Instance.new("Frame")
+		bar.Name="ClubStripe"
+		bar.BorderSizePixel=0
+		bar.Rotation=20
+		bar.Size=UDim2.fromOffset(spacing.SM,spacing.XL)
+		bar.AnchorPoint=if x<0 then Vector2.new(1,0) else Vector2.zero
+		bar.Position=UDim2.new(if x<0 then 1 else 0,x+(i-1)*spacing.MD,0,y)
+		bar.BackgroundColor3=Theme.Colors.AccentAmber
+		bar.BackgroundTransparency=(i-1)*.25
+		bar.ZIndex=layer
+		bar.Parent=parent
+	end
+end
+
+function Theme.enter(node:GuiObject, target:UDim2)
+	node.Position=target+UDim2.fromOffset(0,Theme.Spacing.MD)
+	game:GetService("TweenService"):Create(node,TweenInfo.new(Theme.Motion.Standard,Theme.Motion.Ease,Theme.Motion.Direction),{Position=target}):Play()
+end
 return table.freeze(Theme)

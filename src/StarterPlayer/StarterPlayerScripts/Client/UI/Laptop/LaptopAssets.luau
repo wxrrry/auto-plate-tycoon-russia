@@ -11,6 +11,7 @@ export type SliceAssetSpec = {
 }
 
 local LaptopAssets = {}
+local Theme=require(script.Parent.Parent.Theme)
 
 LaptopAssets.IMAGES = table.freeze({
 	header_ribbon = "rbxassetid://99802658684919",
@@ -108,21 +109,22 @@ LaptopAssets.SLICES = table.freeze(SLICES)
 
 --- Configures `img` (`ImageLabel` or `ImageButton`) as a 9-sliced image using `sliceKey`.
 -- Panels and controls are drawn at display resolution, including in offline Studio sessions.
-local fills:{[string]:string}={
-	panel_card_9s="203244",panel_header_9s="354D63",status_pill_9s="172839",
-	tab_active_9s="D88829",tab_inactive_9s="35495D",btn_green_9s="208552",
-	btn_blue_9s="246EAB",btn_gold_9s="BC751F",btn_upgrade_9s="286EA3",
+local C=Theme.Colors
+local fills:{[string]:Color3}={
+	panel_card_9s=C.Surface,panel_header_9s=C.SurfaceElevated,status_pill_9s=Theme.Club.Panel,
+	tab_active_9s=C.Primary,tab_inactive_9s=C.SurfaceElevated,btn_green_9s=C.Success,
+	btn_blue_9s=C.Primary,btn_gold_9s=C.WarningBg,btn_upgrade_9s=C.Primary,
 }
 function LaptopAssets.applySlice(img: ImageLabel | ImageButton, sliceKey: string, sliceScaleOverride: number?)
 	local fill=fills[sliceKey]
 	if fill then
 		img.Image=""
 		img.BackgroundTransparency=img.ImageTransparency
-		img.BackgroundColor3=Color3.fromHex(fill)
+		img.BackgroundColor3=fill
 		img.BorderSizePixel=0
 		if not img:FindFirstChildOfClass("UICorner") and not string.match(img.Name,"^UpgradeRow_") and not string.match(img.Name,"^PlateCard_") then
 			local corner=Instance.new("UICorner")
-			corner.CornerRadius=UDim.new(0,8)
+			corner.CornerRadius=Theme.Radii.Medium
 			corner.Parent=img
 		end
 		if not img:FindFirstChildOfClass("UIGradient") then

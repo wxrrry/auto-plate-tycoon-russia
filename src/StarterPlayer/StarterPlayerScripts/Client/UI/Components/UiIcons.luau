@@ -33,6 +33,8 @@ local ASSET_TO_FALLBACK: { [string]: AutoIcons.IconKind } = table.freeze({
 local BASE_VECTOR_PX = 64
 
 local UiIcons = {}
+local art=require(script.Parent.Parent.ReferenceArt)
+local embedded:{[string]:string}={icon_roll_press="roll",icon_garage_box="garage",icon_upgrade_wrench="tune",icon_passport="passport",icon_lock="icon_lock",icon_stats_chart="trophy",icon_coin_rub="icon_coin_rub",icon_auto_turbo="icon_auto_turbo",icon_autosell_tag="icon_autosell_tag",icon_teleport="icon_teleport",illus_empty_rack="illus_empty_rack"}
 
 local function createVectorGraphic(key: UiAssetKey | string, px: number, color: Color3?): Frame
 	if key == "fx_sunburst" then
@@ -85,6 +87,8 @@ function UiIcons.create(key: UiAssetKey | string, size: number | UDim2, color: C
 
 	if typeof(size) == "number" then
 		local px = math.max(1, math.floor(size))
+		local source=embedded[key]
+		if source and art(container,source,0,0,px,px,2) then return container end
 		local vectorChild = createVectorGraphic(key, px, color)
 		vectorChild.AnchorPoint = Vector2.new(0.5, 0.5)
 		vectorChild.Position = UDim2.fromScale(0.5, 0.5)

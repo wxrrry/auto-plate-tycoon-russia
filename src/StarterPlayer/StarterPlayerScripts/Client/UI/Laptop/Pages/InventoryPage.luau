@@ -48,6 +48,17 @@ local FILTER_SPECS: { { id: FilterMode, label: string } } = {
 }
 
 local InventoryPage = {}
+local window=require(script.Parent.Parent.LaptopWindow)
+local K=require(UIFolder.Views.DashboardKit)
+local phone:ScrollingFrame?=nil
+local fitCollection:((number)->())?=nil
+local matched=0
+local segment=1
+local pages=1
+local jumpToSelection=false
+local pageCaption:TextLabel?=nil
+local prev:TextButton?=nil
+local nextPage:TextButton?=nil
 
 local mounted = false
 local callbacks: InventoryCallbacks? = nil
@@ -96,20 +107,26 @@ local function createCardActionButton(
 	local btn = Instance.new("ImageButton")
 	btn.Position = pos
 	btn.Size = size
-	btn.AutoButtonColor = false
+	btn.AutoButtonColor = true
+	btn.Interactable=not disabled
 	btn.ImageTransparency = if disabled then 0.5 else 0
 	btn.ZIndex = 8
-	LaptopAssets.applySlice(btn, sliceKey, 0.48)
+	LaptopAssets.applySlice(btn, if disabled then "tab_inactive_9s" else sliceKey, 0.48)
 	btn.Parent = parent
 
-	local actLbl, _ = LaptopAssets.createShadowedText(btn, "Lbl", {
+	local actLbl, shadow = LaptopAssets.createShadowedText(btn, "Lbl", {
 		font = Enum.Font.GothamBold,
 		text = text,
 		color = if disabled then Color3.fromRGB(160, 174, 192) else Color3.fromRGB(255, 255, 255),
-		textSize = 11,
+		textSize = Theme.Type.Body,
 		truncate = Enum.TextTruncate.AtEnd,
 		zIndex = 9,
 	})
+	for _,lbl in {actLbl,shadow} do
+		lbl.TextScaled=true
+		local cap=Instance.new("UITextSizeConstraint",lbl)
+		cap.MaxTextSize=Theme.Type.Body
+	end
 	local actStroke = Instance.new("UIStroke")
 	actStroke.Color = Color3.fromRGB(14, 20, 32)
 	actStroke.Thickness = 1.1
@@ -168,6 +185,7 @@ end
 local searchField: TextBox? = nil
 function InventoryPage.focusPlate(id:string)
 	selectedId=id
+	jumpToSelection=true
 	activeFilter="All"
 	query=""
 	if searchField then searchField.Text="" end
@@ -187,7 +205,7 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 
 	local side=inspection
 	if not side then return end
-	side:ClearAllChildren()
+	for _,node in side:GetChildren() do if not node:IsA("UIScale") then node:Destroy() end end
 	Theme.addCorner(side,Theme.Radii.Medium)
 	Theme.addStroke(side,Theme.Colors.BorderLight,1,.1)
 	local filtered: { PlateRecord } = {}
@@ -213,14 +231,34 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 		emptyLabel.Visible = (#filtered == 0)
 	end
 
+	local limit=Theme.Layout.PageSize
+	pages=math.max(1,math.ceil(#filtered/limit))
+	if jumpToSelection then
+		for i,item in filtered do
+			if item.id==selectedId then segment=math.ceil(i/limit) break end
+		end
+		jumpToSelection=false
+	end
+	segment=math.clamp(segment,1,pages)
+	local first=(segment-1)*limit+1
+	local last=math.min(#filtered,segment*limit)
+	matched=last-first+1
+	if pageCaption then pageCaption.Text=segment.." / "..pages end
+	if prev then prev.Interactable=segment>1 end
+	if nextPage then nextPage.Interactable=segment<pages end
+	if fitCollection then fitCollection(matched) end
 	local autoSellLvl = if snapshot.upgrades then snapshot.upgrades.autoSell else 0
-	local chosen=filtered[1]
-	for _,item in filtered do if item.id==selectedId then chosen=item break end end
-	for idx, plate in filtered do
+	local chosen=filtered[first]
+	for index=first,last do
+		if filtered[index].id==selectedId then chosen=filtered[index] break end
+	end
+	for idx=first,last do
+		local plate=filtered[idx]
 		local card = Instance.new("ImageButton")
 		card.AutoButtonColor=true
 		card.Activated:Connect(function()
 			selectedId=plate.id
+			if phone then phone.CanvasPosition=Vector2.zero end
 			if lastSnapshot then rebuildGrid(lastSnapshot) end
 		end)
 		card.Name = `PlateCard_{plate.id}`
@@ -239,7 +277,7 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 
 		Theme.addCorner(card,Theme.Radii.Medium)
 		Theme.addStroke(card,if plate==chosen then Theme.Colors.AccentAmber else rColor,if plate==chosen then 2.5 else 1.25,0)
-		card.ImageColor3=Color3.new(1,1,1):Lerp(rColor,.24)
+		card.BackgroundColor3=Theme.Club.Panel:Lerp(if plate==chosen then K.gold else rColor,if plate==chosen then .27 else .14)
 		local rLbl = Instance.new("TextLabel")
 		rLbl.BackgroundTransparency = 1
 		rLbl.Position = UDim2.fromOffset(8, 84)
@@ -266,7 +304,10 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 		local pLbl = Instance.new("TextLabel")
 		pLbl.BackgroundTransparency = 1
 		pLbl.Position = UDim2.fromOffset(8, 5)
-		pLbl.Size = UDim2.fromOffset(152, 16)
+		pLbl.Size = UDim2.fromOffset(84, 16)
+		pLbl.TextScaled=true
+		local priceLimit=Instance.new("UITextSizeConstraint",pLbl)
+		priceLimit.MaxTextSize=Theme.Type.Caption
 		pLbl.Font = Enum.Font.GothamBold
 		pLbl.Text = Theme.formatCurrency(sellPrice)
 		pLbl.TextColor3 = Color3.fromRGB(74, 222, 128)
@@ -288,8 +329,11 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 
 		local sLbl = Instance.new("TextLabel")
 		sLbl.BackgroundTransparency = 1
-		sLbl.Position = UDim2.fromOffset(7, 5)
-		sLbl.Size = UDim2.new(1, -24, 0, 16)
+		sLbl.Position = UDim2.fromOffset(94, 5)
+		sLbl.Size = UDim2.fromOffset(66,16)
+		sLbl.TextScaled=true
+		local statusLimit=Instance.new("UITextSizeConstraint",sLbl)
+		statusLimit.MaxTextSize=Theme.Type.Caption
 		sLbl.Font = Enum.Font.GothamMedium
 		sLbl.Text = table.concat(statusParts, "  •  ")
 		sLbl.TextColor3 = if plate.locked then Color3.fromRGB(251, 191, 36) else Color3.fromRGB(168, 184, 206)
@@ -316,19 +360,19 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 		caption(177,table.concat(statusParts,"  /  "),Theme.Colors.TextSecondary,14)
 		local mountedId=snapshot.carPlateId or game:GetService("Players").LocalPlayer:GetAttribute("DisplayedPlateId")
 		local mountedHere=mountedId==plate.id
-		createCardActionButton(side,if mountedHere then "Снять с авто" else "На авто","btn_green_9s",UDim2.fromOffset(114,202),UDim2.fromOffset(112,44),cachedBusy,function()
+		createCardActionButton(side,if mountedHere then "Снять с авто" else "На авто","btn_green_9s",UDim2.fromOffset(114,200),UDim2.fromOffset(112,52),cachedBusy,function()
 			if callbacks then callbacks.onMount(if mountedHere then "" else plate.id) end
 		end)
-		createCardActionButton(side,"ОБМЕН","btn_blue_9s",UDim2.fromOffset(232,202),UDim2.fromOffset(87,44),false,function() if callbacks then callbacks.onTrade() end end)
+		createCardActionButton(side,"ОБМЕН","btn_blue_9s",UDim2.fromOffset(232,200),UDim2.fromOffset(87,52),false,function() if callbacks then callbacks.onTrade() end end)
 		local price=pLbl:Clone()
 		price.Position=UDim2.fromOffset(10,203) price.Size=UDim2.fromOffset(98,42)
 		price.TextScaled=true price.TextXAlignment=Enum.TextXAlignment.Center price.Parent=side
 		local slot=0
 		local function action(_parent:Instance,txt:string,style:string,_pos:UDim2,_size:UDim2,disabled:boolean,cb:()->())
 			local x=12+158*(slot%2)
-			local y=254+56*math.floor(slot/2)
+			local y=258+56*math.floor(slot/2)
 			slot+=1
-			createCardActionButton(side,txt,style,UDim2.fromOffset(x,y),UDim2.fromOffset(148,46),disabled,cb)
+			createCardActionButton(side,txt,style,UDim2.fromOffset(x,y),UDim2.fromOffset(148,52),disabled,cb)
 		end
 		local placementKind = if plate.placement then plate.placement.kind else nil
 		local isOnRack = (placementKind == "Rack")
@@ -473,7 +517,7 @@ function InventoryPage.mount(parentFrame: ScrollingFrame, cb: InventoryCallbacks
 	LaptopAssets.applySlice(topBar, "panel_header_9s", 0.72)
 	topBar.Parent = root
 	local art=require(script.Parent.Parent.Parent.ReferenceArt)
-	art(topBar,46,12,7,34,34,7)
+	art(topBar,"bag",12,7,34,34,7)
 
 	local sumLbl = Instance.new("TextLabel")
 	sumLbl.BackgroundTransparency = 1
@@ -517,6 +561,7 @@ function InventoryPage.mount(parentFrame: ScrollingFrame, cb: InventoryCallbacks
 
 		fBtn.Activated:Connect(function()
 			activeFilter = spec.id
+			segment=1
 			updateFilterButtonStyles()
 			if lastSnapshot then
 				lastRenderFingerprint = ""
@@ -554,18 +599,20 @@ function InventoryPage.mount(parentFrame: ScrollingFrame, cb: InventoryCallbacks
 	search.Font=Theme.Fonts.SemiBold search.TextSize=15
 	search.TextColor3=Theme.Colors.TextPrimary search.PlaceholderColor3=Theme.Colors.TextSecondary
 	search.BackgroundColor3=Theme.Colors.SurfaceMuted
-	search.Position=UDim2.fromOffset(12,7) search.Size=UDim2.fromOffset(444,42)
+	search.Position=UDim2.fromOffset(12,7) search.Size=UDim2.fromOffset(330,44)
 	search.ZIndex=7 search.Parent=bodyPanel
 	Theme.addCorner(search,Theme.Radii.Medium)
 	search:GetPropertyChangedSignal("Text"):Connect(function()
 		query=search.Text:upper():gsub("%s","")
 		for lower,upper in {["а"]="А",["в"]="В",["е"]="Е",["к"]="К",["м"]="М",["н"]="Н",["о"]="О",["р"]="Р",["с"]="С",["т"]="Т",["у"]="У",["х"]="Х"} do query=query:gsub(lower,upper) end
 		scroll.CanvasPosition=Vector2.zero
+		segment=1
 		if lastSnapshot then rebuildGrid(lastSnapshot) end
 	end)
 	local sortBtn:ImageButton
-	sortBtn=createCardActionButton(bodyPanel,"Сначала редкие","tab_inactive_9s",UDim2.fromOffset(465,7),UDim2.fromOffset(235,42),false,function()
+	sortBtn=createCardActionButton(bodyPanel,"Сначала редкие","tab_inactive_9s",UDim2.fromOffset(352,7),UDim2.fromOffset(174,44),false,function()
 		byNewest=not byNewest
+		segment=1
 		for _,c in sortBtn:GetDescendants() do if c:IsA("TextLabel") then c.Text=if byNewest then "Сначала новые" else "Сначала редкие" end end
 		if lastSnapshot then rebuildGrid(lastSnapshot) end
 	end)
@@ -576,6 +623,22 @@ function InventoryPage.mount(parentFrame: ScrollingFrame, cb: InventoryCallbacks
 	scroll.ZIndex = 6
 	scroll.Parent = bodyPanel
 	gridScroll = scroll
+	local pager=K.box(bodyPanel,534,7,166,44,K.base,Theme.Layout.Radius)
+	pager.ZIndex=7
+	local function turn(delta:number)
+		local dest=math.clamp(segment+delta,1,pages)
+		if dest==segment then return end
+		segment=dest
+		scroll.CanvasPosition=Vector2.zero
+		if lastSnapshot then rebuildGrid(lastSnapshot) end
+	end
+	prev=K.button(pager,0,0,44,44,"<",K.raised,function() turn(-1) end)
+	local nextButton=K.button(pager,122,0,44,44,">",K.raised,function() turn(1) end)
+	nextButton.Position=UDim2.new(1,-44,0,0)
+	nextPage=nextButton
+	local counter=K.text(pager,48,0,0,44,"1 / 1",K.gold,Theme.Type.Body,true)
+	counter.Size=UDim2.new(1,-96,1,0)
+	pageCaption=counter
 
 	local grid = Instance.new("UIGridLayout")
 	grid.CellSize = UDim2.fromOffset(166, 105)
@@ -595,8 +658,73 @@ function InventoryPage.mount(parentFrame: ScrollingFrame, cb: InventoryCallbacks
 	emp.Visible = false
 	emp.ZIndex = 7
 	emp.Parent = bodyPanel
-	art(emp,10,225,47,229,86,8)
+	local emptyArt=art(emp,"illus_empty_rack",0,0,208,90,8)
+	if emptyArt then
+		emptyArt.AnchorPoint=Vector2.new(.5,1)
+		emptyArt.Position=UDim2.new(.5,0,.5,-32)
+	end
+	emp.TextWrapped=true
 	emptyLabel = emp
+	local scale=Instance.new("UIScale",pane)
+	local filters=K.box(root,0,0,0,0,K.base)
+	filters.BackgroundTransparency=1
+	local jump=K.button(root,0,0,0,0,"Перейти к компьютеру",Theme.Colors.Primary,window.teleport)
+	jump.Visible=false
+	grid.HorizontalAlignment=Enum.HorizontalAlignment.Center
+	window.responsive("Inventory",function(page,w,move)
+		if w==0 then
+			fitCollection=nil
+			phone=nil
+			jump.Visible=false
+			scale.Scale=1
+			grid.FillDirectionMaxCells=4
+			scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
+			scroll.CanvasSize=UDim2.fromOffset(0,0)
+			scroll.ScrollBarThickness=6
+			scroll.ScrollingEnabled=true
+			return
+		end
+		phone=page
+		local touch=Theme.Layout.Touch
+		local row=Theme.Layout.Row
+		local cols=math.max(1,math.floor(w/173))
+		grid.FillDirectionMaxCells=cols
+		scroll.AutomaticCanvasSize=Enum.AutomaticSize.None
+		scroll.CanvasPosition=Vector2.zero
+		scroll.ScrollBarThickness=0
+		scroll.ScrollingEnabled=false
+		scale.Scale=math.min(1,(w-2)/330)
+		move(filters,page,0,0,w,touch)
+		for index,spec in FILTER_SPECS do
+			local button=filterButtons[spec.id]
+			move(button,filters,(index-1)*math.floor(w/4),0,math.floor(w/4)-3,touch)
+		end
+		move(search,page,0,row,w-108,touch)
+		search.PlaceholderText="Номер или регион"
+		move(sortBtn,page,w-104,row,104,touch)
+		fitCollection=function(count:number)
+			local y=row*2
+			jump.Visible=not cachedNearComputer
+			if jump.Visible then
+				move(jump,page,2,y,w-4,touch)
+				y+=row
+			end
+			if count>0 then
+				move(pane,page,math.floor((w-330*scale.Scale)/2),y,330,372)
+				y+=math.ceil(372*scale.Scale)+Theme.Layout.Gap
+			else
+				move(pane,page,0,y,0,0)
+			end
+			move(pager,page,2,y,w-4,touch)
+			y+=row
+			move(emp,page,0,y,w,268)
+			local h=math.ceil(count/cols)*114
+			scroll.CanvasSize=UDim2.fromOffset(0,h)
+			move(scroll,page,0,y,w,h)
+			page.CanvasSize=UDim2.fromOffset(0,y+math.max(h,if count==0 then 268 else 0))
+		end
+		if fitCollection then fitCollection(matched) end
+	end)
 end
 
 --- Renders player's plate inventory & placement actions cleanly when changed.

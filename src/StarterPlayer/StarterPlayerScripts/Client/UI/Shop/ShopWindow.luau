@@ -88,31 +88,7 @@ local function clearGridChildren(container: Instance)
 	end
 end
 
-local function updateResponsiveLayout(vp: Vector2)
-	if not windowGroup or not uiScale then
-		return
-	end
-	if vp.X < 760 then
-		windowGroup.Size = UDim2.new(0.96, 0, 0.90, 0)
-		uiScale.Scale = if vp.X < 520 then 0.90 else 0.98
-		if marketGridLayout then
-			marketGridLayout.CellSize = UDim2.new(1, 0, 0, 146)
-		end
-		if invGridLayout then
-			invGridLayout.CellSize = UDim2.new(1, 0, 0, 142)
-		end
-	else
-		windowGroup.Size = UDim2.new(0.88, 0, 0.86, 0)
-		uiScale.Scale = if vp.X < 1050 then 0.95 else 1.0
-		if marketGridLayout then
-			marketGridLayout.CellSize = UDim2.fromOffset(390, 146)
-		end
-		if invGridLayout then
-			invGridLayout.CellSize = UDim2.fromOffset(390, 142)
-		end
-	end
-end
-
+local StoreLayout=require(ComponentsFolder:WaitForChild("StoreLayout") :: ModuleScript)
 local function applyTabSelection()
 	if marketPage then
 		marketPage.Visible = (activeTab == "Market")
@@ -204,37 +180,38 @@ local function buildMarketCard(offer: GameTypes.ShopOffer, spec: ShopConfig.Shop
 	stockLbl.TextXAlignment = Enum.TextXAlignment.Right
 	if offer.stock <= 0 then
 		stockLbl.Text = "РАСПРОДАНО"
-		stockLbl.TextColor3 = Theme.Colors.Danger
+		stockLbl.TextColor3 = Theme.Club.Gold
 	elseif offer.stock == 1 then
-		stockLbl.Text = `Осталось: {offer.stock} / {offer.maxStock} (посл.)`
+		stockLbl.Text = "Последний"
 		stockLbl.TextColor3 = Theme.Colors.Warning
 	else
-		stockLbl.Text = `В лобби: {offer.stock} / {offer.maxStock} шт.`
+		stockLbl.Text = `{offer.stock} / {offer.maxStock} шт.`
 		stockLbl.TextColor3 = Theme.Colors.TextSecondary
 	end
 	stockLbl.Parent = card
 
 	local titleLbl = Instance.new("TextLabel")
 	titleLbl.BackgroundTransparency = 1
-	art(card,if spec.kind=="Ticket" then 7 else 9,0,24,33,23,4)
-	titleLbl.Position = UDim2.fromOffset(38, 26)
-	titleLbl.Size = UDim2.new(1, -38, 0, 20)
+	art(card,if spec.kind=="Ticket" then "gift" else "clover",0,26,54,50,4)
+	titleLbl.Position = UDim2.fromOffset(62, 26)
+	titleLbl.Size = UDim2.new(1, -62, 0, 50)
+	titleLbl.TextWrapped=true
 	titleLbl.Font = Theme.Fonts.Bold
 	titleLbl.Text = spec.title
 	titleLbl.TextColor3 = Theme.Colors.TextPrimary
-	titleLbl.TextSize = 14
+	titleLbl.TextSize = Theme.Type.Action
 	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
 	titleLbl.TextTruncate = Enum.TextTruncate.AtEnd
 	titleLbl.Parent = card
 
 	local descLbl = Instance.new("TextLabel")
 	descLbl.BackgroundTransparency = 1
-	descLbl.Position = UDim2.fromOffset(0, 48)
-	descLbl.Size = UDim2.new(1, 0, 0, 34)
+	descLbl.Position = UDim2.fromOffset(0, 80)
+	descLbl.Size = UDim2.new(1,0,0,56)
 	descLbl.Font = Theme.Fonts.Regular
 	descLbl.Text = spec.description
 	descLbl.TextColor3 = Theme.Colors.TextSecondary
-	descLbl.TextSize = 11
+	descLbl.TextSize = Theme.Type.Caption
 	descLbl.TextWrapped = true
 	descLbl.TextXAlignment = Enum.TextXAlignment.Left
 	descLbl.TextYAlignment = Enum.TextYAlignment.Top
@@ -264,7 +241,7 @@ local function buildMarketCard(offer: GameTypes.ShopOffer, spec: ShopConfig.Shop
 	else
 		btnText = `Купить · {Theme.formatCurrency(offer.price)}`
 		btnBg = Theme.Colors.Success
-		btnFg = Theme.Colors.TextDark
+		btnFg = Theme.Colors.TextPrimary
 		btnBorder = Theme.Colors.Success
 		canClick = true
 	end
@@ -272,14 +249,14 @@ local function buildMarketCard(offer: GameTypes.ShopOffer, spec: ShopConfig.Shop
 	local buyBtn = UiWidgets.createButton({
 		name = `Buy_{spec.id}`,
 		text = btnText,
-		size = UDim2.new(1, 0, 0, 34),
+		size = UDim2.new(1, 0, 0, Theme.Layout.Touch),
 		bgColor = btnBg,
 		textColor = btnFg,
 		borderColor = btnBorder,
 		textSize = 12,
 	})
 	buyBtn.setEnabled(canClick)
-	buyBtn.button.Position = UDim2.new(0, 0, 1, -34)
+	buyBtn.button.Position = UDim2.new(0, 0, 1, -Theme.Layout.Touch)
 	buyBtn.button.Activated:Connect(function()
 		if canClick and callbacks and not lastCachedBusy then
 			callbacks.onBuyItem(spec.id)
@@ -310,7 +287,7 @@ local function buildInventoryCard(itemId: string, count: number, spec: ShopConfi
 	countLbl.Position = UDim2.fromScale(1, 0)
 	countLbl.Size = UDim2.fromOffset(120, 22)
 	countLbl.Font = Theme.Fonts.Bold
-	countLbl.Text = `В наличии: {count} шт.`
+	countLbl.Text = `{count} шт.`
 	countLbl.TextColor3 = Theme.Colors.AccentAmber
 	countLbl.TextSize = 12
 	countLbl.TextXAlignment = Enum.TextXAlignment.Right
@@ -318,25 +295,26 @@ local function buildInventoryCard(itemId: string, count: number, spec: ShopConfi
 
 	local titleLbl = Instance.new("TextLabel")
 	titleLbl.BackgroundTransparency = 1
-	art(card,if spec.kind=="Ticket" then 7 else 9,0,24,33,23,4)
-	titleLbl.Position = UDim2.fromOffset(38, 26)
-	titleLbl.Size = UDim2.new(1, -38, 0, 20)
+	art(card,if spec.kind=="Ticket" then "gift" else "clover",0,26,54,50,4)
+	titleLbl.Position = UDim2.fromOffset(62, 26)
+	titleLbl.Size = UDim2.new(1, -62, 0, 50)
+	titleLbl.TextWrapped=true
 	titleLbl.Font = Theme.Fonts.Bold
 	titleLbl.Text = spec.title
 	titleLbl.TextColor3 = Theme.Colors.TextPrimary
-	titleLbl.TextSize = 14
+	titleLbl.TextSize = Theme.Type.Action
 	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
 	titleLbl.TextTruncate = Enum.TextTruncate.AtEnd
 	titleLbl.Parent = card
 
 	local descLbl = Instance.new("TextLabel")
 	descLbl.BackgroundTransparency = 1
-	descLbl.Position = UDim2.fromOffset(0, 48)
-	descLbl.Size = UDim2.new(1, 0, 0, 32)
+	descLbl.Position = UDim2.fromOffset(0, 80)
+	descLbl.Size = UDim2.new(1,0,0,56)
 	descLbl.Font = Theme.Fonts.Regular
 	descLbl.Text = spec.description
 	descLbl.TextColor3 = Theme.Colors.TextSecondary
-	descLbl.TextSize = 11
+	descLbl.TextSize = Theme.Type.Caption
 	descLbl.TextWrapped = true
 	descLbl.TextXAlignment = Enum.TextXAlignment.Left
 	descLbl.TextYAlignment = Enum.TextYAlignment.Top
@@ -346,14 +324,14 @@ local function buildInventoryCard(itemId: string, count: number, spec: ShopConfi
 	local useBtn = UiWidgets.createButton({
 		name = `Use_{itemId}`,
 		text = if isBusy then "Выполнение..." else actLabel,
-		size = UDim2.new(1, 0, 0, 34),
+		size = UDim2.new(1, 0, 0, Theme.Layout.Touch),
 		bgColor = if isBusy then Theme.Colors.SurfaceMuted else spec.accentColor,
 		textColor = if isBusy then Theme.Colors.TextMuted else Theme.readableTextColor(spec.accentColor, Theme.Colors.TextDark),
 		borderColor = if isBusy then Theme.Colors.Border else spec.accentColor,
 		textSize = 12,
 	})
 	useBtn.setEnabled(not isBusy)
-	useBtn.button.Position = UDim2.new(0, 0, 1, -34)
+	useBtn.button.Position = UDim2.new(0, 0, 1, -Theme.Layout.Touch)
 	useBtn.button.Activated:Connect(function()
 		if callbacks and not isBusy and not lastCachedBusy then
 			callbacks.onUseItem(itemId)
@@ -509,7 +487,7 @@ function ShopWindow.mount(cbs: ShopCallbacks)
 	win.Parent = gui
 
 	local sizeConstraint = Instance.new("UISizeConstraint")
-	sizeConstraint.MinSize = Vector2.new(340, 380)
+	sizeConstraint.MinSize = Vector2.zero
 	sizeConstraint.MaxSize = Vector2.new(1060, 740)
 	sizeConstraint.Parent = win
 
@@ -547,16 +525,16 @@ function ShopWindow.mount(cbs: ShopCallbacks)
 	sIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 	sIcon.Position = UDim2.fromScale(0.5, 0.5)
 	sIcon.Parent = iconBadge
-	sIcon.Visible=art(iconBadge,6,0,0,32,32,4)==nil
+	sIcon.Visible=art(iconBadge,"cart",0,0,32,32,4)==nil
 
 	local titleLbl = Instance.new("TextLabel")
 	titleLbl.BackgroundTransparency = 1
 	titleLbl.Position = UDim2.fromOffset(56, 8)
 	titleLbl.Size = UDim2.fromOffset(220, 20)
-	titleLbl.Font = Theme.Fonts.Bold
+	titleLbl.Font = Theme.Fonts.Display
 	titleLbl.Text = "ЧАЙНАЯ ЛАВКА"
 	titleLbl.TextColor3 = Theme.Colors.TextPrimary
-	titleLbl.TextSize = 15
+	titleLbl.TextSize = Theme.Type.Action
 	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
 	titleLbl.Parent = topbar
 
@@ -656,10 +634,10 @@ function ShopWindow.mount(cbs: ShopCallbacks)
 
 	local closeBtn = UiWidgets.createButton({
 		name = "CloseButton",
-		text = "Закрыть",
+		text = "X",
 		size = UDim2.fromOffset(88, 30),
-		bgColor = Theme.Colors.DangerBg,
-		textColor = Theme.Colors.Danger,
+		bgColor = Theme.Colors.Danger,
+		textColor = Theme.Colors.TextPrimary,
 		borderColor = Theme.Colors.Danger,
 		textSize = 12,
 		layoutOrder = 2,
@@ -690,6 +668,7 @@ function ShopWindow.mount(cbs: ShopCallbacks)
 	sBannerLbl.Font = Theme.Fonts.SemiBold
 	sBannerLbl.TextSize = 12
 	sBannerLbl.TextXAlignment = Enum.TextXAlignment.Left
+	sBannerLbl.TextWrapped=true
 	sBannerLbl.Parent = sBanner
 	statusBanner = sBanner
 	statusBannerLabel = sBannerLbl
@@ -711,7 +690,7 @@ function ShopWindow.mount(cbs: ShopCallbacks)
 		sc.AutomaticCanvasSize = Enum.AutomaticSize.Y
 		sc.ScrollBarThickness = 6
 		sc.ScrollBarImageColor3 = Theme.Colors.BorderLight
-		Theme.addPadding(sc, 16, 18)
+		Theme.addPadding(sc, Theme.Layout.Margin, Theme.Layout.Margin)
 
 		local lay = Instance.new("UIListLayout")
 		lay.FillDirection = Enum.FillDirection.Vertical
@@ -726,6 +705,7 @@ function ShopWindow.mount(cbs: ShopCallbacks)
 	-- === TAB 1: MARKET ===
 	local mScroll = createScrollPage("MarketPage")
 	marketPage = mScroll
+	StoreLayout.banner(mScroll,"rewards","БИЛЕТЫ И БОНУСЫ")
 
 	local offersCard, offersBody = UiWidgets.createSectionCard(
 		"MarketOffersCard",
@@ -839,7 +819,12 @@ function ShopWindow.mount(cbs: ShopCallbacks)
 	if unbindViewport then
 		unbindViewport()
 	end
-	unbindViewport = Theme.bindViewportChanged(updateResponsiveLayout)
+	unbindViewport = StoreLayout.bind({
+		win=win,header=topbar,tabs=tabRow,right=rightUtility,balance=balChip,
+		close=closeBtn.button,subtitle=subLbl,host=contentHost,status=sBanner,
+		grids={mGridLay,iGridLay},cardHeight=204,
+	})
+	gui.Destroying:Connect(function() if unbindViewport then unbindViewport() end end)
 end
 
 --- Updates ShopWindow UI from profile snapshot & server-shared shop state.
@@ -907,7 +892,7 @@ function ShopWindow.close()
 		GroupTransparency = 1,
 		Position = UDim2.new(0.5, 0, 0.52, 0),
 	})
-	tw.Completed:Connect(function()
+	tw.Completed:Once(function()
 		if not isVisibleState and screenGui then
 			screenGui.Enabled = false
 		end

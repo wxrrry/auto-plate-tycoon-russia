@@ -119,19 +119,7 @@ local function findPlateById(plates: { PlateRecord }, plateId: string?): PlateRe
 	return nil
 end
 
-local function updateResponsiveLayout(vp: Vector2)
-	if not windowGroup or not uiScale then
-		return
-	end
-	if vp.X < 760 then
-		windowGroup.Size = UDim2.new(0.96, 0, 0.90, 0)
-		uiScale.Scale = if vp.X < 520 then 0.90 else 0.98
-	else
-		windowGroup.Size = UDim2.new(0.88, 0, 0.86, 0)
-		uiScale.Scale = if vp.X < 1050 then 0.95 else 1.0
-	end
-end
-
+local StoreLayout=require(ComponentsFolder:WaitForChild("StoreLayout") :: ModuleScript)
 local function applyTabSelection()
 	if preservesPage then
 		preservesPage.Visible = (activeTab == "Preserves")
@@ -430,7 +418,7 @@ local function renderCratesTab(snapshot: ProfileSnapshot, isBusy: boolean)
 					local rBtn = UiWidgets.createButton({
 						name = `RuleChoice_{choice.kind}`,
 						text = choice.label,
-						size = UDim2.fromOffset(172, 34),
+						size = UDim2.fromOffset(172, Theme.Layout.Touch),
 						bgColor = choice.color,
 						textColor = Theme.readableTextColor(choice.color, Theme.Colors.TextDark),
 						borderColor = choice.color,
@@ -551,7 +539,7 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 	win.Parent = gui
 
 	local sizeConstraint = Instance.new("UISizeConstraint")
-	sizeConstraint.MinSize = Vector2.new(340, 380)
+	sizeConstraint.MinSize = Vector2.zero
 	sizeConstraint.MaxSize = Vector2.new(1060, 740)
 	sizeConstraint.Parent = win
 
@@ -589,16 +577,16 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 	gIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 	gIcon.Position = UDim2.fromScale(0.5, 0.5)
 	gIcon.Parent = iconBadge
-	gIcon.Visible=art(iconBadge,3,0,0,32,32,4)==nil
+	gIcon.Visible=art(iconBadge,"crate",0,0,32,32,4)==nil
 
 	local titleLbl = Instance.new("TextLabel")
 	titleLbl.BackgroundTransparency = 1
 	titleLbl.Position = UDim2.fromOffset(56, 8)
 	titleLbl.Size = UDim2.fromOffset(220, 20)
-	titleLbl.Font = Theme.Fonts.Bold
+	titleLbl.Font = Theme.Fonts.Display
 	titleLbl.Text = "ПОДВАЛ ГСК"
 	titleLbl.TextColor3 = Theme.Colors.TextPrimary
-	titleLbl.TextSize = 15
+	titleLbl.TextSize = Theme.Type.Action
 	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
 	titleLbl.Parent = topbar
 
@@ -642,7 +630,6 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 		end
 	end)
 	pTabBtn.button.Parent = tabRow
-	art(pTabBtn.button,9,2,5,24,24,6)
 	tabPreservesBtn = pTabBtn
 
 	local cTabBtn = UiWidgets.createButton({
@@ -660,7 +647,6 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 		end
 	end)
 	cTabBtn.button.Parent = tabRow
-	art(cTabBtn.button,48,3,6,22,22,6)
 	tabCratesBtn = cTabBtn
 
 	local rightUtility = Instance.new("Frame")
@@ -701,10 +687,10 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 
 	local closeBtn = UiWidgets.createButton({
 		name = "CloseButton",
-		text = "Закрыть",
+		text = "X",
 		size = UDim2.fromOffset(88, 30),
-		bgColor = Theme.Colors.DangerBg,
-		textColor = Theme.Colors.Danger,
+		bgColor = Theme.Colors.Danger,
+		textColor = Theme.Colors.TextPrimary,
 		borderColor = Theme.Colors.Danger,
 		textSize = 12,
 		layoutOrder = 2,
@@ -734,6 +720,7 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 	sBannerLbl.Font = Theme.Fonts.SemiBold
 	sBannerLbl.TextSize = 12
 	sBannerLbl.TextXAlignment = Enum.TextXAlignment.Left
+	sBannerLbl.TextWrapped=true
 	sBannerLbl.Parent = sBanner
 	statusBanner = sBanner
 	statusBannerLabel = sBannerLbl
@@ -755,7 +742,7 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 		sc.AutomaticCanvasSize = Enum.AutomaticSize.Y
 		sc.ScrollBarThickness = 6
 		sc.ScrollBarImageColor3 = Theme.Colors.BorderLight
-		Theme.addPadding(sc, 16, 18)
+		Theme.addPadding(sc, Theme.Layout.Margin, Theme.Layout.Margin)
 
 		local lay = Instance.new("UIListLayout")
 		lay.FillDirection = Enum.FillDirection.Vertical
@@ -770,6 +757,7 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 	-- === TAB 1: PRESERVES ===
 	local pScroll = createScrollPage("PreservesPage")
 	preservesPage = pScroll
+	StoreLayout.banner(pScroll,"cellar","ЗАПАСЫ УДАЧИ")
 
 	local buffCard, buffBody = UiWidgets.createSectionCard(
 		"ActivePreserveCard",
@@ -831,6 +819,7 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 	local shelfGridLayout = Instance.new("UIGridLayout")
 	shelfGridLayout.CellSize = UDim2.fromOffset(390, 152)
 	shelfGridLayout.CellPadding = UDim2.fromOffset(10, 10)
+	shelfGridLayout.HorizontalAlignment=Enum.HorizontalAlignment.Center
 	shelfGridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	shelfGridLayout.Parent = shelfGrid
 
@@ -850,19 +839,21 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 		Theme.addPadding(card, 12, 14)
 		card.Parent = shelfGrid
 
-		local jarDot = Instance.new("Frame")
-		jarDot.Size = UDim2.fromOffset(24, 30)
-		jarDot.Position = UDim2.fromOffset(0, 2)
-		jarDot.BackgroundColor3 = spec.jarColor
-		jarDot.BorderSizePixel = 0
-		Theme.addCorner(jarDot, Theme.Radii.Small)
-		Theme.addStroke(jarDot, Color3.fromRGB(228, 198, 112), 1.5, 0)
-		jarDot.Parent = card
+		art(card,"cellar",0,0,96,46,3)
+		local stripe=Instance.new("Frame")
+		stripe.Size=UDim2.new(1,0,0,2)
+		stripe.Position=UDim2.fromOffset(0,50)
+		stripe.BackgroundColor3=spec.jarColor
+		stripe.BorderSizePixel=0
+		stripe.Parent=card
 
 		local jTitle = Instance.new("TextLabel")
 		jTitle.BackgroundTransparency = 1
-		jTitle.Position = UDim2.fromOffset(34, 0)
-		jTitle.Size = UDim2.new(1, -34, 0, 19)
+		jTitle.Position = UDim2.fromOffset(100, 0)
+		jTitle.Size = UDim2.new(1,-100,0,22)
+		jTitle.TextScaled=true
+		local titleCap=Instance.new("UITextSizeConstraint",jTitle)
+		titleCap.MaxTextSize=Theme.Type.Action
 		jTitle.Font = Theme.Fonts.Bold
 		jTitle.Text = spec.title
 		jTitle.TextColor3 = Theme.Colors.TextPrimary
@@ -872,8 +863,9 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 
 		local jSub = Instance.new("TextLabel")
 		jSub.BackgroundTransparency = 1
-		jSub.Position = UDim2.fromOffset(34, 18)
-		jSub.Size = UDim2.new(1, -34, 0, 15)
+		jSub.Position = UDim2.fromOffset(100, 22)
+		jSub.Size = UDim2.new(1,-100,0,26)
+		jSub.TextWrapped=true
 		jSub.Font = Theme.Fonts.Regular
 		jSub.Text = spec.subtitle
 		jSub.TextColor3 = Theme.Colors.TextMuted
@@ -883,7 +875,7 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 
 		local jEffect = Instance.new("TextLabel")
 		jEffect.BackgroundTransparency = 1
-		jEffect.Position = UDim2.fromOffset(0, 40)
+		jEffect.Position = UDim2.fromOffset(0, 58)
 		jEffect.Size = UDim2.new(1, 0, 0, 32)
 		jEffect.Font = Theme.Fonts.SemiBold
 		jEffect.Text = spec.effectSummary
@@ -896,8 +888,9 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 
 		local jStatus = Instance.new("TextLabel")
 		jStatus.BackgroundTransparency = 1
-		jStatus.Position = UDim2.fromOffset(0, 74)
-		jStatus.Size = UDim2.new(1, 0, 0, 16)
+		jStatus.Position = UDim2.fromOffset(0, 94)
+		jStatus.Size = UDim2.new(1,0,0,28)
+		jStatus.TextWrapped=true
 		jStatus.Font = Theme.Fonts.Bold
 		jStatus.Text = ""
 		jStatus.TextSize = 11
@@ -907,13 +900,13 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 		local jBtn = UiWidgets.createButton({
 			name = `Activate_{preserveId}`,
 			text = `Открыть · {Theme.formatCurrency(spec.cost)}`,
-			size = UDim2.new(1, 0, 0, 32),
+			size = UDim2.new(1,0,0,Theme.Layout.Touch),
 			bgColor = spec.jarColor,
 			textColor = Theme.readableTextColor(spec.jarColor, Theme.Colors.TextDark),
 			borderColor = spec.jarColor,
 			textSize = 12,
 		})
-		jBtn.button.Position = UDim2.new(0, 0, 1, -32)
+		jBtn.button.Position = UDim2.new(0,0,1,-Theme.Layout.Touch)
 		jBtn.button.Activated:Connect(function()
 			if callbacks and not lastCachedBusy then
 				callbacks.onActivatePreserve(preserveId)
@@ -942,6 +935,7 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 	local selGrid = Instance.new("UIGridLayout")
 	selGrid.CellSize = UDim2.fromOffset(200, 48)
 	selGrid.CellPadding = UDim2.fromOffset(8, 8)
+	selGrid.HorizontalAlignment=Enum.HorizontalAlignment.Center
 	selGrid.SortOrder = Enum.SortOrder.LayoutOrder
 	selGrid.Parent = selectorRow
 
@@ -1010,7 +1004,7 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 	local batchBtn = UiWidgets.createButton({
 		name = "StoreAllMatchingButton",
 		text = "Сложить все подходящие со склада",
-		size = UDim2.new(0, 310, 0, 34),
+		size = UDim2.new(1, 0, 0, Theme.Layout.Touch),
 		bgColor = Theme.Colors.Success,
 		textColor = Theme.Colors.TextDark,
 		borderColor = Theme.Colors.Success,
@@ -1078,8 +1072,9 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 	ruleChooserButtonsHost = rHost
 
 	local rHostLayout = Instance.new("UIGridLayout")
-	rHostLayout.CellSize = UDim2.fromOffset(172, 34)
+	rHostLayout.CellSize = UDim2.fromOffset(172, Theme.Layout.Touch)
 	rHostLayout.CellPadding = UDim2.fromOffset(8, 8)
+	rHostLayout.HorizontalAlignment=Enum.HorizontalAlignment.Center
 	rHostLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	rHostLayout.Parent = rHost
 
@@ -1121,6 +1116,7 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 	local dGridLayout = Instance.new("UIGridLayout")
 	dGridLayout.CellSize = UDim2.fromOffset(178, 124)
 	dGridLayout.CellPadding = UDim2.fromOffset(8, 8)
+	dGridLayout.HorizontalAlignment=Enum.HorizontalAlignment.Center
 	dGridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	dGridLayout.Parent = dGrid
 
@@ -1172,6 +1168,7 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 	local stGridLayout = Instance.new("UIGridLayout")
 	stGridLayout.CellSize = UDim2.fromOffset(178, 124)
 	stGridLayout.CellPadding = UDim2.fromOffset(8, 8)
+	stGridLayout.HorizontalAlignment=Enum.HorizontalAlignment.Center
 	stGridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	stGridLayout.Parent = stGrid
 
@@ -1184,7 +1181,12 @@ function BasementWindow.mount(cbs: BasementCallbacks)
 	if unbindViewport then
 		unbindViewport()
 	end
-	unbindViewport = Theme.bindViewportChanged(updateResponsiveLayout)
+	unbindViewport = StoreLayout.bind({
+		win=win,header=topbar,tabs=tabRow,right=rightUtility,balance=balChip,
+		close=closeBtn.button,subtitle=subLbl,host=contentHost,status=sBanner,
+		grids={shelfGridLayout},cardHeight=194,
+	})
+	gui.Destroying:Connect(function() if unbindViewport then unbindViewport() end end)
 end
 
 --- Renders current snapshot state into whichever BasementWindow tab is visible.
@@ -1260,7 +1262,7 @@ function BasementWindow.close()
 		GroupTransparency = 1,
 		Position = UDim2.new(0.5, 0, 0.52, 0),
 	})
-	tw.Completed:Connect(function()
+	tw.Completed:Once(function()
 		if not isVisibleState and screenGui then
 			screenGui.Enabled = false
 		end

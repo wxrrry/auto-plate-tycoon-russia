@@ -22,9 +22,11 @@ local history:{Entry}={}
 local cards:{Card}={}
 local host:Frame
 local limit=3
-local icons:{[string]:number}={icon_roll_press=1,icon_coin_rub=11,icon_autosell_tag=6,icon_upgrade_wrench=2,
-	icon_auto_turbo=14,icon_garage_box=4,icon_teleport=3,icon_lock=26,club=5}
-local motion=TweenInfo.new(.21,Enum.EasingStyle.Quart,Enum.EasingDirection.Out)
+local icons:{[string]:string}={
+	icon_roll_press="roll",icon_coin_rub="money",icon_autosell_tag="cart",icon_upgrade_wrench="tune",
+	icon_auto_turbo="icon_auto_turbo",icon_garage_box="bag",icon_teleport="key",icon_lock="icon_lock",club="trophy",
+}
+local motion=TweenInfo.new(Theme.Motion.Standard,Theme.Motion.Ease,Theme.Motion.Direction)
 local changed=Instance.new("BindableEvent")
 N.changed=changed.Event
 function N.history() return table.clone(history) end
@@ -58,11 +60,13 @@ function N.mount()
 	host.Position=UDim2.new(1,-14,0,64)
 	local scale=Instance.new("UIScale",host)
 	gui.Parent=Players.LocalPlayer:WaitForChild("PlayerGui")
-	Theme.bindViewportChanged(function(v:Vector2)
-		scale.Scale=math.min(1.08,(v.X-32)/374,math.max(.68,v.Y/680))
+	local unbind=Theme.bindViewportChanged(function(v:Vector2)
+		scale.Scale=math.min(1.08,(v.X-20)/374,math.max(.77,v.Y/640))
+		host.Position=if v.X<500 then UDim2.new(1,-10,0,54) else UDim2.new(1,-14,0,64)
 		limit=if v.Y<395 then 1 elseif v.Y<570 or v.X<600 then 2 else 3
 		while #cards>limit do remove(cards[#cards]) end
 	end)
+	gui.Destroying:Connect(unbind)
 end
 
 local function countdown(item:Card)
@@ -101,13 +105,15 @@ function N.showToast(spec:ToastSpec)
 	table.insert(history,1,entry)
 	if #history>30 then table.remove(history) end
 	changed:Fire()
-	local color=if spec.highlight then K.gold else spec.accentColor:Lerp(K.white,.21)
+	local color=if spec.highlight then K.gold else spec.accentColor:Lerp(K.white,.4)
 	local f=K.surface(host,405,0,374,96)
+	f.Name="Notice_"..spec.tag
+	if spec.highlight then Theme.stripes(f,245,5,3) end
 	K.box(f,5,14,4,66,color,2)
 	local tile=K.box(f,17,17,58,58,K.base:Lerp(color,.16),12,color)
-	local id=if spec.tag=="УРОВЕНЬ" then 5 else icons[spec.iconKey or ""] or 7
+	local id=if spec.tag=="УРОВЕНЬ" then "trophy" else icons[spec.iconKey or ""] or "bell"
 	if not art(tile,id,4,5,50,48,3) then K.text(tile,4,5,50,48,"!",color,26,true) end
-	K.text(f,86,6,210,17,spec.tag,color,12)
+	K.text(f,86,6,154,17,spec.tag,color,12)
 	local counter=K.text(f,294,6,40,17,"",K.gold,13,true)
 	K.text(f,339,5,26,20,"X",K.muted,12,true)
 	K.text(f,86,23,274,24,spec.title,K.white,18)

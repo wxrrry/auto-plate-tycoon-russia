@@ -14,12 +14,12 @@ local function loadAtlas(): Content
 end
 local ok,source=pcall(loadAtlas)
 if not ok then warn("ReferenceArt unavailable",source) end
-return function(parent:Instance,id:number,x:number,y:number,w:number,h:number,z:number): ImageLabel?
+return function(parent:Instance,id:number|string,x:number,y:number,w:number,h:number,z:number): ImageLabel?
  if not ok then return nil end
- local rect=map.rects[id]
+ local rect=(map.rects :: {[any]:{number}})[id]
  if not rect then return nil end
  local pic=Instance.new("ImageLabel")
- pic.Name="Illustration"..id
+ pic.Name="Illustration"..tostring(id)
  pic.BackgroundTransparency=1
  pic.ImageContent=source
  pic.ImageRectOffset=Vector2.new(rect[1],rect[2])
@@ -29,11 +29,7 @@ return function(parent:Instance,id:number,x:number,y:number,w:number,h:number,z:
  local rw,rh=math.round(rect[3]*ratio),math.round(rect[4]*ratio)
  pic.Position=UDim2.fromOffset(x+math.floor((w-rw)/2),y+math.floor((h-rh)/2))
  pic.Size=UDim2.fromOffset(rw,rh)
- if ratio==1 then pic.ResampleMode=Enum.ResamplerMode.Pixelated end
  pic.ZIndex=z
- local rounded=Instance.new("UICorner")
- rounded.CornerRadius=if id==8 then UDim.new(.48,0) else UDim.new(0,5)
- rounded.Parent=pic
  pic.Parent=parent
  return pic
 end

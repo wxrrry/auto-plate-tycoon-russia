@@ -29,9 +29,9 @@ function MainMenuView.mount(onPlayClicked:()->()):MenuViewHandle
 	gui.IgnoreGuiInset=true
 	gui.ResetOnSpawn=false
 	gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
-	local ink=Color3.fromHex("091121")
-	local amber=Color3.fromHex("FFBD34")
-	local cyan=Color3.fromHex("58E6FF")
+	local ink=Theme.Club.Ink
+	local amber=K.gold
+	local cyan=Theme.Club.Glow
 	local veil=K.box(gui,0,0,1,1,ink)
 	veil.Size=UDim2.fromScale(1,1)
 	local gradient=Instance.new("UIGradient",veil)
@@ -71,13 +71,17 @@ function MainMenuView.mount(onPlayClicked:()->()):MenuViewHandle
 	for i=1,3 do stripe(brand,326+i*26,53,14,54,if i==3 then amber else cyan).BackgroundTransparency=(3-i)*.25 end
 	K.box(brand,7,213,440,4,amber,2)
 	K.text(panel,8,238,445,29,"Собирай номера. Прокачивай гараж.",K.white,18)
-	local play=K.button(panel,6,284,360,76,"",amber,onPlayClicked)
+	local play=K.button(panel,6,284,360,76,"",Theme.Colors.Success,onPlayClicked)
 	play.Name="Play"
-	local playText=K.text(play,23,0,270,76,"ИГРАТЬ",ink,33,true)
+	Theme.addCorner(play,Theme.Radii.Large)
+	local rim=Theme.addStroke(play,K.mint,Theme.Layout.Stroke,.25)
+	local pulse=TweenService:Create(rim,TweenInfo.new(Theme.Motion.Pulse,Theme.Motion.Ease,Theme.Motion.Direction,-1,true),{Transparency=.86})
+	pulse:Play()
+	local playText=K.text(play,23,0,270,76,"ИГРАТЬ",K.white,33,true)
 	playText.ZIndex=6
 	for i=0,1 do
 		for _,dir in {-1,1} do
-			local slash=K.box(play,291+i*17,35+dir*7,23,6,ink,2)
+			local slash=K.box(play,291+i*17,35+dir*7,23,6,K.white,2)
 			slash.Rotation=-dir*45
 			slash.ZIndex=6
 		end
@@ -94,8 +98,9 @@ function MainMenuView.mount(onPlayClicked:()->()):MenuViewHandle
 		refreshMusic()
 	end)
 	music.Name="Music"
-	if not art(music,24,21,22,34,32,5) then K.text(music,2,2,72,72,"ЗВУК",K.white,15,true).ZIndex=5 end
-	local slash=K.box(music,14,36,48,4,Color3.fromHex("FF6060"),2)
+	art(music,"bell",18,6,40,40,5)
+	K.text(music,2,48,72,20,"ЗВУК",K.white,Theme.Type.Body,true).ZIndex=5
+	local slash=K.box(music,14,26,48,4,Color3.fromHex("FF6060"),2)
 	slash.Name="Muted"
 	slash.Rotation=-45
 	slash.ZIndex=7
@@ -127,7 +132,7 @@ function MainMenuView.mount(onPlayClicked:()->()):MenuViewHandle
 		gradient.Rotation=if portrait then -90 else 0
 		panel.AnchorPoint=if portrait then Vector2.new(.5,1) else Vector2.new(0,.5)
 		target=if portrait then UDim2.new(.5,0,1,-18) else UDim2.fromScale(.067,.51)
-		scale.Scale=if portrait then math.min(v.X/525,v.Y/870) else math.min(v.X/1150,(v.Y-68)/433,1.58)
+		scale.Scale=if portrait then math.min(v.X/525,math.max(.6,v.Y/870)) else math.max(.6,math.min(v.X/1080,(v.Y-48)/433,1.58))
 		if move then move:Cancel() end
 		panel.Position=if entered then target else target+UDim2.fromOffset(-88,26)
 	end)
@@ -156,6 +161,7 @@ function MainMenuView.mount(onPlayClicked:()->()):MenuViewHandle
 		destroy=function()
 			unbind()
 			musicKey:Disconnect()
+			pulse:Cancel()
 			if move then move:Cancel() end
 			gui:Destroy()
 		end,

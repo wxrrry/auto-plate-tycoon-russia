@@ -34,10 +34,14 @@ return function(hud:ScreenGui)
 	launch.Position=UDim2.new(1,-12,0,9)
 	local key=K.text(launch,6,0,154,44,"",K.ice,14,true)
 	key.ZIndex=7
-	local launchScale=Instance.new("UIScale",launch)
-	local trophy=art(panel,30,13,10,40,43,3)
+	local w,height=744,474
+	local connections:{RBXScriptConnection}={}
+	local function bind(signal:RBXScriptSignal,fn:any)
+		table.insert(connections,signal:Connect(fn))
+	end
+	local trophy=art(panel,"trophy",13,10,40,43,3)
 	local title=K.text(panel,60,10,384,44,"",K.white,21)
-	local cross=K.button(panel,684,11,45,43,"X",Theme.Colors.Danger,close)
+	local cross=K.button(panel,684,11,45,44,"X",Theme.Colors.Danger,close)
 	local log=false
 	local sort="BoardLevel"
 	local small=false
@@ -53,20 +57,20 @@ return function(hud:ScreenGui)
 		return tonumber(p:GetAttribute(field)) or 0
 	end
 	local caption:TextLabel
+	local lastHeader=""
 	local function refresh()
 		local group=Players:GetPlayers()
 		local online=#group.." / "..Players.MaxPlayers
 		key.Text=(if Input.TouchEnabled then "" else "TAB    ").."ИГРОКИ   "..online
 		if not gui.Enabled then return end
 		caption.Text=if log then "Игроки" else "Журнал"
-		local w=if small then 432 else 744
 		local inner=w-36
 		title.Text=if log then "ЖУРНАЛ СОБЫТИЙ" else "ИГРОКИ    "..online
 		list:ClearAllChildren()
-		headers:ClearAllChildren()
+
 		headers.Visible=not log
 		list.Position=UDim2.fromOffset(14,if log then 70 else 116)
-		list.Size=UDim2.fromOffset(w-28,if log then 390 else 344)
+		list.Size=UDim2.fromOffset(w-28,height-(if log then 84 else 130))
 		if log then
 			local records=Notices.history()
 			if #records==0 then K.text(list,0,92,inner,48,"Здесь появятся уведомления",K.muted,18,true) end
@@ -83,15 +87,20 @@ return function(hud:ScreenGui)
 			return
 		end
 		local x=if small then 0 else 252
-		if not small then K.text(headers,16,0,218,42,"ИГРОК  /  БОКС",K.muted,13) end
-		local unit=if small then 130 else 148
-		for i,field in {"BoardLevel","BoardCount","BoardCash"} do
-			local label=({"Уровень","Номера","Баланс"})[i]
-			K.button(headers,x+(i-1)*unit,0,unit-4,42,label,if sort==field then K.gold else K.raised,function()
-				sort=field
-				list.CanvasPosition=Vector2.zero
-				refresh()
-			end)
+		local unit=if small then math.floor((inner-4)/3) else 148
+		local keyName=sort.."/"..w
+		if keyName~=lastHeader then
+			lastHeader=keyName
+			for _,node in headers:GetChildren() do if node:IsA("GuiObject") then node:Destroy() end end
+			if not small then K.text(headers,16,0,218,44,"ИГРОК  /  БОКС",K.muted,13) end
+			for i,field in {"BoardLevel","BoardCount","BoardCash"} do
+				local label=({"Уровень","Номера","Баланс"})[i]
+				K.button(headers,x+(i-1)*unit,0,unit-4,Theme.Layout.Touch,label,if sort==field then K.gold else K.raised,function()
+					sort=field
+					list.CanvasPosition=Vector2.zero
+					refresh()
+				end)
+			end
 		end
 		table.sort(group,function(a,b)
 			local aa,bb=read(a,sort),read(b,sort)
@@ -103,7 +112,7 @@ return function(hud:ScreenGui)
 			local row=K.box(list,2,(i-1)*step+2,inner-4,step-7,if mine then Color3.fromHex("214866") else K.base,9,if mine then K.ice else nil)
 			K.text(row,3,7,32,44,tostring(i),if i<=3 then K.gold else K.muted,16,true)
 			K.avatar(row,p.UserId,37,8,43)
-			local space=if small then 290 else 160
+			local space=if small then inner-98 else 160
 			K.text(row,89,6,space,24,p.DisplayName..(if mine then "  (вы)" else ""),K.white,16)
 			K.text(row,89,30,space,20,"@"..p.Name.."   /   Бокс "..tostring(p:GetAttribute("BoardGarage") or "-"),K.muted,12)
 			local y=if small then 53 else 12
@@ -122,41 +131,51 @@ return function(hud:ScreenGui)
 	caption=K.text(switch,4,0,170,43,"Журнал",K.white,14,true)
 	caption.Size=UDim2.new(1,-8,1,0)
 	caption.ZIndex=7
-	Theme.bindViewportChanged(function(v:Vector2)
-		small=v.X<630 and v.Y>v.X
-		local w=if small then 432 else 744
-		panel.Size=UDim2.fromOffset(w,474)
-		scale.Scale=math.clamp(math.min((v.X-24)/w,(v.Y-74)/474),.3,1.16)
-		launchScale.Scale=if v.X<450 then .81 else 1
+	local unbind=Theme.bindViewportChanged(function(v:Vector2)
+		small=v.X<768
+		w=if small then math.min(v.X-16,560) else 744
+		height=math.clamp(v.Y-80,200,474)
+		panel.Size=UDim2.fromOffset(w,height)
+		scale.Scale=1
+		launch.Size=UDim2.fromOffset(if small then 122 else 166,44)
+		key.Size=UDim2.new(1,-12,1,0)
 		if trophy then trophy.Visible=not small end
-		title.Position=UDim2.fromOffset(if small then 17 else 60,10)
-		title.Size=UDim2.fromOffset(if small then 205 else 384,44)
-		cross.Position=UDim2.fromOffset(w-60,11)
-		switch.Position=UDim2.fromOffset(w-(if small then 194 else 248),11)
-		switch.Size=UDim2.fromOffset(if small then 124 else 178,43)
-		headers.Size=UDim2.fromOffset(w-28,42)
+		title.Position=UDim2.fromOffset(if small then 8 else 60,10)
+		title.Size=UDim2.fromOffset(if small then w-170 else 384,44)
+		cross.Position=UDim2.fromOffset(w-56,11)
+		switch.Position=UDim2.fromOffset(w-(if small then 154 else 248),11)
+		switch.Size=UDim2.fromOffset(if small then 90 else 178,44)
+		headers.Size=UDim2.fromOffset(w-28,Theme.Layout.Touch)
 		refresh()
 	end)
-	gui:GetPropertyChangedSignal("Enabled"):Connect(refresh)
+	gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+		if gui.Enabled then Theme.enter(panel,UDim2.fromScale(.5,.5)) refresh() end
+	end)
 	hud:GetPropertyChangedSignal("Enabled"):Connect(function() if not hud.Enabled then close() end end)
-	Notices.changed:Connect(function() if gui.Enabled and log then refresh() end end)
+	bind(Notices.changed,function() if gui.Enabled and log then refresh() end end)
 	local pending=false
 	local function schedule()
 		if pending then return end
 		pending=true
 		task.delay(.2,function()
 			pending=false
-			refresh()
+			if gui.Parent then refresh() end
 		end)
 	end
 	local function watch(p:Player)
 		for _,field in {"BoardLevel","BoardCount","BoardCash","BoardGarage"} do
-			p:GetAttributeChangedSignal(field):Connect(function() if gui.Enabled and not log then schedule() end end)
+			bind(p:GetAttributeChangedSignal(field),function() if gui.Enabled and not log then schedule() end end)
 		end
 		schedule()
 	end
-	Players.PlayerAdded:Connect(watch)
-	Players.PlayerRemoving:Connect(schedule)
+	bind(Players.PlayerAdded,watch)
+	bind(Players.PlayerRemoving,schedule)
+	hud.Destroying:Connect(function()
+		unbind()
+		for _,c in connections do c:Disconnect() end
+		Actions:UnbindAction("ToggleServerBoard")
+		gui:Destroy()
+	end)
 	for _,p in Players:GetPlayers() do watch(p) end
 	task.spawn(function()
 		for _=1,10 do

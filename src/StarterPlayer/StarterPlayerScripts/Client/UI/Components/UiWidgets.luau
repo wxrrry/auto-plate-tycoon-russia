@@ -32,8 +32,8 @@ export type StatTileHandle = {
 	setValues: (valueText: string, subText: string?) -> (),
 }
 
-local HOVER_TWEEN = TweenInfo.new(Theme.Motion.Fast, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local PRESS_TWEEN = TweenInfo.new(Theme.Motion.Press, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local HOVER_TWEEN = TweenInfo.new(Theme.Motion.Fast, Theme.Motion.Ease, Theme.Motion.Direction)
+local PRESS_TWEEN = TweenInfo.new(Theme.Motion.Press, Theme.Motion.Ease, Theme.Motion.Direction)
 
 local UiWidgets = {}
 
@@ -118,6 +118,10 @@ function UiWidgets.createButton(options: {
 	Theme.addCorner(face, cornerRadius)
 	local stroke = Theme.addStroke(face, restBorder, 1.5, 0.15)
 	face.Parent = visualBody
+	local shade=Instance.new("UIGradient")
+	shade.Rotation=90
+	shade.Color=ColorSequence.new(Theme.Colors.TextPrimary,Color3.fromHex("E6EBF3"))
+	shade.Parent=face
 
 	local resolvedTextColor = Theme.readableTextColor(restBg, options.textColor)
 	local hasIcon = (options.uiIconKey ~= nil and options.uiIconKey ~= "") or options.iconKind ~= nil
@@ -163,10 +167,14 @@ function UiWidgets.createButton(options: {
 		label.Size = UDim2.new(1, -16, 1, 0)
 	end
 	label.Font = Theme.Fonts.Bold
-	label.TextSize = options.textSize or (if isTile then 16 else 17)
+	label.TextSize = options.textSize or Theme.Type.Action
+	label.TextScaled=true
+	local cap=Instance.new("UITextSizeConstraint",label)
+	cap.MaxTextSize=label.TextSize
+	cap.MinTextSize=10
 	label.Text = options.text
 	label.TextColor3 = resolvedTextColor
-	label.TextTruncate = Enum.TextTruncate.AtEnd
+	label.TextWrapped=false
 	label.ZIndex = 3
 	label.Parent = face
 
@@ -249,6 +257,7 @@ function UiWidgets.createButton(options: {
 		uiScale.Scale = 1
 		face.Position = UDim2.fromOffset(0, 0)
 		label.Text = text
+		label.Visible = text ~= ""
 		face.BackgroundColor3 = restBg
 		bottomLip.BackgroundColor3 = Theme.darkenColor(restBg, 0.34)
 		label.TextColor3 = Theme.readableTextColor(restBg, textColor)
@@ -520,7 +529,9 @@ function UiWidgets.createSectionCard(
 		title.Text = titleText
 		title.TextColor3 = Theme.Colors.TextPrimary
 		title.Font = Theme.Fonts.Bold
-		title.TextSize = 20
+		title.TextScaled=true
+		local titleCap=Instance.new("UITextSizeConstraint",title)
+		titleCap.MaxTextSize=Theme.Type.Heading
 		title.TextXAlignment = Enum.TextXAlignment.Left
 		title.Parent = titleRow
 	end
