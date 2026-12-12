@@ -17,12 +17,12 @@ local Theme = {}
 
 Theme.Colors = table.freeze({
 	-- Modern Slate / Dark Gray Flat Desktop UI palette
-	Background = Color3.fromRGB(28, 32, 39),
-	Surface = Color3.fromRGB(36, 41, 50),
-	SurfaceElevated = Color3.fromRGB(48, 54, 66),
-	SurfaceMuted = Color3.fromRGB(24, 28, 34),
-	Border = Color3.fromRGB(64, 72, 86),
-	BorderLight = Color3.fromRGB(92, 104, 124),
+	Background = Color3.fromRGB(22, 32, 44),
+	Surface = Color3.fromRGB(32, 47, 62),
+	SurfaceElevated = Color3.fromRGB(44, 63, 81),
+	SurfaceMuted = Color3.fromRGB(20, 30, 42),
+	Border = Color3.fromRGB(71, 94, 112),
+	BorderLight = Color3.fromRGB(108, 132, 151),
 
 	-- Typography contrast hierarchy (high contrast on Slate surfaces)
 	TextPrimary = Color3.fromRGB(255, 255, 255),

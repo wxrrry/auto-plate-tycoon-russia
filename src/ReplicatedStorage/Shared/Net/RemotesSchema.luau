@@ -11,6 +11,7 @@ RemotesSchema.EVENTS_FOLDER_NAME = "Events"
 RemotesSchema.FUNCTIONS_FOLDER_NAME = "Functions"
 
 RemotesSchema.Events = table.freeze({
+	ClubUpdate = "ClubUpdate",
 	StateUpdated = "StateUpdated",
 	Notify = "Notify",
 	AutoRollStateChanged = "AutoRollStateChanged",
@@ -19,6 +20,7 @@ RemotesSchema.Events = table.freeze({
 })
 
 RemotesSchema.Functions = table.freeze({
+	ClubAction = "ClubAction",
 	GetInitialState = "GetInitialState",
 	RollPlates = "RollPlates",
 	GetSellEstimate = "GetSellEstimate",

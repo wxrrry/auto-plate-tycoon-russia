@@ -197,4 +197,7 @@ function LaptopApi.teleportToGarage(): ApiResponse
 	return invokeMutating(RemotesSchema.Functions.TeleportToGarage)
 end
 
+function LaptopApi.club(op:string, arg:any?, revision:number?):ApiResponse
+	return invokeMutating(RemotesSchema.Functions.ClubAction,op,arg,revision,nextRequestId())
+end
 return LaptopApi

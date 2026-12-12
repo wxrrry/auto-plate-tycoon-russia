@@ -1,7 +1,7 @@
 --!strict
 --[[
 	LaptopWindow: PNG + 9-slice stylized Garage Computer Window UI
-	("МЕНЮ НОМЕРОВ • ВЫБИВАНИЕ И УЛУЧШЕНИЕ РФ").
+	("ГАРАЖ   •   МОЯ КОЛЛЕКЦИЯ НОМЕРОВ").
 	Preserves MonitorScreen SurfaceGui (1120x630, LightInfluence = 0, Brightness = 1)
 	and centered 85% ScreenGui fallback so existing camera zoom mechanics work identically.
 ]]
@@ -70,7 +70,7 @@ local NAV_TABS: { { id: CanonicalTabId, title: string, sub: string, iconUrl: str
 	},
 	{
 		id = "Upgrade",
-		title = "УЛУЧШЕНИЕ",
+		title = "УЛУЧШЕНИЯ",
 		sub = "(UPGRADE)",
 		iconUrl = LaptopAssets.IMAGES.icon_wrench,
 	},

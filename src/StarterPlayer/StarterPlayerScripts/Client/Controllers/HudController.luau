@@ -137,6 +137,7 @@ local function refreshHud()
 	local autoSellActive = autoSellUnlocked and snapshot.automation.autoSellEnabled
 
 	HudView.render({
+		plates = snapshot.plates,
 		balance = snapshot.balance,
 		garageNumber = garageNumber,
 		hasOwnedGarage = hasOwnedGarage,

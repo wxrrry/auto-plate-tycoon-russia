@@ -122,9 +122,12 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 	scroll.ZIndex = 6
 	scroll.Parent = listPanel
 
-	local listLayout = Instance.new("UIListLayout")
+	local art=require(script.Parent.Parent.Parent:WaitForChild("ReferenceArt") :: ModuleScript)
+	local listLayout = Instance.new("UIGridLayout")
 	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	listLayout.Padding = UDim.new(0, 8)
+	listLayout.CellSize=UDim2.fromOffset(216,189)
+	listLayout.CellPadding=UDim2.fromOffset(8,8)
+	listLayout.FillDirectionMaxCells=3
 	listLayout.Parent = scroll
 
 	table.clear(rowHandles)
@@ -141,23 +144,29 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 		card.ZIndex = 7
 		LaptopAssets.applySlice(card, "status_pill_9s", 0.75)
 		card.Parent = scroll
+		local illustration=({14,21,11,16,12,22,9,10,15})[idx]
+		local pic=art(card,illustration,5,28,206,64,8)
+		if pic then pic.ScaleType=Enum.ScaleType.Crop end
+		Theme.addCorner(card,Theme.Radii.Medium)
+		Theme.addStroke(card,Theme.Colors.BorderLight,1,.12)
 
 		local titleLbl = Instance.new("TextLabel")
 		titleLbl.BackgroundTransparency = 1
-		titleLbl.Position = UDim2.fromOffset(14, 8)
-		titleLbl.Size = UDim2.fromOffset(310, 20)
+		titleLbl.Position = UDim2.fromOffset(6,4)
+		titleLbl.Size = UDim2.fromOffset(204,21)
+		titleLbl.TextScaled=true
 		titleLbl.Font = Enum.Font.GothamBlack
 		titleLbl.Text = def.title
 		titleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 		titleLbl.TextSize = 14
-		titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+		titleLbl.TextXAlignment = Enum.TextXAlignment.Center
 		titleLbl.ZIndex = 8
 		titleLbl.Parent = card
 
 		local lvlLbl = Instance.new("TextLabel")
 		lvlLbl.BackgroundTransparency = 1
-		lvlLbl.Position = UDim2.fromOffset(330, 8)
-		lvlLbl.Size = UDim2.fromOffset(120, 20)
+		lvlLbl.Position = UDim2.fromOffset(9,115)
+		lvlLbl.Size = UDim2.fromOffset(200,20)
 		lvlLbl.Font = Enum.Font.GothamBold
 		lvlLbl.Text = `Ур. {def.minLevel}/{def.maxLevel}`
 		lvlLbl.TextColor3 = COLOR_GOLD
@@ -168,8 +177,9 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 
 		local effectLbl = Instance.new("TextLabel")
 		effectLbl.BackgroundTransparency = 1
-		effectLbl.Position = UDim2.fromOffset(14, 30)
-		effectLbl.Size = UDim2.new(1, -220, 0, 34)
+		effectLbl.Position = UDim2.fromOffset(8,92)
+		effectLbl.Size = UDim2.fromOffset(200,24)
+		effectLbl.TextScaled=true
 		effectLbl.Font = Enum.Font.GothamMedium
 		effectLbl.Text = def.description
 		effectLbl.TextColor3 = Color3.fromRGB(186, 200, 218)
@@ -183,8 +193,8 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 		local buyBtn = Instance.new("ImageButton")
 		buyBtn.Name = "BuyButton"
 		buyBtn.AnchorPoint = Vector2.new(1, 0.5)
-		buyBtn.Position = UDim2.new(1, -12, 0.5, 0)
-		buyBtn.Size = UDim2.fromOffset(176, 48)
+		buyBtn.Position = UDim2.fromOffset(209,161)
+		buyBtn.Size = UDim2.fromOffset(202,44)
 		buyBtn.AutoButtonColor = false
 		buyBtn.ZIndex = 8
 		LaptopAssets.applySlice(buyBtn, "btn_green_9s", 0.58)
@@ -429,7 +439,26 @@ function UpgradePage.render(
 	for _, handle in rowHandles do
 		local info = UpgradeConfig.getStatusForProfile(snapshot :: any, handle.id)
 		if info then
-			handle.levelLabel.Text = `Ур. {info.currentLevel}/{info.maxLevel}`
+			handle.levelLabel.Text = `УР. {info.currentLevel}/{info.maxLevel}`
+			local track=handle.levelLabel:FindFirstChild("Track") :: Frame?
+			if not track then
+				track=Instance.new("Frame")
+				track.Name="Track"
+				track.Position=UDim2.fromOffset(82,6)
+				track.Size=UDim2.fromOffset(113,8)
+				track.BackgroundColor3=Theme.Colors.Background
+				track.ZIndex=9
+				Theme.addCorner(track,Theme.Radii.Pill)
+				track.Parent=handle.levelLabel
+				local fill=Instance.new("Frame")
+				fill.Name="Fill"
+				fill.BackgroundColor3=Color3.fromRGB(90,220,117)
+				fill.ZIndex=10
+				Theme.addCorner(fill,Theme.Radii.Pill)
+				fill.Parent=track
+			end
+			local progress=track:FindFirstChild("Fill") :: Frame
+			progress.Size=UDim2.fromScale(info.currentLevel/math.max(info.maxLevel,1),1)
 			local nextLine = if info.nextEffectText then ` -> След: {info.nextEffectText}` else ""
 			handle.effectLabel.Text = `{info.currentEffectText}{nextLine}`
 
@@ -448,7 +477,7 @@ function UpgradePage.render(
 				LaptopAssets.setShadowedText(
 					handle.buyBtnLabel,
 					handle.buyBtnShadow,
-					Theme.formatCurrency(info.nextCost),
+					"УЛУЧШИТЬ   "..Theme.formatCurrency(info.nextCost),
 					if canAfford then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(248, 113, 113)
 				)
 			end

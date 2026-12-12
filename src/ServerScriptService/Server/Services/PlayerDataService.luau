@@ -443,6 +443,49 @@ function PlayerDataService.updateProfile(
 end
 
 --- Requests an immediate ProfileStore save for critical transactions.
+function PlayerDataService.swapOffers(a:Player,b:Player,first:any,second:any):boolean
+	local pa,pb=profiles[a],profiles[b]
+	if a==b or not pa or not pb or not pa:IsActive() or not pb:IsActive() then return false end
+	if activeMutations[a.UserId] or activeMutations[b.UserId] then return false end
+	local left:PlayerProfile=ProfileSchema.deepClone(pa.Data)
+	local right:PlayerProfile=ProfileSchema.deepClone(pb.Data)
+	local function withdraw(profile:PlayerProfile,offer:any):{GameTypes.PlateRecord}?
+		if profile.balance<offer.cash then return nil end
+		local items:{GameTypes.PlateRecord}={}
+		for _,p in offer.items do
+			for i,v in profile.plates do
+				if v.id==p.id and not v.locked and not v.placement and v.letters==p.letters and v.digits==p.digits and v.region==p.region and v.rarity==p.rarity then
+					table.insert(items,table.remove(profile.plates,i))
+					break
+				end
+			end
+		end
+		if #items~=#offer.items then return nil end
+		profile.balance-=offer.cash
+		return items
+	end
+	local x,y=withdraw(left,first),withdraw(right,second)
+	if not x or not y then return false end
+	local function deposit(profile:PlayerProfile,items:{GameTypes.PlateRecord},amount:number):boolean
+		if #profile.plates+#items>ProfileConfig.MAX_COLLECTION_SIZE or profile.balance+amount>EconomyConfig.MAX_BALANCE then return false end
+		for _,p in items do
+			p.id=`p_{profile.nextPlateSeq}`
+			profile.nextPlateSeq+=1
+			table.insert(profile.plates,p)
+		end
+		profile.balance+=amount
+		return true
+	end
+	if not deposit(left,y,second.cash) or not deposit(right,x,first.cash) then return false end
+	-- Both copies are checked before either session changes. No yields until commit.
+	pa.Data,pb.Data=left,right
+	emitChanged(a,left)
+	emitChanged(b,right)
+	scheduleDebouncedSave(a)
+	scheduleDebouncedSave(b)
+	return true
+end
+
 function PlayerDataService.forceSave(player: Player): boolean
 	local profile = profiles[player]
 	if not profile or not profile:IsActive() then

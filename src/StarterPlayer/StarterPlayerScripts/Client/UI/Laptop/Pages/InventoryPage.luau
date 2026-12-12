@@ -30,6 +30,7 @@ type PlateRecord = GameTypes.PlateRecord
 type SlotKind = GameTypes.SlotKind
 
 export type InventoryCallbacks = {
+	onTrade: () -> (),
 	onPlacePlate: (plateId: string, slotKind: SlotKind) -> (),
 	onRemovePlate: (plateId: string) -> (),
 	onSellPlate: (plateId: string) -> (),
@@ -51,6 +52,10 @@ local mounted = false
 local callbacks: InventoryCallbacks? = nil
 local cachedBusy = false
 local cachedNearComputer = true
+local inspection: Frame? = nil
+local selectedId: string? = nil
+local query = ""
+local byNewest = false
 local activeFilter: FilterMode = "All"
 local lastSnapshot: ProfileSnapshot? = nil
 local lastRenderFingerprint = ""
@@ -60,11 +65,11 @@ local emptyLabel: TextLabel? = nil
 local gridScroll: ScrollingFrame? = nil
 local filterButtons: { [FilterMode]: ImageButton } = {}
 
-local function createMiniPlate(plate: PlateRecord): Frame
+local function createMiniPlate(plate: PlateRecord, large: boolean?): Frame
 	local rColor = Theme.getRarityColor(plate.rarity)
 	local handle = GostPlateWidget.create({
-		width = 148,
-		height = 46,
+		width = if large then 268 else 148,
+		height = if large then 82 else 46,
 		letters = plate.letters,
 		digits = plate.digits,
 		region = plate.region,
@@ -155,6 +160,19 @@ local function buildFingerprint(snapshot: ProfileSnapshot): string
 	return table.concat(parts, "|")
 end
 
+local function utf8First(value:string):string
+	return value:sub(1,(utf8.offset(value,2) or (#value+1))-1)
+end
+local searchField: TextBox? = nil
+function InventoryPage.focusPlate(id:string)
+	selectedId=id
+	activeFilter="All"
+	query=""
+	if searchField then searchField.Text="" end
+	updateFilterButtonStyles()
+	lastRenderFingerprint=""
+end
+
 local function rebuildGrid(snapshot: ProfileSnapshot)
 	if not gridScroll then
 		return
@@ -165,10 +183,16 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 		end
 	end
 
+	local side=inspection
+	if not side then return end
+	side:ClearAllChildren()
+	Theme.addCorner(side,Theme.Radii.Medium)
+	Theme.addStroke(side,Theme.Colors.BorderLight,1,.1)
 	local filtered: { PlateRecord } = {}
 	if snapshot.plates then
 		for _, p in snapshot.plates do
-			if matchesFilter(p) then
+			local key=string.upper(utf8First(p.letters)..p.digits..p.letters:sub(utf8First(p.letters):len()+1)..p.region):gsub("%s","")
+			if matchesFilter(p) and (query=="" or key:find(query,1,true) or p.digits:find(query,1,true) or p.letters:find(query,1,true)) then
 				table.insert(filtered, p)
 			end
 		end
@@ -177,7 +201,7 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 	table.sort(filtered, function(a: PlateRecord, b: PlateRecord): boolean
 		local ra = EconomyConfig.RARITY_RANK[a.rarity] or 1
 		local rb = EconomyConfig.RARITY_RANK[b.rarity] or 1
-		if ra ~= rb then
+		if not byNewest and ra ~= rb then
 			return ra > rb
 		end
 		return (a.rolledAt or 0) > (b.rolledAt or 0)
@@ -188,8 +212,15 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 	end
 
 	local autoSellLvl = if snapshot.upgrades then snapshot.upgrades.autoSell else 0
+	local chosen=filtered[1]
+	for _,item in filtered do if item.id==selectedId then chosen=item break end end
 	for idx, plate in filtered do
-		local card = Instance.new("ImageLabel")
+		local card = Instance.new("ImageButton")
+		card.AutoButtonColor=true
+		card.Activated:Connect(function()
+			selectedId=plate.id
+			if lastSnapshot then rebuildGrid(lastSnapshot) end
+		end)
 		card.Name = `PlateCard_{plate.id}`
 		card.LayoutOrder = idx
 		card.ZIndex = 7
@@ -197,16 +228,19 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 		card.Parent = gridScroll
 
 		local mini = createMiniPlate(plate)
-		mini.Position = UDim2.fromOffset(14, 7)
+		mini.Position = UDim2.fromOffset(10, 28)
 		mini.Parent = card
 
 		local raritySpec = EconomyConfig.RARITIES[plate.rarity]
 		local rarityName = if raritySpec then raritySpec.displayName else plate.rarity
 		local rColor = Theme.getReadableRarityTextColor(plate.rarity, Color3.fromRGB(18, 26, 40))
 
+		Theme.addCorner(card,Theme.Radii.Medium)
+		Theme.addStroke(card,if plate==chosen then Theme.Colors.AccentAmber else rColor,if plate==chosen then 2.5 else 1.25,0)
+		card.ImageColor3=Color3.new(1,1,1):Lerp(rColor,.24)
 		local rLbl = Instance.new("TextLabel")
 		rLbl.BackgroundTransparency = 1
-		rLbl.Position = UDim2.fromOffset(166, 8)
+		rLbl.Position = UDim2.fromOffset(8, 84)
 		rLbl.Size = UDim2.fromOffset(152, 16)
 		rLbl.Font = Enum.Font.GothamBlack
 		rLbl.Text = rarityName
@@ -229,7 +263,7 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 
 		local pLbl = Instance.new("TextLabel")
 		pLbl.BackgroundTransparency = 1
-		pLbl.Position = UDim2.fromOffset(166, 26)
+		pLbl.Position = UDim2.fromOffset(8, 5)
 		pLbl.Size = UDim2.fromOffset(152, 16)
 		pLbl.Font = Enum.Font.GothamBold
 		pLbl.Text = Theme.formatCurrency(sellPrice)
@@ -252,24 +286,50 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 
 		local sLbl = Instance.new("TextLabel")
 		sLbl.BackgroundTransparency = 1
-		sLbl.Position = UDim2.fromOffset(12, 56)
+		sLbl.Position = UDim2.fromOffset(7, 5)
 		sLbl.Size = UDim2.new(1, -24, 0, 16)
 		sLbl.Font = Enum.Font.GothamMedium
 		sLbl.Text = table.concat(statusParts, "  •  ")
 		sLbl.TextColor3 = if plate.locked then Color3.fromRGB(251, 191, 36) else Color3.fromRGB(168, 184, 206)
 		sLbl.TextSize = 11
-		sLbl.TextXAlignment = Enum.TextXAlignment.Left
+		sLbl.TextXAlignment = Enum.TextXAlignment.Right
+		sLbl.Text=if plate.locked then "ЗАМОК" elseif plate.placement then "В ГАРАЖЕ" else ""
+		rLbl.TextXAlignment=Enum.TextXAlignment.Center
 		sLbl.ZIndex = 8
 		sLbl.Parent = card
 
-		-- Action buttons row (Y=74..108)
+		if plate~=chosen then continue end
+		local function caption(y:number,txt:string,col:Color3,size:number)
+			local t=Instance.new("TextLabel")
+			t.BackgroundTransparency=1
+			t.Text=txt t.TextColor3=col t.TextSize=size t.Font=Theme.Fonts.Bold
+			t.Position=UDim2.fromOffset(5,y) t.Size=UDim2.fromOffset(320,26) t.ZIndex=8
+			t.Parent=side
+		end
+		caption(8,"ИНСПЕКЦИЯ И ДЕЙСТВИЯ",Theme.Colors.TextPrimary,16)
+		local big=createMiniPlate(plate,true)
+		big.Position=UDim2.fromOffset(31,53)
+		big.Parent=side
+		caption(147,rarityName,rColor,18)
+		caption(177,table.concat(statusParts,"  /  "),Theme.Colors.TextSecondary,14)
+		createCardActionButton(side,"ОБМЕН","btn_blue_9s",UDim2.fromOffset(189,202),UDim2.fromOffset(128,44),false,function() if callbacks then callbacks.onTrade() end end)
+		local price=pLbl:Clone()
+		price.Position=UDim2.fromOffset(10,203) price.Size=UDim2.fromOffset(174,42)
+		price.TextScaled=true price.TextXAlignment=Enum.TextXAlignment.Center price.Parent=side
+		local slot=0
+		local function action(_parent:Instance,txt:string,style:string,_pos:UDim2,_size:UDim2,disabled:boolean,cb:()->())
+			local x=12+158*(slot%2)
+			local y=254+56*math.floor(slot/2)
+			slot+=1
+			createCardActionButton(side,txt,style,UDim2.fromOffset(x,y),UDim2.fromOffset(148,46),disabled,cb)
+		end
 		local placementKind = if plate.placement then plate.placement.kind else nil
 		local isOnRack = (placementKind == "Rack")
 		local isLocked = plate.locked == true
 		local canOperate = cachedNearComputer and not cachedBusy
 
 		if placementKind == nil then
-			createCardActionButton(
+			action(
 				card,
 				"Стеллаж",
 				"btn_blue_9s",
@@ -282,7 +342,7 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 					end
 				end
 			)
-			createCardActionButton(
+			action(
 				card,
 				"Стена",
 				"btn_gold_9s",
@@ -296,7 +356,7 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 				end
 			)
 		elseif placementKind == "Rack" then
-			createCardActionButton(
+			action(
 				card,
 				"На стену",
 				"btn_gold_9s",
@@ -309,7 +369,7 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 					end
 				end
 			)
-			createCardActionButton(
+			action(
 				card,
 				"Снять",
 				"btn_blue_9s",
@@ -323,7 +383,7 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 				end
 			)
 		else
-			createCardActionButton(
+			action(
 				card,
 				"Стеллаж",
 				"btn_blue_9s",
@@ -336,7 +396,7 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 					end
 				end
 			)
-			createCardActionButton(
+			action(
 				card,
 				"Снять",
 				"btn_blue_9s",
@@ -351,7 +411,7 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 			)
 		end
 
-		createCardActionButton(
+		action(
 			card,
 			if isLocked then "Откр." else "Замок",
 			if isLocked then "tab_active_9s" else "tab_inactive_9s",
@@ -366,7 +426,7 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 		)
 
 		local canSell = canOperate and isOnRack and not isLocked
-		createCardActionButton(
+		action(
 			card,
 			if isLocked then "Зам." elseif not isOnRack then "В стел." else "Продать",
 			if canSell then "btn_green_9s" else "tab_inactive_9s",
@@ -426,7 +486,7 @@ function InventoryPage.mount(parentFrame: ScrollingFrame, cb: InventoryCallbacks
 		fBtn.Name = `Filter_{spec.id}`
 		fBtn.AnchorPoint = Vector2.new(0, 0.5)
 		fBtn.Position = UDim2.new(0, fx, 0.5, 0)
-		fBtn.Size = UDim2.fromOffset(116, 36)
+		fBtn.Size = UDim2.fromOffset(116, 42)
 		fBtn.AutoButtonColor = false
 		fBtn.ZIndex = 6
 		fBtn.Parent = topBar
@@ -470,8 +530,36 @@ function InventoryPage.mount(parentFrame: ScrollingFrame, cb: InventoryCallbacks
 	scroll.Name = "InventoryScroll"
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
-	scroll.Position = UDim2.fromOffset(14, 14)
-	scroll.Size = UDim2.new(1, -28, 1, -28)
+	scroll.Position = UDim2.fromOffset(12, 57)
+	scroll.Size = UDim2.fromOffset(697,336)
+	local pane=Instance.new("Frame")
+	pane.BackgroundColor3=Theme.Colors.SurfaceMuted
+	pane.Position=UDim2.fromOffset(716,11)
+	pane.Size=UDim2.fromOffset(330,382)
+	pane.ZIndex=6 pane.Parent=bodyPanel
+	inspection=pane
+	local search=Instance.new("TextBox")
+	searchField=search
+	search.ClearTextOnFocus=false search.Text=""
+	search.PlaceholderText="Поиск по номеру или региону"
+	search.Font=Theme.Fonts.SemiBold search.TextSize=15
+	search.TextColor3=Theme.Colors.TextPrimary search.PlaceholderColor3=Theme.Colors.TextSecondary
+	search.BackgroundColor3=Theme.Colors.SurfaceMuted
+	search.Position=UDim2.fromOffset(12,7) search.Size=UDim2.fromOffset(444,42)
+	search.ZIndex=7 search.Parent=bodyPanel
+	Theme.addCorner(search,Theme.Radii.Medium)
+	search:GetPropertyChangedSignal("Text"):Connect(function()
+		query=search.Text:upper():gsub("%s","")
+		for lower,upper in {["а"]="А",["в"]="В",["е"]="Е",["к"]="К",["м"]="М",["н"]="Н",["о"]="О",["р"]="Р",["с"]="С",["т"]="Т",["у"]="У",["х"]="Х"} do query=query:gsub(lower,upper) end
+		scroll.CanvasPosition=Vector2.zero
+		if lastSnapshot then rebuildGrid(lastSnapshot) end
+	end)
+	local sortBtn:ImageButton
+	sortBtn=createCardActionButton(bodyPanel,"Сначала редкие","tab_inactive_9s",UDim2.fromOffset(465,7),UDim2.fromOffset(235,42),false,function()
+		byNewest=not byNewest
+		for _,c in sortBtn:GetDescendants() do if c:IsA("TextLabel") then c.Text=if byNewest then "Сначала новые" else "Сначала редкие" end end
+		if lastSnapshot then rebuildGrid(lastSnapshot) end
+	end)
 	scroll.CanvasSize = UDim2.fromOffset(0, 0)
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.ScrollBarThickness = 6
@@ -481,14 +569,16 @@ function InventoryPage.mount(parentFrame: ScrollingFrame, cb: InventoryCallbacks
 	gridScroll = scroll
 
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromOffset(330, 116)
-	grid.CellPadding = UDim2.fromOffset(10, 10)
+	grid.CellSize = UDim2.fromOffset(166, 105)
+	grid.CellPadding = UDim2.fromOffset(7, 9)
+	grid.FillDirectionMaxCells=4
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = scroll
 
 	local emp = Instance.new("TextLabel")
 	emp.BackgroundTransparency = 1
-	emp.Size = UDim2.fromScale(1, 1)
+	emp.Position=UDim2.fromOffset(10,60)
+	emp.Size=UDim2.fromOffset(680,310)
 	emp.Font = Enum.Font.GothamBold
 	emp.Text = "Номера не найдены. Нажмите [КРУТИТЬ 1X] на вкладке «ВЫБИВАНИЕ»!"
 	emp.TextColor3 = Color3.fromRGB(168, 184, 206)

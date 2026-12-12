@@ -693,6 +693,10 @@ local function mountPages()
 
 	local inventoryScroll = LaptopWindow.registerPage("Inventory", InventoryPage.render)
 	InventoryPage.mount(inventoryScroll, {
+		onTrade=function()
+			LaptopController.close()
+			require(ControllersFolder:WaitForChild("ClubController") :: ModuleScript).show("Trade")
+		end,
 		onPlacePlate = function(plateId: string, slotKind: SlotKind)
 			runExclusiveAction(function()
 				local snap = StateController.getSnapshot()
@@ -795,14 +799,33 @@ function LaptopController.init()
 
 	mountPages()
 
+	local club=require(ControllersFolder:WaitForChild("ClubController") :: ModuleScript)
 	HudView.setOnQuickAction(function(actionId: string)
+		if actionId:sub(1,6)=="Plate:" then
+			InventoryPage.focusPlate(actionId:sub(7))
+			LaptopController.openToPage("Inventory")
+			return
+		elseif actionId=="Leaderboard" or actionId=="Quests" or actionId=="Settings" or actionId=="Trade" then
+			club.show(actionId)
+			return
+		elseif actionId=="Shop" then
+			require(ControllersFolder:WaitForChild("ShopController") :: ModuleScript).open()
+			return
+		elseif actionId=="Garage" then
+			local res=LaptopApi.teleportToGarage()
+			if res.ok then
+				ProximityController.refresh()
+				LaptopController.openToPage("Inventory")
+			else NotificationController.notifyErrorCode(res.error or "OperationFailed") end
+			return
+		end
 		if actionId == "Roll" or actionId == "Upgrade" or actionId == "Inventory" then
 			LaptopController.openToPage(actionId :: LaptopWindow.PageId)
 		elseif actionId == "Upgrades" then
 			LaptopController.openToPage("Upgrade")
 		elseif actionId == "Collection" or actionId == "Vault" then
 			LaptopController.openToPage("Inventory")
-		elseif actionId == "Perks" or actionId == "Leaderboard" or actionId == "Stats" then
+		elseif actionId == "Perks" or actionId == "Stats" then
 			LaptopController.openToPage("Roll")
 		end
 	end)

@@ -49,7 +49,7 @@ local COLLECTION_RARITY_WEIGHTS: { [string]: number } = {
 }
 
 local LEVEL_PACK_MULTIPLIER = 1_000_000
-local TOP_LIMIT = 25
+local TOP_LIMIT = 100
 local SYNC_INTERVAL_SECONDS = 60
 
 local LeaderboardService = {}

@@ -241,6 +241,10 @@ local function playNextMusicTrack()
 end
 
 --- Toggles background music mute state smoothly.
+function AudioController.isMusicEnabled():boolean
+	return not musicMuted
+end
+
 function AudioController.toggleMusic()
 	musicMuted = not musicMuted
 	if currentMusicSound then

@@ -33,6 +33,7 @@ export type LastDropEntry = {
 }
 
 export type HudRenderModel = {
+	plates: {GameTypes.PlateRecord},
 	balance: number,
 	garageNumber: string?,
 	hasOwnedGarage: boolean,
@@ -79,10 +80,13 @@ type TileHandles = {
 	label: TextLabel,
 }
 
+local art = require(script.Parent.Parent:WaitForChild("ReferenceArt") :: ModuleScript)
 local HudView = {}
 
 local screenGui: ScreenGui? = nil
 local laptopOpenState = false
+local quick:any=nil
+local wide=false
 local teleportBtnHandle: UiWidgets.ButtonHandle? = nil
 local leftTileDock: Frame? = nil
 local leftTileGrid: UIGridLayout? = nil
@@ -220,47 +224,37 @@ end
 local function updateResponsiveLayout(vp: Vector2)
 	local isMobileLayout = UserInputService.TouchEnabled or vp.Y < 540 or vp.X < 760
 
+	wide=vp.X>=990 and vp.Y>=540
+	if quick then
+		quick.frame.Visible=wide and not laptopOpenState
+		quick.scale.Scale=math.min(1.3,vp.X/1280)
+		local tools=screenGui and screenGui:FindFirstChild("PlayerTools")
+		if tools and tools:IsA("Frame") then
+			local factor=tools:FindFirstChildOfClass("UIScale")
+			if factor then factor.Scale=if wide then quick.scale.Scale else .84 end
+			tools.Position=if wide then UDim2.new(.5,625*quick.scale.Scale,1,-3*quick.scale.Scale) else UDim2.new(1,-9,0,6)
+		end
+	end
+	if bottomCenterStack then bottomCenterStack.Visible=not wide and not laptopOpenState end
 	if teleportBtnHandle then
 		local btn = teleportBtnHandle.button
 		btn.Position = if isMobileLayout then UDim2.fromOffset(10, 4) else UDim2.fromOffset(14, 10)
 	end
 
 	if leftTileDock and leftTileGrid and leftTileScale then
-		leftTileScale.Scale = 1
-		if isMobileLayout then
-			leftTileDock.AnchorPoint = Vector2.new(0, 0)
-			leftTileDock.Position = UDim2.fromOffset(10, 52)
-			leftTileDock.Size = UDim2.fromOffset(146, 0)
-			leftTileGrid.CellSize = UDim2.fromOffset(70, 54)
-			leftTileGrid.CellPadding = UDim2.fromOffset(6, 4)
-			for _, handle in tileHandles do
-				handle.iconSlot.Size = UDim2.fromOffset(20, 20)
-				handle.iconSlot.Position = UDim2.new(0.5, 0, 0, 5)
-				handle.label.Position = UDim2.new(0, 3, 1, -17)
-				handle.label.Size = UDim2.new(1, -6, 0, 14)
-				handle.label.TextSize = 10
-			end
-		else
-			leftTileDock.AnchorPoint = Vector2.new(0, 0.5)
-			leftTileDock.Position = UDim2.new(0, 16, 0.5, 0)
-			leftTileDock.Size = UDim2.fromOffset(192, 0)
-			leftTileGrid.CellSize = UDim2.fromOffset(92, 92)
-			leftTileGrid.CellPadding = UDim2.fromOffset(8, 8)
-			for _, handle in tileHandles do
-				handle.iconSlot.Size = UDim2.fromOffset(32, 32)
-				handle.iconSlot.Position = UDim2.new(0.5, 0, 0, 14)
-				handle.label.Position = UDim2.new(0, 4, 1, -24)
-				handle.label.Size = UDim2.new(1, -8, 0, 18)
-				handle.label.TextSize = 11
-			end
-		end
+		leftTileScale.Scale = math.clamp(math.min((vp.Y-155)/312,vp.X/720),.56,1.0)
+		leftTileDock.AnchorPoint = Vector2.new(0,.5)
+		leftTileDock.Position = UDim2.new(0,13,if vp.X<630 then .33 else .48,0)
+		leftTileDock.Size = UDim2.fromOffset(150,310)
+		leftTileGrid.CellSize = UDim2.fromOffset(70,70)
+		leftTileGrid.CellPadding = UDim2.fromOffset(9,10)
 	end
 
 	if bottomCenterStack and bottomScale then
 		if isMobileLayout then
 			if vp.X < 630 then
 				bottomScale.Scale = math.clamp((vp.X - 24) / DOCK_WIDTH, 0.72, 0.94)
-				bottomCenterStack.Position = UDim2.new(0.5, 0, 1, -152)
+				bottomCenterStack.Position = UDim2.new(0.5, 0, 1, -8)
 			else
 				bottomScale.Scale = math.clamp((vp.X - 316) / DOCK_WIDTH, 0.68, 0.86)
 				bottomCenterStack.Position = UDim2.new(0.5, 0, 1, -8)
@@ -275,12 +269,9 @@ local function updateResponsiveLayout(vp: Vector2)
 	end
 end
 
-local TILE_THEME_COLORS: { [string]: Color3 } = {
-	Roll = Theme.Colors.Success,
-	Collection = Theme.Colors.Primary,
-	Upgrades = Theme.Colors.AccentAmber,
-	Stats = Color3.fromRGB(162, 92, 246),
-	Profile = Color3.fromRGB(168, 36, 56),
+local TILE_THEME_COLORS: {[string]:Color3} = {
+ Roll=Color3.fromHex("ffda63"), Upgrades=Color3.fromHex("89939e"), Garage=Color3.fromHex("85919e"),
+ Collection=Color3.fromHex("93999e"), Leaderboard=Color3.fromHex("ffd556"), Shop=Color3.fromHex("83df97"), Quests=Color3.fromHex("c488fc"),
 }
 
 local function createNavTile(
@@ -304,36 +295,20 @@ local function createNavTile(
 	visualBody.AnchorPoint = Vector2.new(0.5, 0.5)
 	visualBody.Position = UDim2.fromScale(0.5, 0.5)
 	visualBody.Size = UDim2.fromScale(1, 1)
-	visualBody.BackgroundColor3 = Theme.darkenColor(tileAccent, 0.65)
-	visualBody.BorderSizePixel = 0
-	visualBody.ClipsDescendants = true
-	visualBody.Parent = btn
-
-	Theme.addCorner(visualBody, Theme.Radii.Large)
-	local stroke = Theme.addStroke(visualBody, tileAccent, 2, 0.08)
-
-	local bottomLip = Instance.new("Frame")
-	bottomLip.Name = "BottomLip"
-	bottomLip.AnchorPoint = Vector2.new(0, 1)
-	bottomLip.Position = UDim2.fromScale(0, 1)
-	bottomLip.Size = UDim2.new(1, 0, 0, 8)
-	bottomLip.BackgroundColor3 = Theme.darkenColor(tileAccent, 0.45)
-	bottomLip.BorderSizePixel = 0
-	bottomLip.ZIndex = 1
-	bottomLip.Parent = visualBody
-
-	local gloss = Instance.new("Frame")
-	gloss.Name = "GlossShine"
-	gloss.AnchorPoint = Vector2.new(0.5, 0)
-	gloss.Position = UDim2.new(0.5, 0, 0, 3)
-	gloss.Size = UDim2.new(1, -14, 0.3, 0)
-	gloss.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	gloss.BackgroundTransparency = 0.88
-	gloss.BorderSizePixel = 0
-	gloss.ZIndex = 1
-	Theme.addCorner(gloss, Theme.Radii.Large)
-	gloss.Parent = visualBody
-
+	visualBody.BackgroundColor3 = Color3.fromHex(({"59421e","292e37","292e37","292e37","503e20","203c2e","372847"})[layoutOrder])
+	visualBody.BorderSizePixel=0
+	visualBody.Parent=btn
+	Theme.addCorner(visualBody,Theme.Radii.Medium)
+	local stroke=Theme.addStroke(visualBody,tileAccent,2,.05)
+	if layoutOrder==1 or layoutOrder>=5 then
+		local shine=Instance.new("Frame")
+		shine.Size=UDim2.new(1,6,1,6)
+		shine.Position=UDim2.fromOffset(-3,-3)
+		shine.BackgroundTransparency=1
+		shine.Parent=visualBody
+		Theme.addCorner(shine,Theme.Radii.Large)
+		Theme.addStroke(shine,tileAccent,4,.86)
+	end
 	local scale = Instance.new("UIScale")
 	scale.Scale = 1
 	scale.Parent = visualBody
@@ -347,22 +322,30 @@ local function createNavTile(
 	iconSlot.ZIndex = 2
 	iconSlot.Parent = visualBody
 
-	local icon = UiIcons.create(iconKey, 56, nil)
-	icon.Size = UDim2.fromScale(1, 1)
-	icon.AnchorPoint = Vector2.new(0.5, 0.5)
-	icon.Position = UDim2.fromScale(0.5, 0.5)
-	icon.ZIndex = 2
-	icon.Parent = iconSlot
+	iconSlot.Position=UDim2.fromOffset(35,4)
+	iconSlot.Size=UDim2.fromOffset(62,49)
+	local offset=if layoutOrder==4 then 6 else 0
+	if not art(iconSlot,layoutOrder,0,offset,62,49-offset,2) then
+		local icon=UiIcons.create(iconKey,42,nil)
+		icon.AnchorPoint=Vector2.new(.5,.5)
+		icon.Position=UDim2.fromScale(.5,.5)
+		icon.Parent=iconSlot
+	end
+	if layoutOrder==1 then art(visualBody,8,49,-15,27,31,6) end
 
 	local label = Instance.new("TextLabel")
 	label.Name = "Label"
 	label.BackgroundTransparency = 1
-	label.Position = UDim2.new(0, 4, 1, -24)
-	label.Size = UDim2.new(1, -8, 0, 18)
+	label.Position = UDim2.fromOffset(1,51)
+	label.Size = UDim2.fromOffset(68,17)
 	label.Text = titleText
 	label.TextColor3 = Theme.Colors.TextPrimary
 	label.Font = Theme.Fonts.Bold
-	label.TextSize = 12
+	label.TextScaled=true
+	label.TextStrokeTransparency=.12
+	local cap=Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize=11
+	cap.Parent=label
 	label.TextTruncate = Enum.TextTruncate.AtEnd
 	label.ZIndex = 3
 	label.Parent = visualBody
@@ -890,11 +873,14 @@ end
 --- Hides side dock tiles and bottom HUD bar while the LaptopWindow is open.
 function HudView.setLaptopOpen(isOpen: boolean)
 	laptopOpenState = isOpen
+	local tools=screenGui and screenGui:FindFirstChild("PlayerTools")
+	if tools and tools:IsA("Frame") then tools.Visible=not isOpen end
 	if leftTileDock then
-		leftTileDock.Visible = not isOpen
+		leftTileDock.Visible = not isOpen and not leftTileDock:GetAttribute("Hidden")
 	end
 	if bottomCenterStack then
-		bottomCenterStack.Visible = not isOpen
+		bottomCenterStack.Visible = not isOpen and not wide
+		if quick then quick.frame.Visible=wide and not isOpen end
 	end
 end
 
@@ -946,7 +932,7 @@ function HudView.mount()
 	tileDock.AnchorPoint = Vector2.new(0, 0.5)
 	tileDock.Position = UDim2.new(0, 16, 0.5, 0)
 	tileDock.Size = UDim2.fromOffset(172, 0)
-	tileDock.AutomaticSize = Enum.AutomaticSize.Y
+	tileDock.AutomaticSize = Enum.AutomaticSize.None
 	tileDock.Parent = gui
 
 	local tScale = Instance.new("UIScale")
@@ -963,16 +949,16 @@ function HudView.mount()
 
 	table.clear(tileHandles)
 
-	local rollTile, _ = createNavTile("Roll", "Крутка", "icon_roll_press", 1)
+	local rollTile, _ = createNavTile("Roll", "ВЫБИТЬ", "icon_roll_press", 1)
 	rollTile.Parent = tileDock
 
-	local colTile, colBody = createNavTile("Collection", "Гараж", "icon_garage_box", 2)
+	local colTile, colBody = createNavTile("Collection", "ИНВЕНТАРЬ", "icon_garage_box", 4)
 	colTile.Parent = tileDock
 
 	local colBadge = Instance.new("Frame")
 	colBadge.Name = "CountBadge"
 	colBadge.AnchorPoint = Vector2.new(1, 0)
-	colBadge.Position = UDim2.new(1, -5, 0, 5)
+	colBadge.Position = UDim2.new(1, 6, 0, -6)
 	colBadge.AutomaticSize = Enum.AutomaticSize.X
 	colBadge.Size = UDim2.fromOffset(0, 16)
 	colBadge.BackgroundColor3 = Theme.Colors.InfoBg
@@ -989,13 +975,13 @@ function HudView.mount()
 	colBadgeLbl.AutomaticSize = Enum.AutomaticSize.X
 	colBadgeLbl.Size = UDim2.fromScale(0, 1)
 	colBadgeLbl.Text = "0"
-	colBadgeLbl.TextColor3 = Theme.Colors.Info
+	colBadgeLbl.TextColor3 = Theme.Colors.TextPrimary
 	colBadgeLbl.Font = Theme.Fonts.Bold
 	colBadgeLbl.TextSize = 9
 	colBadgeLbl.ZIndex = 5
 	colBadgeLbl.Parent = colBadge
 
-	local upgTile, upgBody = createNavTile("Upgrades", "Улучшения", "icon_upgrade_wrench", 3)
+	local upgTile, upgBody = createNavTile("Upgrades", "ТЮНИНГ", "icon_upgrade_wrench", 2)
 	upgTile.Parent = tileDock
 
 	local upgDot = Instance.new("Frame")
@@ -1011,13 +997,41 @@ function HudView.mount()
 	Theme.addStroke(upgDot, Theme.Colors.Background, 1.5, 0)
 	upgDot.Parent = upgBody
 
-	local statTile, _ = createNavTile("Stats", "Инфо", "icon_stats_chart", 4)
-	statTile.Parent = tileDock
-
-	local profileTile, _ = createNavTile("Profile", "Профиль", "icon_passport", 5)
-	profileTile.Parent = tileDock
+	local garageTile=createNavTile("Garage","ГАРАЖ","icon_garage_box",3)
+	garageTile.Parent=tileDock
+	local rankTile=createNavTile("Leaderboard","ТОП-100","icon_stats_chart",5)
+	rankTile.Parent=tileDock
+	local marketTile=createNavTile("Shop","МАГАЗИН","icon_garage_box",6)
+	marketTile.Parent=tileDock
+	local questTile=createNavTile("Quests","КВЕСТЫ","icon_passport",7)
+	questTile.Parent=tileDock
+	local utility=Instance.new("Frame")
+	utility.Name="PlayerTools"
+	utility.AnchorPoint=Vector2.new(1,1)
+	utility.Position=UDim2.new(1,-12,1,-12)
+	utility.Size=UDim2.fromOffset(142,44)
+	utility.BackgroundTransparency=1
+	utility.Parent=gui
+	utility.ZIndex=7
+	Instance.new("UIScale").Parent=utility
+	for index,id in {"Profile","Settings"} do
+		local handle=UiWidgets.createButton({name=id,text=if index==1 then "Профиль" else "",size=UDim2.fromOffset(if index==1 then 92 else 44,44),bgColor=Theme.Colors.Surface,textColor=Theme.Colors.TextPrimary,borderColor=Theme.Colors.BorderLight,textSize=14})
+		handle.button.Position=UDim2.fromOffset((index-1)*98,0)
+		handle.button.Parent=utility
+		if index==2 and not art(handle.button,23,5,6,34,32,5) then handle.button.Text="Опции" end
+		handle.button.Activated:Connect(function()
+			if id=="Profile" and onProfileClicked then onProfileClicked()
+			elseif onTileClicked then onTileClicked(id) end
+		end)
+	end
 
 	-- 3. Bottom-Center Stack (LastDropWidget + AutomotiveHudDock)
+	local makeQuick=require(script.Parent:WaitForChild("QuickBar") :: ModuleScript)
+	quick=makeQuick(gui,function(id:string)
+		if onTileClicked then onTileClicked(id) end
+	end,function()
+		if onToggleAutoRoll then onToggleAutoRoll() end
+	end)
 	local bStack = Instance.new("Frame")
 	bStack.Name = "BottomCenterStack"
 	bStack.AnchorPoint = Vector2.new(0.5, 1)
@@ -1517,6 +1531,7 @@ function HudView.render(model: HudRenderModel)
 		HudView.mount()
 	end
 
+	if quick then quick.render(model) end
 	-- Top-left "В бокс" visibility
 	if teleportBtnHandle then
 		teleportBtnHandle.button.Visible = (not model.isNearComputer) and model.hasOwnedGarage
@@ -1524,7 +1539,7 @@ function HudView.render(model: HudRenderModel)
 
 	-- Left 2x2 tile badges
 	if collectionBadgeLabel and collectionBadgeFrame then
-		collectionBadgeLabel.Text = tostring(model.collectionCount)
+		collectionBadgeLabel.Text = `{model.collectionCount}/{model.maxCollection}`
 		collectionBadgeFrame.Visible = true
 	end
 	if upgradeDot then
