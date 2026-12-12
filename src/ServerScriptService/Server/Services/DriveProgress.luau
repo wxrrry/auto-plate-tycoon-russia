@@ -1,6 +1,7 @@
 --!strict
 local config=game:GetService("ReplicatedStorage").Shared.Config
 local V=require(config.Vehicles)
+local Workshop=require(config.Workshop)
 local P=require(config.ClubProgression)
 local Shop=require(config.DonationShop)
 local Progress={}
@@ -44,7 +45,7 @@ function Progress.clean(raw:any):any
  for car,id in obj(v.mounts) do
   if cars[car] and type(id)=="string" and #id<=48 then mounts[car]=id end
  end
- return {cars=cars,mounts=mounts,selected=if type(v.selected)=="string" and cars[v.selected] then v.selected else "",
+ return {workshop=Workshop.clean(v.workshop),cars=cars,mounts=mounts,selected=if type(v.selected)=="string" and cars[v.selected] then v.selected else "",
   parts=num(v.parts),stars=num(v.stars),tokens=num(v.tokens),passes=passes,paintOwned=v.paintOwned==true,
   boostUntil=num(v.boostUntil),dailyUntil=num(v.dailyUntil),day=num(v.day),roll=num(v.roll),sell=num(v.sell),
   rollClaim=v.rollClaim==true,sellClaim=v.sellClaim==true,season=num(v.season),seasonRolls=num(v.seasonRolls),

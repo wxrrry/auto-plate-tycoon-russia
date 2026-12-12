@@ -61,6 +61,7 @@ local function garage(c:any,car:V.Car,build:V.Build?,preview:V.Build):number
  local vw=if small then w else w-sw-L.Margin
  local vh=if small then math.clamp(math.floor(vw*.58),182,280) else 362
  stage(p,0,0,vw,vh,car,preview)
+ button(p,8,vh-52,166,L.Touch,"Прокачать бокс",K.gold,"garage",function() c.nav("Workshop") end)
  if d.mounts[car.id] then
   for _,plate in c.s.plates do
    if plate.id==d.mounts[car.id] then

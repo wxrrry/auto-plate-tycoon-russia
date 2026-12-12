@@ -455,25 +455,28 @@ local function buildHighwayDirectionSigns(parent: Instance)
 end
 
 --- Spawns or updates the owner's personal 3D showcase car at their garage with their best 3D license plate.
+local Workshop = require(ServicesFolder.WorkshopService)
 local ShowCar=require(game:GetService("ReplicatedStorage").Shared.ShowCar)
 local Vehicles=require(game:GetService("ReplicatedStorage").Shared.Config.Vehicles)
 local function updateOwnerGarageCar(player: Player, garage: Model)
+	if garage:GetAttribute("OwnerUserId") ~= player.UserId then return end
 	local anchor = garage:FindFirstChild("OwnerCarAnchor")
 	if not (anchor and anchor:IsA("BasePart")) then
 		return
 	end
 
 	local snap = PlayerDataService.getProfileSnapshot(player)
-	local id=if snap then snap.drive.selected else ""
-	local build=if snap then snap.drive.cars[id] else nil
+	if not snap then return end
+	local height = Workshop.update(player, garage, snap, function() return ownerCarsByGarage[garage] end)
+	local lift = snap.drive.workshop.lift
+	local id=snap.drive.selected
+	local build=snap.drive.cars[id]
 	local bestPlate: PlateRecord?=nil
-	if snap then
-		for _,p in snap.plates do
-			if p.id==snap.carPlateId then bestPlate=p break end
-		end
+	for _,p in snap.plates do
+		if p.id==snap.carPlateId then bestPlate=p break end
 	end
 	player:SetAttribute("DisplayedPlateId",if bestPlate then bestPlate.id else "")
-	local plateKey=id..":"..tostring(if build then build.paint else 0)..":"..Vehicles.total(build)..":"..(if bestPlate then bestPlate.id..bestPlate.rarity..bestPlate.digits..bestPlate.region..bestPlate.letters else "")
+	local plateKey=tostring(lift)..":"..id..":"..tostring(if build then build.paint else 0)..":"..Vehicles.total(build)..":"..(if bestPlate then bestPlate.id..bestPlate.rarity..bestPlate.digits..bestPlate.region..bestPlate.letters else "")
 
 	if ownerCarsByGarage[garage] and lastCarPlateKeyByGarage[garage] == plateKey then
 		return
@@ -485,13 +488,16 @@ local function updateOwnerGarageCar(player: Player, garage: Model)
 	end
 	lastCarPlateKeyByGarage[garage] = plateKey
 
-	local rarity = if bestPlate then bestPlate.rarity else "Common"
 	if not build or not Vehicles.byId[id] then return end
-	local baseCF = anchor.CFrame
+	local baseCF = anchor.CFrame * CFrame.new(0, if lift > 0 then .197 + height else 0, 0)
 	local carModel = ShowCar.build(garage,baseCF,Vehicles.byId[id],build,false)
 	carModel:SetAttribute("ShowcaseOwner",player.UserId)
+	if lift >= 2 and carModel.PrimaryPart then
+		carModel.PrimaryPart.CanCollide = false
+		carModel.PrimaryPart.CanQuery = false
+	end
 	if bestPlate then
-
+		local rarity = bestPlate.rarity
 		PlateModelBuilder.build({
 			name = "OwnerCarFrontPlate",
 			letters = bestPlate.letters,
@@ -687,7 +693,8 @@ function LivingWorldService.start()
 	GarageOwnershipService.onGarageAssigned(function(player: Player, garage: Model)
 		updateOwnerGarageCar(player, garage)
 	end)
-	GarageOwnershipService.onGarageReleased(function(_player: Player, garage: Model)
+	GarageOwnershipService.onGarageReleased(function(player: Player, garage: Model)
+		Workshop.release(player, garage)
 		clearOwnerGarageCar(garage)
 	end)
 	PlayerDataService.onProfileLoaded(function(player: Player)
@@ -707,11 +714,23 @@ function LivingWorldService.start()
 		mreoLastClaim[player.UserId] = nil
 	end)
 
+	-- Handle plots assigned before the listeners were installed.
+	for _, player in Players:GetPlayers() do
+		local garage = GarageOwnershipService.getPlayerGarage(player)
+		if garage then updateOwnerGarageCar(player, garage) end
+	end
+
 	-- Periodic leaderboard refresh (every 5s)
 	task.spawn(function()
+		local refreshAt = 0
 		while started do
-			refreshLeaderboard()
-			task.wait(5)
+			local now = os.clock()
+			Workshop.payDue(now)
+			if now >= refreshAt then
+				refreshAt = now + 5
+				refreshLeaderboard()
+			end
+			task.wait(1)
 		end
 	end)
 

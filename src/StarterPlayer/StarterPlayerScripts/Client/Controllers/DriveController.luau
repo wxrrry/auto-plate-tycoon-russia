@@ -6,6 +6,7 @@ local folder=ui.Drive
 local A=require(folder.Kit)
 local K,T,L,button=A.K,A.T,A.L,A.button
 local V=require(A.config.Vehicles)
+local Workshop=require(A.config.Workshop)
 local Shop=require(A.config.DonationShop)
 local api=require(script.Parent.LaptopApi)
 local state=require(script.Parent.StateController)
@@ -13,7 +14,7 @@ local audio=require(script.Parent.AudioController)
 local notices=require(ui.Views.NotificationsView)
 local garage=require(folder.Showroom)
 local progress=require(folder.Progress)
-local views:{[string]:(any)->number}={Garage=garage,Tree=garage,Inventory=require(folder.Inventory),Store=require(folder.Premium),Progress=progress,Luck=progress}
+local views:{[string]:(any)->number}={Garage=garage,Workshop=require(folder.Workshop),Tree=garage,Inventory=require(folder.Inventory),Store=require(folder.Premium),Progress=progress,Luck=progress}
 local Drive={}
 local gui:ScreenGui
 local shade:Frame
@@ -84,7 +85,7 @@ local function run(fn:()->any,msg:string)
  else toast(false,"Сервер не ответил. Проверь соединение.") end
 end
 local function act(op:string,id:string?,key:string?,n:number?)
- local msgs:{[string]:string}={buy="Машина куплена",select="Машина в гараже",upgrade="Деталь установлена",paint="Цвет изменён",collect="Номер добавлен",unmount="Номер снят"}
+ local msgs:{[string]:string}={renovate="Бокс обновлён",buy="Машина куплена",select="Машина в гараже",upgrade="Деталь установлена",paint="Цвет изменён",collect="Номер добавлен",unmount="Номер снят"}
  run(function() return api.drive(op,id,key,n) end,msgs[op] or "Награда получена")
 end
 local function travel()
@@ -113,6 +114,7 @@ local function nav(id:string,item:string?)
  if views[id] then Drive.show(id) return end
  Drive.close()
  if id=="Tea" then require(script.Parent.ShopController).open()
+ elseif id=="Equipment" then require(script.Parent.LaptopController).openToPage("Upgrade")
  elseif id=="Quests" then require(script.Parent.ClubController).show(id)
  elseif id=="Grid" then
   if item then require(ui.Laptop.Pages.InventoryPage).focusPlate(item) end
@@ -125,7 +127,7 @@ local function shell()
  local v=shade.AbsoluteSize
  local width=math.max(280,math.min(L.WideLimit,math.floor(v.X)-16))
  local height=math.max(200,math.min(688,math.floor(v.Y)-16))
- local cols=if width<548 then 3 else #A.tabs
+ local cols=if width<620 then 4 else #A.tabs
  local step=math.floor((width-18)/cols)
  local y=L.Header+math.ceil(#A.tabs/cols)*L.Row
  main=K.surface(shade,0,0,width,height)
@@ -138,7 +140,7 @@ local function shell()
  K.text(main,12,5,math.min(192,span),44,"ГСК-Тюнинг",K.white,25)
  if span>320 then
   T.stripes(main,192,15,2)
-  K.text(main,242,5,span-238,44,({Garage="ГАРАЖ",Tree="ТЮНИНГ",Inventory="ИНВЕНТАРЬ",Store="МАГАЗИН",Progress="СЕЗОН",Luck="УДАЧА"})[page],K.gold,21)
+  K.text(main,242,5,span-238,44,({Garage="ГАРАЖ",Workshop="МОЙ БОКС",Tree="ТЮНИНГ",Inventory="ИНВЕНТАРЬ",Store="МАГАЗИН",Progress="СЕЗОН",Luck="УДАЧА"})[page],K.gold,21)
  end
  local cash=K.box(main,width-wallet-62,6,wallet,44,T.Club.Ink,L.Gap)
  A.art(cash,"icon_coin_rub",4,8,28,28,2)
@@ -182,6 +184,7 @@ local function draw(top:boolean?,rebuild:boolean?)
 end
 function Drive.show(id:string)
  if not views[id] then return end
+ if id=="Workshop" then q.before=false end
  dismiss()
  if page=="" then
   initial=true q.car=1 q.tier=nil q.paint=nil
@@ -190,6 +193,42 @@ function Drive.show(id:string)
  end
  page=id gui.Enabled=true
  draw(true,true)
+end
+local function connectBoard()
+ local proximity=require(script.Parent.ProximityController)
+ local current:Model?=nil
+ local prompt:ProximityPrompt?=nil
+ local streaming:RBXScriptConnection?=nil
+ local function attach(board:Instance)
+  if board.Name~="WorkshopBoard" or not board:IsA("BasePart") or (prompt and prompt.Parent) then return end
+  local p=Instance.new("ProximityPrompt")
+  p.Name="Renovate"
+  p.KeyboardKeyCode=Enum.KeyCode.F
+  p.ActionText="Улучшить бокс"
+  p.ObjectText="Мастерская"
+  p.RequiresLineOfSight=false
+  p.MaxActivationDistance=7
+  p.Triggered:Connect(function()
+   if current and current:GetAttribute("OwnerUserId")==player.UserId then Drive.show("Workshop") end
+  end)
+  p.Parent=board
+  prompt=p
+ end
+ local function refresh()
+  local garage=proximity.getGarageModel()
+  if current==garage then return end
+  if streaming then streaming:Disconnect() streaming=nil end
+  if prompt then prompt:Destroy() prompt=nil end
+  current=garage
+  if garage then
+   streaming=garage.DescendantAdded:Connect(attach)
+   local board=garage:FindFirstChild("WorkshopBoard",true)
+   if board then attach(board) end
+  end
+  if page=="Workshop" then draw() end
+ end
+ proximity.onNearChanged(refresh)
+ refresh()
 end
 function Drive.init()
  if gui then return end
@@ -212,6 +251,14 @@ function Drive.init()
   if page=="Luck" or page=="Store" or page=="Progress" then
    components.luck=table.clone(s.luckInfo)
    components.luck.time=math.floor((s.luckInfo.time+10800)/86400)
+  elseif page=="Workshop" then
+   components.level=s.level
+   components.upgrades=s.upgrades
+   components.wall=s.wallPlacements
+   local zone=Workshop.zones[q.zone or 1]
+   local price=zone.costs[s.drive.workshop[zone.id]+1]
+   components.affordable=price and s.balance>=price
+   components.income=Workshop.income(s)
   elseif page=="Tree" then
    local car=V.cars[q.car]
    local build=s.drive.cars[car.id]
@@ -223,6 +270,7 @@ function Drive.init()
   local key=game:GetService("HttpService"):JSONEncode(components)
   if previous~=key then previous=key draw() end
  end)
+ connectBoard()
  player.CharacterRemoving:Connect(Drive.close)
  game:GetService("UserInputService").InputBegan:Connect(function(input,used)
   if not used and page~="" and input.KeyCode==Enum.KeyCode.Backspace then

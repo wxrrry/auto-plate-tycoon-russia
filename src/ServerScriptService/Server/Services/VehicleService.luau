@@ -1,6 +1,7 @@
 --!strict
 local shared=game:GetService("ReplicatedStorage").Shared
 local Config=require(shared.Config.Vehicles)
+local Workshop=require(shared.Config.Workshop)
 local Shop=require(shared.Config.DonationShop)
 local Progress=require(script.Parent.DriveProgress)
 local Store=require(script.Parent.PlayerDataService)
@@ -23,6 +24,14 @@ local function charge(p:any,sum:number):boolean
 end
 function Service.apply(p:any,op:string,id:string,key:string,n:number):(boolean,string?)
  local d=p.drive
+ if op=="renovate" then
+  local err=Workshop.reason(d,key,n)
+  if err then return false,err end
+  local cost=Workshop.index[key].costs[n]
+  if not charge(p,cost) then return false,"Недостаточно рублей" end
+  d.workshop[key]=n
+  return true,nil
+ end
  if op=="daily" or op=="season" then return Progress.claim(d,n,op=="season",os.time()) end
  if op=="collect" then
   return Monetization.collectPlate(p)

@@ -8,7 +8,7 @@ local Config=game:GetService("ReplicatedStorage").Shared.Config
 local E=require(Config.EconomyConfig)
 local L=T.Layout
 local A={K=K,T=T,L=L,art=art,c=T.Colors,config=Config,cash=T.formatCurrency}
-A.tabs={{"Garage","Гараж","garage"},{"Tree","Тюнинг","engine"},{"Inventory","Склад","bag"},{"Store","Магазин","cart"},{"Progress","Сезон","pass"},{"Luck","Удача","clover"}}
+A.tabs={{"Garage","Гараж","sedan"},{"Workshop","Бокс","garage"},{"Tree","Тюнинг","engine"},{"Inventory","Склад","bag"},{"Store","Магазин","cart"},{"Progress","Сезон","pass"},{"Luck","Удача","clover"}}
 function A.rarity(id:string):string return E.RARITIES[id].displayName end
 function A.bar(parent:Instance,x:number,y:number,w:number,r:number,color:Color3)
  local bg=K.box(parent,x,y,w,L.Gap,T.Club.Ink,L.Gap)

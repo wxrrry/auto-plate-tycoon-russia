@@ -7,6 +7,7 @@ local TypesFolder = Shared:WaitForChild("Types")
 local ConfigFolder = Shared:WaitForChild("Config")
 
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
+local Workshop = require(ConfigFolder:WaitForChild("Workshop") :: ModuleScript)
 local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local LevelConfig = require(ConfigFolder:WaitForChild("LevelConfig") :: ModuleScript)
@@ -210,7 +211,7 @@ local function computeEffectiveCostMultiplier(snapshot: ProfileSnapshot): number
 			end
 		end
 	end
-	return math.max(0.35, (1 - lvlBonuses.rollDiscount - shopDiscount) * preserveCostMult)
+	return math.max(0.35, (1 - lvlBonuses.rollDiscount - shopDiscount - Workshop.get(snapshot,"floor")) * preserveCostMult)
 end
 
 local function findNextRecommendedUpgrade(snapshot: ProfileSnapshot): (string, number?)

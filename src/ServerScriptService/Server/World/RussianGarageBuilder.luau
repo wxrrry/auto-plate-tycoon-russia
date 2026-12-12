@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared", 10)
 assert(Shared, "[RussianGarageBuilder] ReplicatedStorage.Shared did not load within 10s")
+local Kit = require(Shared.WorkshopKit)
 local PlatesFolder = Shared:WaitForChild("Plates", 10)
 assert(PlatesFolder, "[RussianGarageBuilder] Shared.Plates did not load within 10s")
 
@@ -68,11 +69,11 @@ local SLAB_TOP_Y = 0.55
 local DOOR_WIDTH = 17.0
 local DOOR_HEIGHT = 10.2
 
-local BRICK_COLOR = Color3.fromRGB(168, 152, 134) -- Classic weathered silicate/sand brick
-local TRIM_BRICK_COLOR = Color3.fromRGB(142, 78, 64) -- Red brick accent lintel/trim
-local CONCRETE_COLOR = Color3.fromRGB(142, 140, 134)
-local DARK_STEEL_COLOR = Color3.fromRGB(46, 50, 54)
-local ROOF_COLOR = Color3.fromRGB(54, 58, 62)
+local BRICK_COLOR = Color3.fromRGB(193, 184, 169)
+local TRIM_BRICK_COLOR = Kit.steel
+local CONCRETE_COLOR = Color3.fromRGB(125, 132, 140)
+local DARK_STEEL_COLOR = Kit.ink
+local ROOF_COLOR = Color3.fromRGB(46, 61, 78)
 
 local function buildSlabAndPit(model: Model, origin: Vector3)
 	-- Foundation slab (Y = 0.0 to 0.55) composed around the back-left basement stairwell
@@ -171,7 +172,7 @@ local function buildSlabAndPit(model: Model, origin: Vector3)
 		})
 	end
 
-	-- Wooden pit cover planks (щиты смотровой ямы)
+	-- Removable non-slip steel pit covers
 	local plankCount = 8
 	local plankLength = (pitLength - 0.3) / plankCount
 	for i = 1, plankCount do
@@ -180,8 +181,8 @@ local function buildSlabAndPit(model: Model, origin: Vector3)
 			Name = string.format("PitPlank_%d", i),
 			Size = Vector3.new(pitWidth - 0.1, 0.07, plankLength - 0.08),
 			Position = origin + Vector3.new(0, SLAB_TOP_Y + 0.035, zOffset),
-			Color = Color3.fromRGB(118, 92, 66),
-			Material = Enum.Material.WoodPlanks,
+			Color = Kit.steel,
+			Material = Enum.Material.DiamondPlate,
 			Parent = model,
 		})
 	end
@@ -232,17 +233,6 @@ local function buildSlabAndPit(model: Model, origin: Vector3)
 		Parent = model,
 	})
 
-	-- Subtle oil stain near inspection pit
-	BuildUtils.createVerticalCylinder(
-		"FloorOilStain",
-		1.1,
-		0.02,
-		origin + Vector3.new(2.7, SLAB_TOP_Y + 0.01, 1.8),
-		Color3.fromRGB(38, 36, 34),
-		Enum.Material.SmoothPlastic,
-		model,
-		false
-	)
 end
 
 local function buildWalls(model: Model, origin: Vector3)
@@ -280,7 +270,7 @@ local function buildWalls(model: Model, origin: Vector3)
 			Name = sideName .. "InnerLowerPaint",
 			Size = Vector3.new(0.06, 3.6, OUTER_DEPTH - WALL_THICKNESS * 2),
 			Position = origin + Vector3.new(innerX, SLAB_TOP_Y + 1.8, 0),
-			Color = Color3.fromRGB(74, 96, 84),
+			Color = Kit.steel,
 			Material = Enum.Material.Concrete,
 			CastShadow = false,
 			Parent = model,
@@ -289,7 +279,7 @@ local function buildWalls(model: Model, origin: Vector3)
 			Name = sideName .. "InnerTrimLine",
 			Size = Vector3.new(0.08, 0.18, OUTER_DEPTH - WALL_THICKNESS * 2),
 			Position = origin + Vector3.new(innerX, SLAB_TOP_Y + 3.6, 0),
-			Color = Color3.fromRGB(42, 56, 48),
+			Color = Kit.amber,
 			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			CastShadow = false,
@@ -299,7 +289,7 @@ local function buildWalls(model: Model, origin: Vector3)
 			Name = sideName .. "InnerUpperPaint",
 			Size = Vector3.new(0.06, BACK_HEIGHT - 3.6, OUTER_DEPTH - WALL_THICKNESS * 2),
 			Position = origin + Vector3.new(innerX, SLAB_TOP_Y + 3.6 + (BACK_HEIGHT - 3.6) / 2, 0),
-			Color = Color3.fromRGB(210, 208, 202),
+			Color = Color3.fromRGB(213, 221, 223),
 			Material = Enum.Material.Concrete,
 			CastShadow = false,
 			Parent = model,
@@ -320,7 +310,7 @@ local function buildWalls(model: Model, origin: Vector3)
 		Name = "BackInnerLowerPaint",
 		Size = Vector3.new(OUTER_WIDTH - WALL_THICKNESS * 2, 3.6, 0.06),
 		Position = origin + Vector3.new(0, SLAB_TOP_Y + 1.8, backZ + WALL_THICKNESS / 2 + 0.03),
-		Color = Color3.fromRGB(74, 96, 84),
+		Color = Kit.steel,
 		Material = Enum.Material.Concrete,
 		CastShadow = false,
 		Parent = model,
@@ -329,7 +319,7 @@ local function buildWalls(model: Model, origin: Vector3)
 		Name = "BackInnerTrimLine",
 		Size = Vector3.new(OUTER_WIDTH - WALL_THICKNESS * 2, 0.18, 0.08),
 		Position = origin + Vector3.new(0, SLAB_TOP_Y + 3.6, backZ + WALL_THICKNESS / 2 + 0.03),
-		Color = Color3.fromRGB(42, 56, 48),
+		Color = Kit.amber,
 		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		CastShadow = false,
@@ -339,7 +329,7 @@ local function buildWalls(model: Model, origin: Vector3)
 		Name = "BackInnerUpperPaint",
 		Size = Vector3.new(OUTER_WIDTH - WALL_THICKNESS * 2, BACK_HEIGHT - 3.6, 0.06),
 		Position = origin + Vector3.new(0, SLAB_TOP_Y + 3.6 + (BACK_HEIGHT - 3.6) / 2, backZ + WALL_THICKNESS / 2 + 0.03),
-		Color = Color3.fromRGB(210, 208, 202),
+		Color = Color3.fromRGB(213, 221, 223),
 		Material = Enum.Material.Concrete,
 		CastShadow = false,
 		Parent = model,
@@ -371,7 +361,7 @@ local function buildWalls(model: Model, origin: Vector3)
 		Parent = model,
 	})
 
-	-- Brick header above lintel (red brick accent row for authentic look)
+	-- Graphite brick above the lintel
 	local headerHeight = FRONT_HEIGHT - DOOR_HEIGHT - lintelHeight
 	BuildUtils.createPart({
 		Name = "FrontHeaderBrick",
@@ -447,10 +437,7 @@ local function buildRoof(model: Model, origin: Vector3)
 		Parent = roofGroup,
 	})
 	local garlandPalette = {
-		Color3.fromRGB(255, 78, 72),
-		Color3.fromRGB(255, 212, 68),
-		Color3.fromRGB(74, 224, 134),
-		Color3.fromRGB(78, 178, 255),
+		Kit.white, Kit.amber, Color3.fromRGB(98, 212, 250), Kit.white,
 	}
 	local cordZ = roofDepth / 2 + 0.05
 	for _, mountX in { -13.2, 13.2 } do
@@ -604,7 +591,7 @@ local function buildRoof(model: Model, origin: Vector3)
 	})
 end
 
-local function buildSwingingGates(model: Model, origin: Vector3, gateColor: Color3, worldCFrame: CFrame)
+local function buildSwingingGates(model: Model, origin: Vector3, gateColor: Color3, worldCFrame: CFrame, accent: Color3)
 	local frontZ = OUTER_DEPTH / 2 - WALL_THICKNESS / 2
 	local gateZ = frontZ + 0.15
 
@@ -759,6 +746,7 @@ local function buildSwingingGates(model: Model, origin: Vector3, gateColor: Colo
 			})
 		end
 
+		Kit.gate(leafModel, closedPivot * CFrame.new(offsetToCenter, 0, 0), accent)
 		leafModel.Parent = model
 		return leafModel, closedPivot
 	end
@@ -849,13 +837,13 @@ end
 local function buildFacadeDetails(model: Model, origin: Vector3, garageNumber: string)
 	local frontFaceZ = OUTER_DEPTH / 2 + 0.08
 
-	-- Blue & white sign above the gates: [ № ]  СВОБОДНО / Owner Name
+	-- High-contrast enamel badge and workshop rank.
 	-- Note: +Z in Roblox part space is Enum.NormalId.Back
 	local plate = BuildUtils.createPart({
 		Name = "NumberPlate",
-		Size = Vector3.new(9.6, 1.75, 0.14),
+		Size = Vector3.new(10.8, 1.75, 0.14),
 		Position = origin + Vector3.new(0, SLAB_TOP_Y + DOOR_HEIGHT + 1.55, frontFaceZ),
-		Color = Color3.fromRGB(28, 62, 122),
+		Color = Kit.ink,
 		Material = Enum.Material.SmoothPlastic,
 		Parent = model,
 	})
@@ -866,23 +854,23 @@ local function buildFacadeDetails(model: Model, origin: Vector3, garageNumber: s
 	gui.Adornee = plate
 	gui.Face = Enum.NormalId.Back
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	gui.CanvasSize = Vector2.new(600, 110)
+	gui.CanvasSize = Vector2.new(720, 116)
 	gui.LightInfluence = 0
 	gui.Parent = plate
 
 	local bg = Instance.new("Frame")
 	bg.Name = "Background"
 	bg.Size = UDim2.fromScale(1, 1)
-	bg.BackgroundColor3 = Color3.fromRGB(24, 58, 118)
+	bg.BackgroundColor3 = Kit.ink
 	bg.BorderSizePixel = 3
-	bg.BorderColor3 = Color3.fromRGB(240, 244, 250)
+	bg.BorderColor3 = Kit.accent(garageNumber)
 	bg.Parent = gui
 
 	local numBadge = Instance.new("TextLabel")
 	numBadge.Name = "NumberBadge"
-	numBadge.Size = UDim2.fromScale(0.22, 0.78)
-	numBadge.Position = UDim2.fromScale(0.03, 0.11)
-	numBadge.BackgroundColor3 = Color3.fromRGB(242, 245, 250)
+	numBadge.Size = UDim2.fromScale(0.18, 0.78)
+	numBadge.Position = UDim2.fromScale(0.02, 0.11)
+	numBadge.BackgroundColor3 = Kit.accent(garageNumber)
 	numBadge.BorderSizePixel = 0
 	numBadge.Text = garageNumber
 	numBadge.TextColor3 = Color3.fromRGB(22, 28, 38)
@@ -896,14 +884,21 @@ local function buildFacadeDetails(model: Model, origin: Vector3, garageNumber: s
 
 	local ownerText = Instance.new("TextLabel")
 	ownerText.Name = "OwnerText"
-	ownerText.Size = UDim2.fromScale(0.7, 0.8)
-	ownerText.Position = UDim2.fromScale(0.27, 0.1)
+	ownerText.Size = UDim2.fromScale(0.55, 0.8)
+	ownerText.Position = UDim2.fromScale(0.22, 0.1)
 	ownerText.BackgroundTransparency = 1
 	ownerText.Text = "СВОБОДНО"
 	ownerText.TextColor3 = Color3.fromRGB(245, 248, 255)
 	ownerText.Font = Enum.Font.GothamBold
 	ownerText.TextScaled = true
 	ownerText.Parent = bg
+	local rank = ownerText:Clone()
+	rank.Name = "WorkshopRank"
+	rank.Text = "УР. 1"
+	rank.TextColor3 = Kit.accent(garageNumber)
+	rank.Size = UDim2.fromScale(0.18, 0.6)
+	rank.Position = UDim2.fromScale(0.8, 0.2)
+	rank.Parent = bg
 
 	-- Exterior lamp hood & bulb above number plate
 	local lampY = SLAB_TOP_Y + FRONT_HEIGHT - 0.55
@@ -1013,21 +1008,42 @@ local function buildFacadeDetails(model: Model, origin: Vector3, garageNumber: s
 	end
 
 	-- Leaning weathered spare tire by the front-right brick pillar
-	BuildUtils.createCylinder({
+	local spare = BuildUtils.createCylinder({
 		Name = "ExteriorSpareTire",
 		Size = Vector3.new(0.75, 2.2, 2.2),
-		CFrame = CFrame.new(origin + Vector3.new(OUTER_WIDTH / 2 - 1.5, SLAB_TOP_Y + 1.05, frontFaceZ + 0.55))
+		CFrame = CFrame.new(origin + Vector3.new(OUTER_WIDTH / 2 - 1.5, 1.2, frontFaceZ + 0.7))
 			* CFrame.Angles(0, math.rad(78), math.rad(14)),
 		Color = Color3.fromRGB(34, 34, 36),
 		Material = Enum.Material.Rubber,
 		Parent = model,
 	})
+	for i, radius in { 1.48, 1.25, 0.56 } do
+		BuildUtils.createCylinder({
+			Name = "SpareRim",
+			Size = Vector3.new(0.06, radius, radius),
+			CFrame = spare.CFrame * CFrame.new(-0.385 - 0.04 * (i-1), 0, 0),
+			Color = if i == 2 then Kit.ink else Color3.fromRGB(178, 192, 204),
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			Parent = model,
+		})
+	end
 end
 
 local function buildInteriorProps(model: Model, origin: Vector3)
 	-- Two suspended fluorescent ceiling fixtures with metal reflector shades
-	for _, zPos in { -4.5, 4.5 } do
-		local lampY = SLAB_TOP_Y + BACK_HEIGHT + (FRONT_HEIGHT - BACK_HEIGHT) * ((zPos + OUTER_DEPTH / 2) / OUTER_DEPTH) - 0.55
+	for _, zPos in { -10.15, 10.15 } do
+		local lampY = 11.48
+		BuildUtils.createPart({
+			Name = "LampCrossbar",
+			Size = Vector3.new(10.5, 0.2, 0.8),
+			Position = origin + Vector3.new(0, 12.12, zPos),
+			Color = Kit.steel,
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = model,
+		})
 		BuildUtils.createPart({
 			Name = "InteriorLampHood",
 			Size = Vector3.new(4.5, 0.12, 0.72),
@@ -1371,7 +1387,7 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 	BuildUtils.createPart({
 		Name = "HydraulicJackBody",
 		Size = Vector3.new(0.85, 0.42, 2.2),
-		Position = origin + Vector3.new(4.8, SLAB_TOP_Y + 0.25, 2.2),
+		Position = origin + Vector3.new(9.45, SLAB_TOP_Y + 0.21, -4.5),
 		Color = Color3.fromRGB(186, 42, 38),
 		Material = Enum.Material.Metal,
 		Parent = model,
@@ -1379,7 +1395,7 @@ local function buildInteriorProps(model: Model, origin: Vector3)
 	BuildUtils.createPart({
 		Name = "HydraulicJackHandle",
 		Size = Vector3.new(0.1, 2.6, 0.1),
-		CFrame = CFrame.new(origin + Vector3.new(4.8, SLAB_TOP_Y + 1.4, 3.5)) * CFrame.Angles(math.rad(-22), 0, 0),
+		CFrame = CFrame.new(origin + Vector3.new(9.45, SLAB_TOP_Y + 1.4, -3.2)) * CFrame.Angles(math.rad(-22), 0, 0),
 		Color = Color3.fromRGB(190, 194, 200),
 		Material = Enum.Material.Metal,
 		Parent = model,
@@ -1523,20 +1539,32 @@ local function buildPlateRacks(model: Model, origin: Vector3)
 
 		local headerLabel = Instance.new("TextLabel")
 		headerLabel.Size = UDim2.fromScale(1, 1)
-		headerLabel.BackgroundColor3 = Color3.fromRGB(34, 58, 96)
+		headerLabel.BackgroundColor3 = Kit.ink
 		headerLabel.BorderSizePixel = 0
 		headerLabel.Font = Enum.Font.GothamBold
-		headerLabel.Text = string.format("СЕКЦИЯ %d", section)
-		headerLabel.TextColor3 = Color3.fromRGB(240, 244, 250)
+		headerLabel.Text = string.format("ХРАНЕНИЕ     /     СЕКЦИЯ  %02d", section)
+		headerLabel.TextColor3 = Kit.amber
 		headerLabel.TextSize = 28
 		headerLabel.TextScaled = false
 		headerLabel.Parent = headerGui
 
+		for _, sign in { -1, 1 } do
+			BuildUtils.createPart({
+				Name = "RackCorner",
+				Size = Vector3.new(0.16, 1.46, 0.07),
+				CFrame = sectionCF * CFrame.new(sign * (sectionWidth/2 - 0.08), SLAB_TOP_Y + 0.77, -rackDepth/2 - 0.035),
+				Color = Kit.amber,
+				Material = Enum.Material.Metal,
+				CanCollide = false,
+				CastShadow = false,
+				Parent = sectionFolder,
+			})
+		end
 		-- Warm showcase LED strip under the top cornice (visual Neon accent, zero extra PointLight cost)
 		BuildUtils.createPart({
 			Name = string.format("RackLedStrip_%d", section),
 			Size = Vector3.new(sectionWidth - 0.36, 0.05, 0.08),
-			CFrame = sectionCF * CFrame.new(0, SLAB_TOP_Y + rackHeight - 0.40, -rackDepth / 2 + 0.14),
+			CFrame = sectionCF * CFrame.new(0, SLAB_TOP_Y + rackHeight - 0.40, -rackDepth / 2 + 0.04),
 			Color = Color3.fromRGB(255, 240, 206),
 			Material = Enum.Material.Neon,
 			CanCollide = false,
@@ -2222,6 +2250,7 @@ local function buildWallPlateMounts(model: Model, origin: Vector3)
 			mountSlot:SetAttribute("WallSlotIndex", slotIndex)
 
 			local gui = Instance.new("SurfaceGui")
+			gui.Adornee = mountSlot
 			gui.Face = Enum.NormalId.Right
 			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 			gui.PixelsPerStud = 70
@@ -2247,13 +2276,13 @@ local function buildOwnerPortrait(model: Model, origin: Vector3)
 	local frontZ = OUTER_DEPTH / 2 + 0.08
 	local portraitY = SLAB_TOP_Y + 5.6
 
-	-- Wooden frame & small overhead picture light
+	-- Enamel portrait frame and lamp
 	BuildUtils.createPart({
 		Name = "OwnerPortraitFrame",
 		Size = Vector3.new(2.6, 3.4, 0.14),
 		Position = origin + Vector3.new(portraitX, portraitY, frontZ),
-		Color = Color3.fromRGB(84, 58, 38),
-		Material = Enum.Material.Wood,
+		Color = Kit.ink,
+		Material = Enum.Material.Metal,
 		Parent = model,
 	})
 	BuildUtils.createPart({
@@ -2410,24 +2439,54 @@ local function buildSecondFloor(model: Model, origin: Vector3)
 		})
 	end
 
+	-- Tie both flights to the landing with steel stringers and supported rails.
+	local function stairFrame(a: Vector3, b: Vector3, offset: Vector3)
+		local center = (a + b) / 2
+		for _, sign in { -1, 1 } do
+			local shift = offset * sign - Vector3.new(0, 0.39, 0)
+			BuildUtils.createPart({
+				Name = "Floor2Stringer",
+				Size = Vector3.new(0.18, 0.32, (a-b).Magnitude + 0.48),
+				CFrame = CFrame.lookAt(center + shift, b + shift),
+				Color = Kit.steel,
+				Material = Enum.Material.Metal,
+				CanCollide = false,
+				Parent = folder,
+			})
+		end
+		for _, alpha in { 0.08, 0.5, 0.92 } do
+			BuildUtils.createPart({
+				Name = "Floor2Baluster",
+				Size = Vector3.new(0.12, 3.08, 0.12),
+				Position = a + (b-a)*alpha + offset + Vector3.new(0, 1.26, 0),
+				Color = Kit.steel,
+				Material = Enum.Material.Metal,
+				CanCollide = false,
+				Parent = folder,
+			})
+		end
+	end
+	stairFrame(origin + Vector3.new(flight1X, SLAB_TOP_Y, f1StartZ), origin + Vector3.new(flight1X, landingY, f1EndZ), Vector3.new(1.5, 0, 0))
+	stairFrame(origin + Vector3.new(f2StartX, landingY, landingCenterZ), origin + Vector3.new(f2EndX, floorTopY, landingCenterZ), Vector3.new(0, 0, 1.46))
+
 	-- Sloped stair handrails
-	local rail1Start = origin + Vector3.new(-10.75, SLAB_TOP_Y + 2.8, f1StartZ)
-	local rail1End = origin + Vector3.new(-10.75, landingY + 2.8, f1EndZ)
+	local rail1Start = origin + Vector3.new(-10.8, SLAB_TOP_Y + 2.8, f1StartZ)
+	local rail1End = origin + Vector3.new(-10.8, landingY + 2.8, f1EndZ)
 	BuildUtils.createPart({
 		Name = "Floor2StairRail1",
 		Size = Vector3.new(0.12, 0.12, (rail1End - rail1Start).Magnitude),
 		CFrame = CFrame.lookAt((rail1Start + rail1End) / 2, rail1End),
-		Color = DARK_STEEL_COLOR,
+		Color = Kit.amber,
 		Material = Enum.Material.Metal,
 		Parent = folder,
 	})
-	local rail2Start = origin + Vector3.new(f2StartX, landingY + 2.8, -12.75)
-	local rail2End = origin + Vector3.new(f2EndX, floorTopY + 2.8, -12.75)
+	local rail2Start = origin + Vector3.new(f2StartX, landingY + 2.8, -12.84)
+	local rail2End = origin + Vector3.new(f2EndX, floorTopY + 2.8, -12.84)
 	BuildUtils.createPart({
 		Name = "Floor2StairRail2",
 		Size = Vector3.new(0.12, 0.12, (rail2End - rail2Start).Magnitude),
 		CFrame = CFrame.lookAt((rail2Start + rail2End) / 2, rail2End),
-		Color = DARK_STEEL_COLOR,
+		Color = Kit.amber,
 		Material = Enum.Material.Metal,
 		Parent = folder,
 	})
@@ -2599,6 +2658,19 @@ local function buildSecondFloor(model: Model, origin: Vector3)
 		})
 	end
 
+	for _, height in { winBottomY, winTopY } do
+		BuildUtils.createPart({
+			Name = "LoftLightRail",
+			Size = Vector3.new(22.4, 0.13, 0.18),
+			Position = origin + Vector3.new(0, height, frontZ + 0.6),
+			Color = Kit.white,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = folder,
+		})
+	end
+
 	-- 4. 2nd-floor sloped roof, snow, festive garland, chimney & warm loft lighting
 	local slopeAngle2 = math.atan2(slopeDelta2, OUTER_DEPTH)
 	local roofMidY2 = floorTopY + (wallFrontH + wallBackH) / 2 + 0.25
@@ -2633,17 +2705,14 @@ local function buildSecondFloor(model: Model, origin: Vector3)
 	})
 	local f2CordZ = roofDepth2 / 2 + 0.05
 	local f2GarlandPalette = {
-		Color3.fromRGB(255, 78, 72),
-		Color3.fromRGB(255, 212, 68),
-		Color3.fromRGB(74, 224, 134),
-		Color3.fromRGB(78, 178, 255),
+		Kit.white, Kit.amber, Color3.fromRGB(98, 212, 250), Kit.white,
 	}
 	for gIdx = 1, 9 do
 		local gx = -12.8 + (gIdx - 1) * 3.2
 		BuildUtils.createBall({
 			Name = string.format("Floor2Garland_%d", gIdx),
 			Size = Vector3.new(0.28, 0.28, 0.28),
-			CFrame = roofCF2 * CFrame.new(gx, -0.45, f2CordZ),
+			CFrame = roofCF2 * CFrame.new(gx, -0.37, f2CordZ),
 			Color = f2GarlandPalette[((gIdx - 1) % #f2GarlandPalette) + 1],
 			Material = Enum.Material.Neon,
 			CanCollide = false,
@@ -2659,7 +2728,7 @@ local function buildSecondFloor(model: Model, origin: Vector3)
 		"Floor2ChimneyCap",
 		0.52,
 		0.22,
-		chimPos2 + Vector3.new(0, 1.82, 0),
+		chimPos2 + Vector3.new(0, 1.69, 0),
 		Color3.fromRGB(46, 50, 56),
 		Enum.Material.Metal,
 		folder
@@ -3042,6 +3111,19 @@ function RussianGarageBuilder.applyGarageUpgrades(model: Model, state: GarageUpg
 	end
 
 	local secondFloorGroup = model:FindFirstChild("SecondFloorGroup")
+	-- Do not replicate an invisible loft and staircase on every vacant plot.
+	if secondFloorUnlocked and not secondFloorGroup then
+		local loft = Instance.new("Model")
+		buildSecondFloor(loft, Vector3.zero)
+		loft.WorldPivot = CFrame.identity
+		loft:PivotTo(model:GetPivot())
+		secondFloorGroup = loft:FindFirstChild("SecondFloorGroup")
+		if secondFloorGroup then secondFloorGroup.Parent = model end
+		loft:Destroy()
+	elseif secondFloorGroup and not secondFloorUnlocked then
+		secondFloorGroup:Destroy()
+		secondFloorGroup = nil
+	end
 	if secondFloorGroup then
 		setContainerVisible(secondFloorGroup, secondFloorUnlocked)
 		local cap2 = secondFloorGroup:FindFirstChild("Floor2ChimneyCap")
@@ -3180,7 +3262,7 @@ function RussianGarageBuilder.setOwner(model: Model, player: Player?)
 		})
 	end
 
-	-- Update overhead blue sign
+	-- Keep the owner field independent of the workshop rank
 	local numberPlate = model:FindFirstChild("NumberPlate")
 	if numberPlate then
 		local signGui = numberPlate:FindFirstChild("SignGui")
@@ -3251,8 +3333,8 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 		Name = "ComputerDeskTop",
 		Size = Vector3.new(deskDepthX, 0.16, deskWidthZ),
 		Position = origin + Vector3.new(deskX, deskTopY, deskZ),
-		Color = Color3.fromRGB(132, 102, 74),
-		Material = Enum.Material.Wood,
+		Color = Kit.steel,
+		Material = Enum.Material.Metal,
 		Parent = model,
 	})
 
@@ -3262,7 +3344,7 @@ local function buildComputerStation(model: Model, origin: Vector3, garageNumber:
 			Name = "ComputerDeskLeg",
 			Size = Vector3.new(deskDepthX - 0.15, 2.42, 0.14),
 			Position = origin + Vector3.new(deskX, SLAB_TOP_Y + 1.21, deskZ + zOff),
-			Color = Color3.fromRGB(98, 76, 56),
+			Color = Kit.steel,
 			Material = Enum.Material.Wood,
 			Parent = model,
 		})
@@ -3495,8 +3577,8 @@ end
 --- Adds a roof stove chimney ("буржуйка") with toggleable winter smoke and a parking anchor for the owner's car.
 local function buildRoofChimneyAndCarAnchor(model: Model, origin: Vector3)
 	local roofGroup = BuildUtils.getOrCreateFolder(model, "RoofGroup")
-	local pipeBaseY = SLAB_TOP_Y + 9.2
-	local pipePos = origin + Vector3.new(-10.2, pipeBaseY + 1.5, -11.4)
+	local pipeBaseY = SLAB_TOP_Y + BACK_HEIGHT + 0.32
+	local pipePos = origin + Vector3.new(-10.2, pipeBaseY + 1.8, -11.4)
 
 	BuildUtils.createVerticalCylinder(
 		"StoveChimneyPipe",
@@ -3512,7 +3594,7 @@ local function buildRoofChimneyAndCarAnchor(model: Model, origin: Vector3)
 		"StoveChimneyCap",
 		0.52,
 		0.22,
-		pipePos + Vector3.new(0, 2.05, 0),
+		pipePos + Vector3.new(0, 1.89, 0),
 		Color3.fromRGB(46, 50, 56),
 		Enum.Material.Metal,
 		roofGroup
@@ -3542,11 +3624,11 @@ local function buildRoofChimneyAndCarAnchor(model: Model, origin: Vector3)
 	smoke.Acceleration = Vector3.new(0.7, 0.35, 0.25)
 	smoke.Parent = cap
 
-	-- Clean parking anchor on the left side of the apron (-10.5), keeping both gates (0) and OwnerPortrait (+11.75) 100% unobstructed
+	-- Center the showcase above the pit. Lift travel is applied in LivingWorldService.
 	BuildUtils.createPart({
 		Name = "OwnerCarAnchor",
 		Size = Vector3.new(1, 0.2, 1),
-		CFrame = CFrame.new(origin + Vector3.new(-10.5, 0.16, OUTER_DEPTH / 2 + 6.4)) * CFrame.Angles(0, math.rad(14), 0),
+		CFrame = CFrame.new(origin + Vector3.new(0, 0.63, 0)),
 		Transparency = 1,
 		CanCollide = false,
 		CastShadow = false,
@@ -3579,7 +3661,8 @@ function RussianGarageBuilder.build(options: GarageOptions?): Model
 	buildWalls(model, localOrigin)
 	buildRoof(model, localOrigin)
 	buildRoofChimneyAndCarAnchor(model, localOrigin)
-	buildSwingingGates(model, localOrigin, gateColor, worldCFrame)
+	Kit.base(model, garageNumber)
+	buildSwingingGates(model, localOrigin, gateColor:Lerp(Kit.steel, 0.53), worldCFrame, Kit.accent(garageNumber))
 	buildFacadeDetails(model, localOrigin, garageNumber)
 	buildInteriorProps(model, localOrigin)
 	buildComputerStation(model, localOrigin, garageNumber)
@@ -3587,7 +3670,6 @@ function RussianGarageBuilder.build(options: GarageOptions?): Model
 	buildBasement(model, localOrigin)
 	buildWallPlateMounts(model, localOrigin)
 	buildOwnerPortrait(model, localOrigin)
-	buildSecondFloor(model, localOrigin)
 
 	RussianGarageBuilder.applyGarageUpgrades(model, DEFAULT_STARTER_STATE)
 

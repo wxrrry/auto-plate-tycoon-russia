@@ -18,7 +18,7 @@ local RemoteRegistry = require(script.Parent.Parent.Net.RemoteRegistry)
 local RussianGarageBuilder = require(script.Parent.Parent.World.RussianGarageBuilder)
 
 local COMPUTER_DESK_LOCAL_CF = CFrame.lookAt(Vector3.new(-8.8, 3.5, 12.7), Vector3.new(-13.3, 3.5, 12.7))
-local ENTRANCE_SPAWN_LOCAL_CF = CFrame.lookAt(Vector3.new(0, 3.5, 22), Vector3.new(0, 3.5, 0))
+local ENTRANCE_SPAWN_LOCAL_CF = CFrame.lookAt(Vector3.new(0, 3.5, 26.5), Vector3.new(0, 3.5, 0))
 
 local GarageOwnershipService = {}
 

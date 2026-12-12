@@ -158,6 +158,7 @@ export type PlayerStats = {
 }
 
 export type Drive = {
+ workshop:{[string]:number},
  cars:{[string]:{levels:{[string]:number},paint:number}}, mounts:{[string]:string}, selected:string,
  parts:number, stars:number, tokens:number, passes:{[string]:boolean}, paintOwned:boolean,
  boostAllowed:boolean?,boostUntil:number,dailyUntil:number,day:number,roll:number,sell:number,rollClaim:boolean,sellClaim:boolean,

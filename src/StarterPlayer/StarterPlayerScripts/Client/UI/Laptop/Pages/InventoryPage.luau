@@ -16,6 +16,7 @@ local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local PlateRarityConfig = require(ConfigFolder:WaitForChild("PlateRarityConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
+local Workshop=require(ConfigFolder:WaitForChild("Workshop") :: ModuleScript)
 local Progress=require(ConfigFolder:WaitForChild("ClubProgression") :: ModuleScript)
 local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
@@ -167,6 +168,7 @@ end
 local function buildFingerprint(snapshot: ProfileSnapshot): string
 	local parts = table.create((if snapshot.plates then #snapshot.plates else 0) + 4)
 	table.insert(parts, tostring(activeFilter))
+	table.insert(parts,tostring(Workshop.saleBonus(snapshot,os.time())))
 	table.insert(parts,tostring(snapshot.carPlateId))
 	for car,id in snapshot.drive.mounts do table.insert(parts,car..id) end
 	table.insert(parts, tostring(snapshot.upgrades.autoSell))
@@ -197,6 +199,7 @@ function InventoryPage.focusPlate(id:string)
 end
 
 local function rebuildGrid(snapshot: ProfileSnapshot)
+	local saleBonus=Workshop.saleBonus(snapshot,os.time())
 	if not gridScroll then
 		return
 	end
@@ -301,7 +304,8 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 			plate.region,
 			plate.priceVariance,
 			autoSellLvl,
-			false
+			false,
+			saleBonus
 		) or 0
 
 		local pLbl = Instance.new("TextLabel")

@@ -1,6 +1,7 @@
 --!strict
 local config=game:GetService("ReplicatedStorage").Shared.Config
 local Progress=require(config.ClubProgression)
+local Workshop=require(config.Workshop)
 local Levels=require(config.LevelConfig)
 local Shop=require(config.ShopConfig)
 local Basement=require(config.BasementConfig)
@@ -57,10 +58,11 @@ function Luck.calculate(profile:any,now:number):any
  local daily=if drive.dailyUntil>now then Progress.dailyBonus else 0
  local night=if Basement.isNightHour(((now+10800)%86400)/3600) then Basement.NIGHT_LUCK_MULTIPLIER else 1
  local boost=if drive.boostAllowed and drive.boostUntil>now then 2 else 1
- local sum=1+car+wall+sets+tea+level+daily+seasonBonus+mastery
+ local lighting=Workshop.get(profile,"light")
+ local sum=1+car+wall+sets+tea+level+daily+seasonBonus+mastery+lighting
  local rare=(sum+rareJar)*night
  local elite=(sum+eliteJar)*night
- return {base=1,wall=wall,car=car,sets=sets,tea=tea,level=level,jar=rareJar,eliteJar=eliteJar,
+ return {base=1,lighting=lighting,wall=wall,car=car,sets=sets,tea=tea,level=level,jar=rareJar,eliteJar=eliteJar,
   season=seasonBonus,mastery=mastery,daily=daily,night=night,boost=boost,total=rare*boost,elite=elite*boost,
   odds=probabilities(rare*boost,elite*boost),boostedOdds=probabilities(rare*2,elite*2),time=now}
 end

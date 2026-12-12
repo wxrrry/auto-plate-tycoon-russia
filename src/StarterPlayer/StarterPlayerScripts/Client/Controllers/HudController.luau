@@ -12,6 +12,7 @@ local TypesFolder = Shared:WaitForChild("Types")
 local ConfigFolder = Shared:WaitForChild("Config")
 
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
+local Workshop = require(ConfigFolder:WaitForChild("Workshop") :: ModuleScript)
 local BasementConfig = require(ConfigFolder:WaitForChild("BasementConfig") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local LevelConfig = require(ConfigFolder:WaitForChild("LevelConfig") :: ModuleScript)
@@ -97,7 +98,7 @@ local function refreshHud()
 	end
 
 	local preserveCostMult = if preserveSpec then preserveSpec.rollCostMultiplier else 1.0
-	local costMult = math.max(0.35, (1 - levelBonuses.rollDiscount - shopDiscount) * preserveCostMult)
+	local costMult = math.max(0.35, (1 - levelBonuses.rollDiscount - shopDiscount - Workshop.get(snapshot,"floor")) * preserveCostMult)
 	local rollCost = EconomyConfig.getRollCost(selectedCount, costMult) or (EconomyConfig.ROLL_COST * selectedCount)
 	local hasEnoughMoney = snapshot.balance >= rollCost
 

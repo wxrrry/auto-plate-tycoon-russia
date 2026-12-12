@@ -110,6 +110,10 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 		zIndex = 7,
 	})
 
+	local box=require(UIFolder.Views.DashboardKit).button(listHeader,4,-2,148,44,"Мой бокс",Theme.Colors.Success,function()
+		require(UIFolder.Parent.Controllers.DriveController).show("Workshop")
+	end)
+	box.ZIndex=10
 	local toTree=require(UIFolder.Views.DashboardKit).button(listHeader,0,-2,148,44,"Тюнинг авто",Theme.Colors.Primary,function()
 		require(UIFolder.Parent.Controllers.DriveController).show("Tree")
 	end)
@@ -129,7 +133,7 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 	scroll.Parent = listPanel
 
 	local art=require(script.Parent.Parent.Parent:WaitForChild("ReferenceArt") :: ModuleScript)
-	Theme.stripes(listHeader,14,8,9)
+	Theme.stripes(listHeader,164,8,9)
 	local listLayout = Instance.new("UIGridLayout")
 	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	listLayout.CellSize=UDim2.fromOffset(216,189)
@@ -447,7 +451,8 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 		scroll.AutomaticCanvasSize=Enum.AutomaticSize.None
 		scroll.CanvasPosition=Vector2.zero
 		scroll.CanvasSize=UDim2.fromOffset(0,h)
-		move(toTree,page,2,Theme.Layout.Row,w-4,Theme.Layout.Touch)
+		move(box,page,2,Theme.Layout.Row,w/2-6,Theme.Layout.Touch)
+		move(toTree,page,w/2+4,Theme.Layout.Row,w/2-6,Theme.Layout.Touch)
 		move(scroll,page,0,Theme.Layout.Row*2,w,h)
 		page.CanvasSize=UDim2.fromOffset(0,h+Theme.Layout.Row*2)
 	end)
