@@ -163,6 +163,14 @@ function StateController.init()
 	local eventsFolder = remotesRoot:WaitForChild(RemotesSchema.EVENTS_FOLDER_NAME)
 	local functionsFolder = remotesRoot:WaitForChild(RemotesSchema.FUNCTIONS_FOLDER_NAME)
 
+	local luckChanged=eventsFolder:WaitForChild(RemotesSchema.Events.LuckChanged) :: RemoteEvent
+	table.insert(connections,luckChanged.OnClientEvent:Connect(function(info:any)
+		local snap=currentSnapshot
+		if not snap or type(info)~="table" then return end
+		if snap.luckInfo and snap.luckInfo.time>info.time then return end
+		snap.luckInfo=info
+		emitState(snap)
+	end))
 	local stateUpdatedEvent = eventsFolder:WaitForChild(RemotesSchema.Events.StateUpdated) :: RemoteEvent
 	local autoRollStateEvent = eventsFolder:WaitForChild(RemotesSchema.Events.AutoRollStateChanged) :: RemoteEvent
 	local autoRollTickEvent = eventsFolder:WaitForChild(RemotesSchema.Events.AutoRollTick) :: RemoteEvent

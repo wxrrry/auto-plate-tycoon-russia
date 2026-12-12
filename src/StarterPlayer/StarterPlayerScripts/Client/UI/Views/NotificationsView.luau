@@ -81,6 +81,14 @@ local function countdown(item:Card)
 	task.delay(seconds,function() if item.generation==stamp then remove(item) end end)
 end
 
+local enabled=true
+function N.setEnabled(value:boolean)
+	enabled=value
+	if not value then
+		for _,item in table.clone(cards) do remove(item) end
+	end
+end
+function N.isEnabled():boolean return enabled end
 function N.showToast(spec:ToastSpec)
 	N.mount()
 	local time=os.date("%H:%M:%S") :: string
@@ -105,6 +113,7 @@ function N.showToast(spec:ToastSpec)
 	table.insert(history,1,entry)
 	if #history>30 then table.remove(history) end
 	changed:Fire()
+	if not enabled and spec.tag~="ГСК" and spec.tag~="ОШИБКА" and spec.tag~="ОБМЕН" and spec.tag~="КЛУБ" then return end
 	local color=if spec.highlight then K.gold else spec.accentColor:Lerp(K.white,.4)
 	local f=K.surface(host,405,0,374,96)
 	f.Name="Notice_"..spec.tag

@@ -200,4 +200,7 @@ end
 function LaptopApi.club(op:string, arg:any?, revision:number?):ApiResponse
 	return invokeMutating(RemotesSchema.Functions.ClubAction,op,arg,revision,nextRequestId())
 end
+function LaptopApi.drive(op:string,car:string?,key:string?,value:number?):ApiResponse
+	return invokeMutating(RemotesSchema.Functions.DriveAction,op,car or "",key or "",value or 0,nextRequestId())
+end
 return LaptopApi

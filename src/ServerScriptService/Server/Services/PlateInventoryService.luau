@@ -209,7 +209,8 @@ function PlateInventoryService.getSellEstimate(player: Player, plateId: string):
 		placedKind, _ = findPlateInPlacementMaps(snapshot, validId)
 	end
 
-	local canSell = (placedKind == "Rack")
+	local canSell = (placedKind == "Rack") and not plate.paid and not plate.locked
+	for _,id in snapshot.drive.mounts do if id==plate.id then canSell=false end end
 	local blockReason: string? = if not canSell then "PlateMustBeOnRack" else nil
 
 	return {
@@ -248,6 +249,7 @@ function PlateInventoryService.sellPlate(player: Player, plateId: string): SellP
 			return false, "PlateNotFound"
 		end
 
+		if plate.paid or plate.locked then return false,"PlateLocked" end
 		local rackSlot: number? = nil
 		if plate.placement and plate.placement.kind == "Rack" then
 			rackSlot = plate.placement.slot
@@ -360,7 +362,7 @@ function PlateInventoryService.placePlate(
 				end
 			end
 			if resolvedSlot == nil then
-				return false, "NoFreeRackSlot"
+				return false, if slotKind=="Wall" then "NoFreeWallSlot" else "NoFreeRackSlot"
 			end
 		else
 			if resolvedSlot > unlockedMax then

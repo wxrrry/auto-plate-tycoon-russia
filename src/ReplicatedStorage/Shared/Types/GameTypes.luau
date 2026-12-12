@@ -47,6 +47,9 @@ export type PlateRecord = {
 	rarity: RarityId | string,
 	plateType: (PlateTypeId | string)?,
 	priceVariance: number?,
+	luck: number?,
+	paid: boolean?,
+	bound: boolean?,
 	rolledAt: number,
 	locked: boolean?,
 	placement: PlatePlacement?,
@@ -154,7 +157,15 @@ export type PlayerStats = {
 	lastLoginAt: number,
 }
 
+export type Drive = {
+ cars:{[string]:{levels:{[string]:number},paint:number}}, mounts:{[string]:string}, selected:string,
+ parts:number, stars:number, tokens:number, passes:{[string]:boolean}, paintOwned:boolean,
+ boostAllowed:boolean?,boostUntil:number,dailyUntil:number,day:number,roll:number,sell:number,rollClaim:boolean,sellClaim:boolean,
+ season:number,seasonRolls:number,claimed:{[string]:boolean},pendingPlates:number,
+}
 export type PlayerProfile = {
+	drive:Drive,
+	receipts:{[string]:boolean},
 	dataVersion: number,
 	balance: number,
 	xp: number,
@@ -178,6 +189,8 @@ export type PlayerProfile = {
 }
 
 export type ProfileSnapshot = {
+	drive:Drive,
+	luckInfo:any,
 	dataVersion: number,
 	balance: number,
 	xp: number,

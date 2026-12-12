@@ -304,7 +304,11 @@ function RollPage.mount(parent:ScrollingFrame,cb:RollCallbacks)
 		elseif cb.onToggleAutoSell then cb.onToggleAutoSell(not sell) end
 	end)
 	local storage=K.box(side,15,347,302,96,K.base,9,K.line)
-	art(storage,"sedan",4,7,148,80,2)
+	art(storage,"clover",8,0,42,38,2)
+	K.text(storage,52,4,94,30,"УДАЧА",K.mint,14,true)
+	local odds=K.button(storage,8,40,142,44,"Все шансы",Theme.Colors.Primary,function()
+		require(script.Parent.Parent.Parent.Parent.Controllers.DriveController).show("Luck")
+	end)
 	local used=K.text(storage,162,9,130,26,"",K.ice,15,true)
 	K.button(storage,156,40,136,44,"Мои номера",K.raised,function() window.setActivePage("Inventory") end)
 	-- The reel always uses its original pitch. Clip equally at both ends on phones.
@@ -334,6 +338,8 @@ function RollPage.mount(parent:ScrollingFrame,cb:RollCallbacks)
 			move(btn.button,page,2,y,w-4,layout.Touch)
 			y+=layout.Row
 		end
+		move(odds,page,2,y,w-4,layout.Touch)
+		y+=layout.Row
 		move(collection,page,0,y,w,30)
 		page.CanvasSize=UDim2.fromOffset(0,y+36)
 	end)
@@ -360,7 +366,7 @@ function RollPage.mount(parent:ScrollingFrame,cb:RollCallbacks)
 		for i,btn in rolls do
 			btn.setStyle("x"..i,if i==chosen then K.gold else K.raised,if i==chosen then K.base elseif i>maximum then K.muted else K.white,if i==chosen then K.gold else K.line,not pending)
 		end
-		go.setStyle(if pending then "ЗАГРУЗКА..." elseif not near then "ПЕРЕЙТИ К КОМПЬЮТЕРУ" else "ВЫБИТЬ  x"..chosen.."     "..Theme.formatCurrency(cost),
+		go.setStyle(if pending then "ВЫДАЧА НОМЕРОВ" elseif not near then "ПЕРЕЙТИ К КОМПЬЮТЕРУ" else "ВЫБИТЬ  x"..chosen.."     "..Theme.formatCurrency(cost),
 			if near then Theme.Colors.Success else Theme.Colors.Primary,K.white,nil,not pending and (not near or ready))
 		automate.setStyle(if active then "ОСТАНОВИТЬ АВТО" elseif unlocked then "АВТОКРУТКА" else "ОТКРЫТЬ АВТОКРУТКУ",
 			if active then Theme.Colors.Danger else K.gold,if active then K.white else K.base,nil,not pending)

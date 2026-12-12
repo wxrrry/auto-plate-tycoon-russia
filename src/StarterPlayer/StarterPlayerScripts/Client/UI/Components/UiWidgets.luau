@@ -153,6 +153,8 @@ function UiWidgets.createButton(options: {
 	label.Name = "Label"
 	label.BackgroundTransparency = 1
 	if emptyText then
+		label.Position = UDim2.fromOffset(6,0)
+		label.Size = UDim2.new(1,-12,1,0)
 		label.Visible = false
 	elseif isTile and hasIcon then
 		label.AnchorPoint = Vector2.new(0.5, 1)

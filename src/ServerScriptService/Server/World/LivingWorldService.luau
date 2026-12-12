@@ -65,20 +65,6 @@ local STAND_CATEGORIES: { { id: LeaderboardCategory, header: string, suffix: str
 	{ id = "Level", header = "ВЫСШИЙ УРОВЕНЬ ГСК", suffix = "Ур." },
 }
 
-local function getBestPlate(plates: { PlateRecord }): PlateRecord?
-	local best: PlateRecord? = nil
-	local bestScore = -1
-	for _, p in plates do
-		local rank = RARITY_RANK[p.rarity] or 1
-		local score = rank * 1000000 + (p.sellPrice or 0)
-		if score > bestScore then
-			bestScore = score
-			best = p
-		end
-	end
-	return best
-end
-
 local function formatRubles(n: number): string
 	local rounded = math.floor(n)
 	local str = tostring(math.abs(rounded))
@@ -469,6 +455,8 @@ local function buildHighwayDirectionSigns(parent: Instance)
 end
 
 --- Spawns or updates the owner's personal 3D showcase car at their garage with their best 3D license plate.
+local ShowCar=require(game:GetService("ReplicatedStorage").Shared.ShowCar)
+local Vehicles=require(game:GetService("ReplicatedStorage").Shared.Config.Vehicles)
 local function updateOwnerGarageCar(player: Player, garage: Model)
 	local anchor = garage:FindFirstChild("OwnerCarAnchor")
 	if not (anchor and anchor:IsA("BasePart")) then
@@ -476,16 +464,16 @@ local function updateOwnerGarageCar(player: Player, garage: Model)
 	end
 
 	local snap = PlayerDataService.getProfileSnapshot(player)
-	local bestPlate: PlateRecord? = if snap and snap.plates then getBestPlate(snap.plates) else nil
-	local manual=snap and snap.carPlateId~=nil
-	if snap and manual then
-		bestPlate=nil
+	local id=if snap then snap.drive.selected else ""
+	local build=if snap then snap.drive.cars[id] else nil
+	local bestPlate: PlateRecord?=nil
+	if snap then
 		for _,p in snap.plates do
 			if p.id==snap.carPlateId then bestPlate=p break end
 		end
 	end
 	player:SetAttribute("DisplayedPlateId",if bestPlate then bestPlate.id else "")
-	local plateKey = if bestPlate then `{bestPlate.id}:{bestPlate.rarity}:{bestPlate.digits}:{bestPlate.region}:{bestPlate.letters}` elseif manual then "EMPTY" else "DEFAULT"
+	local plateKey=id..":"..tostring(if build then build.paint else 0)..":"..Vehicles.total(build)..":"..(if bestPlate then bestPlate.id..bestPlate.rarity..bestPlate.digits..bestPlate.region..bestPlate.letters else "")
 
 	if ownerCarsByGarage[garage] and lastCarPlateKeyByGarage[garage] == plateKey then
 		return
@@ -498,85 +486,22 @@ local function updateOwnerGarageCar(player: Player, garage: Model)
 	lastCarPlateKeyByGarage[garage] = plateKey
 
 	local rarity = if bestPlate then bestPlate.rarity else "Common"
-	local carColor = if rarity == "Legendary" or rarity == "Mythic"
-		then Color3.fromRGB(28, 30, 36)
-		elseif rarity == "Epic" then Color3.fromRGB(74, 42, 124)
-		elseif rarity == "Rare" then Color3.fromRGB(34, 86, 168)
-		elseif rarity == "Uncommon" then Color3.fromRGB(44, 114, 76)
-		else Color3.fromRGB(168, 52, 48)
-
-	local carModel = Instance.new("Model")
-	carModel.Name = "OwnerShowcaseCar"
+	if not build or not Vehicles.byId[id] then return end
 	local baseCF = anchor.CFrame
-
-	local body = BuildUtils.createPart({
-		Name = "Body",
-		Size = Vector3.new(4.8, 1.75, 10.2),
-		CFrame = baseCF * CFrame.new(0, 1.32, 0),
-		Color = carColor,
-		Material = Enum.Material.SmoothPlastic,
-		Parent = carModel,
-	})
-	carModel.PrimaryPart = body
-
-	BuildUtils.createPart({
-		Name = "Cabin",
-		Size = Vector3.new(4.2, 1.4, 5.2),
-		CFrame = baseCF * CFrame.new(0, 2.85, -0.4),
-		Color = carColor,
-		Material = Enum.Material.SmoothPlastic,
-		Parent = carModel,
-	})
-	BuildUtils.createPart({
-		Name = "Windshield",
-		Size = Vector3.new(3.9, 1.15, 0.14),
-		CFrame = baseCF * CFrame.new(0, 2.8, 2.22) * CFrame.Angles(math.rad(-22), 0, 0),
-		Color = Color3.fromRGB(142, 184, 218),
-		Material = Enum.Material.Glass,
-		Transparency = 0.25,
-		CastShadow = false,
-		Parent = carModel,
-	})
-
-	for _, xW in { -2.2, 2.2 } do
-		for _, zW in { -3.1, 3.1 } do
-			BuildUtils.createPart({
-				Name = "Wheel",
-				Size = Vector3.new(0.65, 1.65, 1.65),
-				CFrame = baseCF * CFrame.new(xW, 0.85, zW) * CFrame.Angles(0, 0, math.pi / 2),
-				Color = Color3.fromRGB(26, 28, 32),
-				Material = Enum.Material.Rubber,
-				Shape = Enum.PartType.Cylinder,
-				Parent = carModel,
-			})
-		end
-		BuildUtils.createPart({
-			Name = "Headlight",
-			Size = Vector3.new(0.8, 0.4, 0.14),
-			CFrame = baseCF * CFrame.new(xW * 0.72, 1.42, 5.12),
-			Color = Color3.fromRGB(255, 244, 210),
-			Material = Enum.Material.Neon,
-			CastShadow = false,
-			Parent = carModel,
-		})
-	end
-
-	if bestPlate or not manual then
-		local plateLetters = if bestPlate then bestPlate.letters else "ААА"
-		local plateDigits = if bestPlate then bestPlate.digits else "001"
-		local plateRegion = if bestPlate then bestPlate.region else "77"
-		local plateType = if bestPlate then bestPlate.plateType else nil
+	local carModel = ShowCar.build(garage,baseCF,Vehicles.byId[id],build,false)
+	carModel:SetAttribute("ShowcaseOwner",player.UserId)
+	if bestPlate then
 
 		PlateModelBuilder.build({
 			name = "OwnerCarFrontPlate",
-			letters = plateLetters,
-			digits = plateDigits,
-			region = plateRegion,
+			letters = bestPlate.letters,
+			digits = bestPlate.digits,
+			region = bestPlate.region,
 			rarity = rarity,
-			plateType = plateType,
+			plateType = bestPlate.plateType,
 			width = 1.65,
 			thickness = 0.045,
-			cframe = baseCF * CFrame.new(0, 1.02, 5.18) * CFrame.Angles(0, math.pi, 0),
+			cframe = baseCF * CFrame.new(0, carModel.PrimaryPart and baseCF:PointToObjectSpace(carModel.PrimaryPart.Position).Y-.35 or 1.03, 5.2) * CFrame.Angles(0, math.pi, 0),
 			includeBolts = true,
 			highDetail = false,
 			emitPointLight = (rarity == "Legendary" or rarity == "Mythic" or rarity == "Epic"),

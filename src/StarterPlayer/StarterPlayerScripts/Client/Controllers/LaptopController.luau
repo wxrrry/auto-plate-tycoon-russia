@@ -699,6 +699,13 @@ local function mountPages()
 	local inventoryScroll = LaptopWindow.registerPage("Inventory", InventoryPage.render)
 	InventoryPage.mount(inventoryScroll, {
 		onMount=mountPlate,
+		onUnMount=function(id:string)
+			runExclusiveAction(function()
+				local res=LaptopApi.drive("unmount",id)
+				if res.ok then LaptopWindow.showStatusMessage("Номер снят с машины",false)
+				else reportApiError(res.error) end
+			end)
+		end,
 		onTrade=function()
 			LaptopController.close()
 			require(ControllersFolder:WaitForChild("ClubController") :: ModuleScript).show("Trade")
@@ -818,22 +825,16 @@ function LaptopController.init()
 		elseif actionId=="Leaderboard" or actionId=="Quests" or actionId=="Settings" or actionId=="Trade" then
 			club.show(actionId)
 			return
-		elseif actionId=="Shop" then
-			require(ControllersFolder:WaitForChild("ShopController") :: ModuleScript).open()
-			return
-		elseif actionId=="Garage" then
-			local res=LaptopApi.teleportToGarage()
-			if res.ok then
-				ProximityController.refresh()
-				LaptopController.openToPage("Inventory")
-			else NotificationController.notifyErrorCode(res.error or "OperationFailed") end
+		elseif actionId=="Shop" or actionId=="Garage" or actionId=="Luck" or actionId=="Collection" then
+			local drive=require(script.Parent.DriveController)
+			drive.show(if actionId=="Shop" then "Store" elseif actionId=="Collection" then "Inventory" else actionId)
 			return
 		end
 		if actionId == "Roll" or actionId == "Upgrade" or actionId == "Inventory" then
 			LaptopController.openToPage(actionId :: LaptopWindow.PageId)
 		elseif actionId == "Upgrades" then
 			LaptopController.openToPage("Upgrade")
-		elseif actionId == "Collection" or actionId == "Vault" then
+		elseif actionId == "Vault" then
 			LaptopController.openToPage("Inventory")
 		elseif actionId == "Perks" or actionId == "Stats" then
 			LaptopController.openToPage("Roll")

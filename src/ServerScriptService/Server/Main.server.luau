@@ -46,6 +46,9 @@ for _, garage in garages do
 	GarageOwnershipService.registerGarage(garage)
 end
 
+require(script.Parent.Services.LuckService).start(PlayerDataService,PlateInventoryService,RemoteRegistry.getEvent("LuckChanged"))
+require(script.Parent.Services.VehicleService).start()
+require(script.Parent.Services.MonetizationService).start()
 PlayerDataService.start()
 GarageOwnershipService.start()
 PlateRollService.start()

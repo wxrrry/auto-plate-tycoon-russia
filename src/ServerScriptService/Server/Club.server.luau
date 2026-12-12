@@ -3,6 +3,7 @@ local players=game:GetService("Players")
 local shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local quests=require(shared.Config.ClubQuests)
 local economy=require(shared.Config.EconomyConfig)
+local luck=require(script.Parent.Services.LuckService)
 local data=require(script.Parent.Services.PlayerDataService)
 local registry=require(script.Parent.Net.RemoteRegistry)
 local validator=require(script.Parent.Net.InputValidator)
@@ -28,16 +29,11 @@ local function sync(s:any)
 end
 local function act(p:Player,op:string,arg:any,rev:any):string?
  local s=sessions[p]
- if op=="mount" and type(arg)=="string" and #arg<=128 then
-  local ok=data.updateProfile(p,function(profile)
-   if arg=="" then profile.carPlateId="" return true,nil end
-   for _,plate in profile.plates do
-    if plate.id==arg then profile.carPlateId=arg return true,nil end
-   end
-   return false,"PlateNotFound"
-  end)
-  if not ok then return "Не удалось изменить номер. Проверьте коллекцию." end
-  return nil
+ if op=="mount" and type(arg)=="string" and #arg<=48 then
+  local ok,reason
+  if arg=="" then ok,reason=luck.UnequipPlate(p,nil,"Car")
+  else ok,reason=luck.EquipPlate(p,arg,"Car") end
+  return if ok then nil else reason or "Номер недоступен"
  end
  if op=="privacy" and type(arg)=="boolean" then
   blocked[p]=arg
@@ -103,7 +99,10 @@ local function act(p:Player,op:string,arg:any,rev:any):string?
     if #a.items>=4 then return "Можно добавить до четырёх номеров" end
     local found=false
     for _,v in d.plates do
-     if v.id==id and not v.locked and not v.placement then table.insert(a.items,v) found=true break end
+     if v.id==id and not v.paid and not v.bound and not v.locked and not v.placement then
+      for _,mounted in d.drive.mounts do if mounted==id then return "Сними номер с автомобиля" end end
+      table.insert(a.items,v) found=true break
+     end
     end
     if not found then return "Номер недоступен" end
    end

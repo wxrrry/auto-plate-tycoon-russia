@@ -127,9 +127,10 @@ end
 
 local function goals(f:ScrollingFrame,d:any)
  local w=width-4
+ button(f,2,4,w,touch,"Ежедневные задания и сезон",c.Primary,function() show("") require(script.Parent.DriveController).show("Progress") end)
  local h=if narrow then 144 else 112
  for i,q in quests do
-  local a=K.surface(f,2,4+(i-1)*(h+gap),w,h)
+  local a=K.surface(f,2,56+(i-1)*(h+gap),w,h)
   local left=if narrow then 72 else math.floor(w*.24)
   art(a,({"roll","money","bag","rewards"})[i] or "gift",gap,gap,left-gap*2,if narrow then 60 else h-16,2)
   local count=if q.key=="collection" then #d.plates else d.stats[q.key] or 0
@@ -151,6 +152,23 @@ local function goals(f:ScrollingFrame,d:any)
 end
 
 local private=false
+local showOther=true
+local watch:RBXScriptConnection?=nil
+local function plateVisibility(node:Instance)
+ if not (node:IsA("SurfaceGui") or node:IsA("BasePart") or node:IsA("ParticleEmitter") or node:IsA("PointLight")) then return end
+ local plate=node:FindFirstAncestor("OwnerCarFrontPlate")
+ if not plate or not plate.Parent or plate.Parent:GetAttribute("ShowcaseOwner")==me.UserId then return end
+ if node:IsA("BasePart") then node.LocalTransparencyModifier=if showOther then 0 else 1
+ elseif node:IsA("SurfaceGui") or node:IsA("ParticleEmitter") or node:IsA("PointLight") then node.Enabled=showOther end
+end
+local function togglePlates()
+ showOther=not showOther
+ if watch then watch:Disconnect() watch=nil end
+ if not showOther then watch=workspace.DescendantAdded:Connect(plateVisibility) end
+ for _,node in workspace:GetDescendants() do
+  if node.Name=="OwnerCarFrontPlate" then for _,part in node:GetDescendants() do plateVisibility(part) end end
+ end
+end
 local function settings(f:ScrollingFrame)
  local lighting=game:GetService("Lighting")
  local hud=me.PlayerGui:FindFirstChild("HudGui")
@@ -160,6 +178,8 @@ local function settings(f:ScrollingFrame)
  }={
   {name="Фоновая музыка",group="ЗВУК",icon="bell",on=audio.isMusicEnabled(),change=audio.toggleMusic},
   {name="Звуки игры",group="ЗВУК",icon="dice",on=audio.effectsOn(),change=audio.toggleEffects},
+  {name="Уведомления",group="ЖУРНАЛ",icon="bell",on=notices.isEnabled(),change=function() notices.setEnabled(not notices.isEnabled()) end},
+  {name="Номера других игроков",group="ГРАФИКА",icon="number",on=showOther,change=togglePlates},
   {name="Тени в гараже",group="ГРАФИКА",icon="garage",on=lighting.GlobalShadows,change=function() lighting.GlobalShadows=not lighting.GlobalShadows end},
   {name="Боковое меню",group="ИНТЕРФЕЙС",icon="settings",on=tiles~=nil and not tiles:GetAttribute("Hidden"),change=function()
    if tiles and tiles:IsA("GuiObject") then
@@ -171,12 +191,50 @@ local function settings(f:ScrollingFrame)
  }
  local w=width-4
  local rowWidth=if narrow then w else math.floor(w*.64)
- local step=if narrow then 76 else 84
+ local step=if narrow then 76 else 74
  local switch=if narrow then 70 else 112
  for i,opt in options do
   local a=K.surface(f,2,4+(i-1)*step,rowWidth,step-gap)
   art(a,opt.icon,8,12,44,44,2)
-  local span=rowWidth-switch-78
+  local slider=i<=2
+  local span=if slider then rowWidth-72 else rowWidth-switch-78
+  if slider then
+   local music=i==1
+   local label=txt(a,60,2,span,20,opt.name,gold,14)
+   local track=Instance.new("TextButton")
+   track.Name=opt.name
+   track.Position=UDim2.fromOffset(60,22)
+   track.Size=UDim2.fromOffset(span,touch)
+   track.Text=opt.name
+   track.TextTransparency=1
+   track.BackgroundTransparency=1
+   track.Parent=a
+   local rail=box(track,0,16,span,12,c.Background,c.Border)
+   local fill=box(rail,0,0,span,12,c.PrimaryAccent)
+   local knob=box(rail,0,-5,22,22,c.TextPrimary)
+   local function display(value:number)
+    label.Text=opt.name.."    "..math.round(value*100).."%"
+    fill.Size=UDim2.fromScale(value,1)
+    knob.Position=UDim2.fromOffset((span-22)*value,-5)
+   end
+   display(audio.volume(music))
+   local drag:InputObject?=nil
+   local function change(input:InputObject)
+    local value=math.clamp((input.Position.X-track.AbsolutePosition.X-11)/(span-22),0,1)
+    audio.setVolume(music,value)
+    display(value)
+   end
+   track.InputBegan:Connect(function(input)
+    if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then drag=input change(input) end
+   end)
+   local input=game:GetService("UserInputService")
+   local moving=input.InputChanged:Connect(function(v)
+    if drag and (v==drag or (drag.UserInputType==Enum.UserInputType.MouseButton1 and v.UserInputType==Enum.UserInputType.MouseMovement)) then change(v) end
+   end)
+   local ended=input.InputEnded:Connect(function(v) if drag==v then drag=nil end end)
+   track.Destroying:Once(function() moving:Disconnect() ended:Disconnect() end)
+   continue
+  end
   txt(a,60,8,span,19,opt.group,gold,12).TextXAlignment=Enum.TextXAlignment.Left
   txt(a,60,26,span,34,opt.name,c.TextPrimary,18).TextXAlignment=Enum.TextXAlignment.Left
   button(a,rowWidth-switch-gap,math.floor((step-gap-touch)/2),switch,touch,if opt.on then "ВКЛ." else "ВЫКЛ.",if opt.on then c.Success else c.Danger,function()
@@ -185,7 +243,7 @@ local function settings(f:ScrollingFrame)
   end)
  end
  if not narrow then
-  local info=K.surface(f,rowWidth+14,4,w-rowWidth-12,5*step-gap)
+  local info=K.surface(f,rowWidth+14,4,w-rowWidth-12,#options*step-gap)
   local span=w-rowWidth-12
   theme.stripes(info,16,16,3)
   txt(info,57,10,span-65,36,"МОЙ ГАРАЖ",gold,20)
@@ -195,8 +253,8 @@ local function settings(f:ScrollingFrame)
   txt(info,10,335,span-20,50,"Изменения применяются сразу",green,14)
  end
  local half=math.floor(w/2)
- button(f,2,5*step+8,half-4,size.Tab,"ОБМЕН",c.Primary,function() show("Trade") end)
- button(f,half+6,5*step+8,half-4,size.Tab,"ГОТОВО",c.Success,function() show("") end)
+ button(f,2,#options*step+8,half-4,size.Tab,"ОБМЕН",c.Primary,function() show("Trade") end)
+ button(f,half+6,#options*step+8,half-4,size.Tab,"ГОТОВО",c.Success,function() show("") end)
 end
 local function tradeView(f:ScrollingFrame,d:any)
  local session=trade
@@ -242,7 +300,9 @@ local function tradeView(f:ScrollingFrame,d:any)
   local cell=math.floor((w-16)/cols)
   local n=0
   for _,v in d.plates do
-   if v.locked or v.placement then continue end
+   local mounted=false
+   for _,id in d.drive.mounts do if id==v.id then mounted=true break end end
+   if mounted or v.locked or v.placement or v.paid or v.bound then continue end
    local b=button(area,3+n%cols*cell,4+math.floor(n/cols)*76,cell-gap,68,"",nil,function() send("item",v.id) end)
    drawPlate(b,v,cell-gap) n+=1
   end

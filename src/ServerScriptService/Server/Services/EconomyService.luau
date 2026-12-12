@@ -18,6 +18,7 @@ local LevelConfig = require(ConfigFolder:WaitForChild("LevelConfig") :: ModuleSc
 local ShopConfig = require(ConfigFolder:WaitForChild("ShopConfig") :: ModuleScript)
 local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 local PlateEvaluator = require(PlatesFolder:WaitForChild("PlateEvaluator") :: ModuleScript)
+local Luck=require(script.Parent.LuckService)
 local PlayerDataService = require(script.Parent:WaitForChild("PlayerDataService") :: ModuleScript)
 
 type PlayerProfile = GameTypes.PlayerProfile
@@ -127,21 +128,19 @@ function EconomyService.getCombinedModifiers(
 	local preserve = EconomyService.getActivePreserveBuff(profile.cellarBuffs, now)
 	local shopBuffs = EconomyService.getActiveShopBuffsMap(profile.activeShopBuffs, now)
 
-	local shopLuck = if shopBuffs.luck then shopBuffs.luck.value else 0
+	local luck=Luck.calculate(profile,now)
 	local shopSell = if shopBuffs.sell then shopBuffs.sell.value else 0
 	local shopDiscount = if shopBuffs.rollDiscount then shopBuffs.rollDiscount.value else 0
 	local shopSpeed = if shopBuffs.autoRollSpeed then shopBuffs.autoRollSpeed.value else 0
 
-	local preserveRareDelta = if preserve then math.max(0, preserve.rareWeightMultiplier - 1) else 0
-	local preserveEliteDelta = if preserve then math.max(0, preserve.eliteWeightMultiplier - 1) else 0
 	local preserveSell = if preserve then preserve.sellBonusMultiplier else 0
 	local preserveCostMult = if preserve then preserve.rollCostMultiplier else 1.0
 	local preserveSpeedMult = if preserve then preserve.autoRollSpeedMultiplier else 1.0
 	local secondFloorWallBonus = if UpgradeConfig.isSecondFloorUnlocked(profile) then 0.25 else 0
 
 	return {
-		rareLuckMultiplier = math.max(1.0, 1 + levelBonuses.luckBonus + shopLuck + preserveRareDelta),
-		eliteLuckMultiplier = math.max(1.0, 1 + levelBonuses.luckBonus + shopLuck + preserveEliteDelta),
+		rareLuckMultiplier = luck.total,
+		eliteLuckMultiplier = luck.elite,
 		sellBonusMultiplier = math.max(0, levelBonuses.sellBonus + shopSell + preserveSell),
 		rollCostMultiplier = math.max(0.35, (1 - levelBonuses.rollDiscount - shopDiscount) * preserveCostMult),
 		autoRollSpeedMultiplier = math.max(0.30, (1 - shopSpeed) * preserveSpeedMult),

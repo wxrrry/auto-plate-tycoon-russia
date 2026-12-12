@@ -16,6 +16,7 @@ local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local PlateRarityConfig = require(ConfigFolder:WaitForChild("PlateRarityConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
+local Progress=require(ConfigFolder:WaitForChild("ClubProgression") :: ModuleScript)
 local UpgradeConfig = require(ConfigFolder:WaitForChild("UpgradeConfig") :: ModuleScript)
 local PlateFormatter = require(PlatesFolder:WaitForChild("PlateFormatter") :: ModuleScript)
 
@@ -32,6 +33,7 @@ type SlotKind = GameTypes.SlotKind
 export type InventoryCallbacks = {
 	onTrade: () -> (),
 	onMount: (string) -> (),
+	onUnMount: (string) -> (),
 	onPlacePlate: (plateId: string, slotKind: SlotKind) -> (),
 	onRemovePlate: (plateId: string) -> (),
 	onSellPlate: (plateId: string) -> (),
@@ -166,6 +168,7 @@ local function buildFingerprint(snapshot: ProfileSnapshot): string
 	local parts = table.create((if snapshot.plates then #snapshot.plates else 0) + 4)
 	table.insert(parts, tostring(activeFilter))
 	table.insert(parts,tostring(snapshot.carPlateId))
+	for car,id in snapshot.drive.mounts do table.insert(parts,car..id) end
 	table.insert(parts, tostring(snapshot.upgrades.autoSell))
 	table.insert(parts, tostring(cachedNearComputer))
 	table.insert(parts, tostring(cachedBusy))
@@ -316,6 +319,8 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 		pLbl.ZIndex = 8
 		pLbl.Parent = card
 
+		local mountedHere=false
+		for _,id in snapshot.drive.mounts do if id==plate.id then mountedHere=true break end end
 		local statusParts: { string } = {}
 		if plate.placement then
 			local placeName = if plate.placement.kind == "Wall" then "Стена" else "Стеллаж"
@@ -339,7 +344,14 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 		sLbl.TextColor3 = if plate.locked then Color3.fromRGB(251, 191, 36) else Color3.fromRGB(168, 184, 206)
 		sLbl.TextSize = 11
 		sLbl.TextXAlignment = Enum.TextXAlignment.Right
-		sLbl.Text=if plate.locked then "ЗАМОК" elseif plate.placement then "В ГАРАЖЕ" else ""
+		local wall=plate.placement and plate.placement.kind=="Wall"
+		sLbl.Text=if mountedHere then "НА АВТО" elseif wall then "СТЕНА" elseif plate.placement then "ПОЛКА" else "СКЛАД"
+		local hover=K.box(card,4,74,160,40,Theme.Club.Ink,6)
+		hover.ZIndex=12 hover.Visible=false
+		local luckText=K.text(hover,4,1,152,38,Progress.describe(plate),Theme.Club.Mint,13,true)
+		luckText.TextWrapped=true luckText.ZIndex=13
+		card.MouseEnter:Connect(function() hover.Visible=true end)
+		card.MouseLeave:Connect(function() hover.Visible=false end)
 		rLbl.TextXAlignment=Enum.TextXAlignment.Center
 		sLbl.ZIndex = 8
 		sLbl.Parent = card
@@ -356,14 +368,14 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 		local big=createMiniPlate(plate,true)
 		big.Position=UDim2.fromOffset(31,53)
 		big.Parent=side
-		caption(147,rarityName,rColor,18)
-		caption(177,table.concat(statusParts,"  /  "),Theme.Colors.TextSecondary,14)
-		local mountedId=snapshot.carPlateId or game:GetService("Players").LocalPlayer:GetAttribute("DisplayedPlateId")
-		local mountedHere=mountedId==plate.id
-		createCardActionButton(side,if mountedHere then "Снять с авто" else "На авто","btn_green_9s",UDim2.fromOffset(114,200),UDim2.fromOffset(112,52),cachedBusy,function()
-			if callbacks then callbacks.onMount(if mountedHere then "" else plate.id) end
+		caption(141,rarityName.."   •   "..sLbl.Text,rColor,16)
+		caption(169,Progress.describe(plate),Theme.Club.Mint,14)
+		createCardActionButton(side,if mountedHere then "Снять с авто" else "На авто","btn_green_9s",UDim2.fromOffset(114,200),UDim2.fromOffset(112,52),cachedBusy or wall==true,function()
+			if callbacks then
+				if mountedHere then callbacks.onUnMount(plate.id) else callbacks.onMount(plate.id) end
+			end
 		end)
-		createCardActionButton(side,"ОБМЕН","btn_blue_9s",UDim2.fromOffset(232,200),UDim2.fromOffset(87,52),false,function() if callbacks then callbacks.onTrade() end end)
+		createCardActionButton(side,"ОБМЕН","btn_blue_9s",UDim2.fromOffset(232,200),UDim2.fromOffset(87,52),plate.bound==true or plate.paid==true or mountedHere or plate.locked==true or plate.placement~=nil,function() if callbacks then callbacks.onTrade() end end)
 		local price=pLbl:Clone()
 		price.Position=UDim2.fromOffset(10,203) price.Size=UDim2.fromOffset(98,42)
 		price.TextScaled=true price.TextXAlignment=Enum.TextXAlignment.Center price.Parent=side
@@ -372,7 +384,7 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 			local x=12+158*(slot%2)
 			local y=258+56*math.floor(slot/2)
 			slot+=1
-			createCardActionButton(side,txt,style,UDim2.fromOffset(x,y),UDim2.fromOffset(148,52),disabled,cb)
+			createCardActionButton(side,txt,style,UDim2.fromOffset(x,y),UDim2.fromOffset(148,52),disabled or (mountedHere and (txt=="На стену" or txt=="Стена")),cb)
 		end
 		local placementKind = if plate.placement then plate.placement.kind else nil
 		local isOnRack = (placementKind == "Rack")
@@ -476,10 +488,10 @@ local function rebuildGrid(snapshot: ProfileSnapshot)
 			end
 		)
 
-		local canSell = canOperate and isOnRack and not isLocked
+		local canSell = canOperate and isOnRack and not isLocked and not mountedHere and not plate.paid
 		action(
 			card,
-			if isLocked then "Зам." elseif not isOnRack then "В стел." else "Продать",
+			if plate.paid then "Личный" elseif mountedHere then "На авто" elseif isLocked then "Зам." elseif not isOnRack then "В стел." else "Продать",
 			if canSell then "btn_green_9s" else "tab_inactive_9s",
 			UDim2.fromOffset(234, 74),
 			UDim2.fromOffset(84, 34),

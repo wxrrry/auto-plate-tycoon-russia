@@ -124,7 +124,7 @@ function MainMenuController.init()
 	local view: MainMenuView.MenuViewHandle
 	local inputConn: RBXScriptConnection? = nil
 
-	local function startTransition()
+	local function startTransition(destination:string?)
 		if transitioning then
 			return
 		end
@@ -205,6 +205,7 @@ function MainMenuController.init()
 			-- Show gameplay HUD and dispose Main Menu GUI
 			HudView.setVisible(true)
 			view.destroy()
+			if destination then require(script.Parent.DriveController).show(destination) end
 		end)
 	end
 

@@ -81,6 +81,7 @@ local CATEGORY_STYLES: { [NotificationCategory]: CategoryStyle } = {
 local ERROR_MESSAGES: { [string]: string } = {
 	InsufficientFunds = "Недостаточно рублей для выполнения операции.",
 	CollectionFull = "Коллекция заполнена — продайте лишние номера или сложите в ящики подвала.",
+	PlateMounted = "Номер уже установлен. Снимите его с машины перед этим действием.",
 	NotAtGarageComputer = "Подойдите к компьютеру внутри своего гаража.",
 	NotInOwnBasement = "Спуститесь в подвал собственного гаража.",
 	NotAtTeaShop = "Подойдите к Чайной лавке у шлагбаума, чтобы купить товар.",

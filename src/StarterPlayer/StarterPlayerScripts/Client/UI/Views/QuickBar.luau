@@ -36,15 +36,28 @@ return function(parent:ScreenGui,route:(string)->(),auto:()->())
 	end
 	local stats=K.box(bar,0,0,228,128,dark)
 	stats.BackgroundTransparency=1
-	local profile=action(stats,4,-10,214,47,dark,function() route("Profile") end)
+	local profile=action(stats,4,-10,156,47,dark,function() route("Luck") end)
 	local face=profile:FindFirstChild("VisualBody")
 	if face and face:IsA("Frame") then face.Visible=false end
-	local luck=text(profile,28,2,176,20,"",K.mint,14)
-	local prestige=text(profile,28,23,176,20,"",K.gold,14)
+	local luck=text(profile,28,2,122,20,"Удача",K.mint,14)
+	local prestige=text(profile,28,23,122,20,"Престиж",K.gold,14)
 	luck.TextXAlignment=Enum.TextXAlignment.Left
 	prestige.TextXAlignment=Enum.TextXAlignment.Left
 	art(profile,"clover",4,0,22,22,7)
 	art(profile,"trophy",4,23,21,21,7)
+	local account=K.button(stats,164,-9,54,44,"Я",K.raised,function() route("Profile") end)
+	account.Name="Профиль"
+	if art(account,"passport",8,3,38,38,7) then
+		local label=account:FindFirstChild("Label",true)
+		if label and label:IsA("TextLabel") then label.Visible=false end
+	end
+	local detail=K.surface(stats,6,-112,254,96)
+	detail.Visible=false detail.ZIndex=12
+	local sources=text(detail,8,6,238,84,"Удача",K.white,15)
+	sources.TextWrapped=true
+	profile.MouseEnter:Connect(function() detail.Visible=true end)
+	profile.MouseLeave:Connect(function() detail.Visible=false end)
+	local previous:number?=nil
 	local function meter(y:number,id:number,color:Color3)
 		art(stats,({"gift","bag","trophy"})[id-62],9,y-3,22,23,4)
 		local track=K.box(stats,35,y,183,17,dark,5,edge)
@@ -184,7 +197,7 @@ return function(parent:ScreenGui,route:(string)->(),auto:()->())
 	art(garage,"key",4,5,26,22,7)
 	local garageText=text(garage,31,1,89,31,"В БОКС",K.gold,13)
 	local settings=action(wallet,136,47,33,33,dark,function() route("Settings") end)
-	if not art(settings,"settings",4,4,24,24,7) then text(settings,0,0,33,33,"...",white,14) end
+	if not art(settings,"settings",4,4,24,24,7) then text(settings,0,0,33,33,"Меню",white,14) end
 	local automatic=action(wallet,174,47,32,33,dark,auto)
 	local indicator=text(automatic,0,0,32,33,"A",K.muted,18)
 	local buff=text(bar,0,0,485,26,"",K.gold,14)
@@ -213,7 +226,8 @@ return function(parent:ScreenGui,route:(string)->(),auto:()->())
 		return button
 	end
 	shortcut(0,"passport","Я",function() route("Profile") end)
-	shortcut(1,"key","Бокс",function() route("Teleport") end)
+	local charm=shortcut(1,"clover","Удача",function() route("Luck") end)
+	charm.Name="Удача"
 	local turbo=shortcut(2,"icon_auto_turbo","Авто",auto)
 	local ring=Theme.addStroke(turbo,K.mint,2,1)
 	shortcut(3,"settings","Меню",function() route("Settings") end)
@@ -267,11 +281,27 @@ return function(parent:ScreenGui,route:(string)->(),auto:()->())
 		garageText.Text=if m.garageNumber then "БОКС "..m.garageNumber else "В БОКС"
 		cost.Text=Theme.formatCurrency(m.rollCost)
 		amount.Text=cash.Text
-		level.Text="LVL "..(m.level or 1).."   /   "..m.collectionCount.." из "..m.maxCollection
+		level.Text=string.format("Удача ×%.3f   /   Ур. %d",m.luck or 1,m.level or 1)
 		caption.Text="ВЫБИТЬ\n"..cost.Text
 		ring.Transparency=if m.autoRollActive then 0 else 1
 		rollText.Text=if m.selectedRollCount>1 then "ВЫБИТЬ x"..m.selectedRollCount else "ВЫБИТЬ НОМЕР"
-		luck.Text=string.format("Удача  x%.2f",m.luck or 1)
+		local value=m.luck or 1
+		luck.Text=string.format("Удача  ×%.3f",value)
+		if m.luckInfo then
+			local a=m.luckInfo
+			sources.Text=string.format("База ×%g    •    Ночь ×%g\nСтена +%g%%    •    Авто +%g%%\nЧай +%g%%    •    Буст ×%g\nНажми для всех бонусов",a.base,a.night,a.wall*100,a.car*100,a.tea*100,a.boost)
+		end
+		if previous and math.abs(value-previous)>.00001 then
+			local diff=value-previous
+			local delta=text(bar,0,0,146,34,string.format("%+.3f",diff),if diff>0 then K.mint else K.gold,22)
+			delta.ZIndex=15
+			delta.Position=UDim2.new(if compact then .5 else 0,if compact then -73 else 0,0,-36)
+			local fade=game:GetService("TweenService"):Create(delta,TweenInfo.new(Theme.Motion.Pulse,Theme.Motion.Ease,Theme.Motion.Direction),{
+				Position=delta.Position-UDim2.fromOffset(0,42),TextTransparency=1,TextStrokeTransparency=1})
+			fade.Completed:Once(function() delta:Destroy() end)
+			fade:Play()
+		end
+		previous=value
 		prestige.Text="Престиж   ".."LVL "..(m.level or 1)
 		set(space,m.maxCollection-m.collectionCount,m.maxCollection)
 		spaceText.Text="Свободно  "..(m.maxCollection-m.collectionCount).." / "..m.maxCollection

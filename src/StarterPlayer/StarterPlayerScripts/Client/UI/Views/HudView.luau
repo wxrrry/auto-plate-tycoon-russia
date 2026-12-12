@@ -22,6 +22,7 @@ export type HudRenderModel = {
 	plates: {GameTypes.PlateRecord},
 	balance: number,
 	luck: number,
+	luckInfo: any,
 	carPlateId: string?,
 	garageNumber: string?,
 	hasOwnedGarage: boolean,

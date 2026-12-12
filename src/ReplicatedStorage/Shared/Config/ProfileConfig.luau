@@ -6,7 +6,7 @@
 
 local ProfileConfig = {}
 
-ProfileConfig.DATA_VERSION = 1
+ProfileConfig.DATA_VERSION = 2
 ProfileConfig.DATASTORE_NAME = "AutoPlateTycoon_ProfileStore_v1"
 
 ProfileConfig.STARTING_LEVEL = 1

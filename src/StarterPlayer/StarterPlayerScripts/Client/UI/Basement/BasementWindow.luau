@@ -251,6 +251,11 @@ local function renderPreservesTab(snapshot: ProfileSnapshot, isBusy: boolean)
 	end
 end
 
+local function canDeposit(snapshot:ProfileSnapshot,p:PlateRecord):boolean
+	if p.placement then return false end
+	for _,id in snapshot.drive.mounts do if p.id==id then return false end end
+	return true
+end
 local function buildCratesRenderKey(snapshot: ProfileSnapshot, isBusy: boolean): string
 	local parts = {
 		tostring(activeCrateIndex),
@@ -266,7 +271,7 @@ local function buildCratesRenderKey(snapshot: ProfileSnapshot, isBusy: boolean):
 		end
 	end
 	for _, p in snapshot.plates do
-		if p.placement == nil then
+		if canDeposit(snapshot,p) then
 			table.insert(parts, p.id)
 		end
 	end
@@ -322,7 +327,7 @@ local function renderCratesTab(snapshot: ProfileSnapshot, isBusy: boolean)
 	local unplacedPlates: { PlateRecord } = {}
 	for i = #snapshot.plates, 1, -1 do
 		local p = snapshot.plates[i]
-		if p.placement == nil then
+		if canDeposit(snapshot,p) then
 			table.insert(unplacedPlates, p)
 		end
 	end

@@ -135,11 +135,16 @@ function AudioController.cue(name:string)
 	end
 end
 
+local musicVolume=1
+local effectsVolume=1
+function AudioController.volume(music:boolean):number
+	return if music then (if musicMuted then 0 else musicVolume) else (if sfxGroup then sfxGroup.Volume else 0)
+end
 function AudioController.effectsOn():boolean
 	return not sfxGroup or sfxGroup.Volume>0
 end
 function AudioController.toggleEffects()
-	if sfxGroup then sfxGroup.Volume=if sfxGroup.Volume>0 then 0 else 1 end
+	if sfxGroup then sfxGroup.Volume=if sfxGroup.Volume>0 then 0 else effectsVolume end
 end
 
 local function clearCharacterConnections()
@@ -282,6 +287,18 @@ function AudioController.toggleMusic()
 			TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 			{ Volume = targetVol }
 		):Play()
+	end
+end
+
+function AudioController.setVolume(music:boolean,value:number)
+	local amount=math.clamp(value,0,1)
+	if music and musicGroup then
+		if amount>0 then musicVolume=amount end
+		musicGroup.Volume=musicVolume
+		if (amount==0)~=musicMuted then AudioController.toggleMusic() end
+	elseif not music and sfxGroup then
+		if amount>0 then effectsVolume=amount end
+		sfxGroup.Volume=amount
 	end
 end
 

@@ -36,6 +36,7 @@ end
 
 safeInit("NotificationController", NotificationController.init)
 safeInit("ProximityController", ProximityController.init)
+safeInit("DriveController",function() require(ControllersFolder:WaitForChild("DriveController") :: ModuleScript).init() end)
 safeInit("HudController", HudController.init)
 safeInit("LaptopController", LaptopController.init)
 safeInit("BasementController", BasementController.init)

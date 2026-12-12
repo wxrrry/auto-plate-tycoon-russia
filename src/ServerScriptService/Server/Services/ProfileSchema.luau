@@ -27,6 +27,9 @@ export type CrateRule = GameTypes.CrateRule
 export type ActiveShopBuff = GameTypes.ActiveShopBuff
 export type ShopEffectKind = GameTypes.ShopEffectKind
 
+local Progress=require(script.Parent.DriveProgress)
+local Luck=require(script.Parent.LuckService)
+local Progression=require(ConfigFolder.ClubProgression)
 local ProfileSchema = {}
 
 local function isFiniteNonNegInt(value: unknown): boolean
@@ -90,6 +93,8 @@ function ProfileSchema.createDefault(now: number): PlayerProfile
 	return {
 		dataVersion = ProfileConfig.DATA_VERSION,
 		balance = EconomyConfig.STARTING_BALANCE,
+		drive=Progress.clean(nil),
+		receipts={},
 		xp = ProfileConfig.STARTING_XP,
 		level = ProfileConfig.STARTING_LEVEL,
 		nextPlateSeq = 1,
@@ -193,6 +198,9 @@ local function sanitizePlates(
 				rarity = rarity,
 				plateType = plateType,
 				priceVariance = priceVariance,
+				luck=Progression.plateLuck[rarity],
+				paid=raw.paid==true,
+				bound=raw.bound==true,
 				rolledAt = rolledAt,
 				locked = locked,
 				placement = nil,
@@ -455,6 +463,9 @@ function ProfileSchema.reconcileAndSanitize(raw: unknown, now: number): PlayerPr
 		plate.placement = placementByPlateId[plate.id]
 	end
 
+	local drive=Progress.clean(src.drive)
+	Progress.calendar(drive,now)
+	carPlateId=Progress.reconcileMounts(drive,cleanPlates,carPlateId)
 	local rawUpgrades = if typeof(src.upgrades) == "table" then (src.upgrades :: { [string]: unknown }) else {}
 	local multiRollLevel = sanitizeNumber(rawUpgrades.multiRoll, 1, 1, EconomyConfig.MAX_MULTI_ROLL_LEVEL, true)
 	local autoRollLevel = sanitizeNumber(rawUpgrades.autoRoll, 0, 0, EconomyConfig.MAX_AUTO_ROLL_LEVEL, true)
@@ -526,6 +537,8 @@ function ProfileSchema.reconcileAndSanitize(raw: unknown, now: number): PlayerPr
 		garageRackPlacements = rackPlacements,
 		wallPlacements = wallPlacements,
 		carPlateId = carPlateId,
+		drive=drive,
+		receipts=Progress.cleanReceipts(src.receipts),
 		upgrades = {
 			multiRoll = multiRollLevel,
 			autoRoll = autoRollLevel,
@@ -564,8 +577,10 @@ end
 
 -- Step-by-step migration handlers: migrations[n] upgrades v(n) -> v(n + 1).
 local migrations: { [number]: (data: { [string]: any }, now: number) -> () } = {
-	-- Example for future v1 -> v2:
-	-- [1] = function(data, now) ... end,
+	[1]=function(profile,_now)
+		profile.drive=Progress.clean(profile.drive)
+		profile.receipts=Progress.cleanReceipts(profile.receipts)
+	end,
 }
 
 --- Migrates profile data forward to ProfileConfig.DATA_VERSION and validates it.
@@ -610,6 +625,8 @@ function ProfileSchema.toClientSnapshot(profile: PlayerProfile): ProfileSnapshot
 		garageRackPlacements = ProfileSchema.deepClone(profile.garageRackPlacements),
 		wallPlacements = ProfileSchema.deepClone(profile.wallPlacements),
 		carPlateId = profile.carPlateId,
+		drive=ProfileSchema.deepClone(profile.drive),
+		luckInfo=Luck.calculate(profile,os.time()),
 		upgrades = ProfileSchema.deepClone(profile.upgrades),
 		unlocks = ProfileSchema.deepClone(profile.unlocks),
 		automation = ProfileSchema.deepClone(profile.automation),

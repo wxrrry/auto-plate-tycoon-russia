@@ -473,7 +473,7 @@ local function createOrnatePhotoFrame(parent: Frame, x: number, y: number): (Ima
 	fallback.BackgroundTransparency = 1
 	fallback.Size = UDim2.fromScale(1, 1)
 	fallback.Font = Theme.Fonts.Bold
-	fallback.Text = "?"
+	fallback.Text = "ГСК"
 	fallback.TextColor3 = COLORS.InkLabel
 	fallback.TextSize = 36
 	fallback.ZIndex = 5
@@ -484,7 +484,7 @@ local function createOrnatePhotoFrame(parent: Frame, x: number, y: number): (Ima
 	img.BackgroundTransparency = 1
 	img.Size = UDim2.fromScale(1, 1)
 	img.ScaleType = Enum.ScaleType.Crop
-	img.Image = ""
+	img.Image = "rbxthumb://type=AvatarHeadShot&id="..Players.LocalPlayer.UserId.."&w=180&h=180"
 	img.ZIndex = 6
 	img.Parent = photoFrame
 

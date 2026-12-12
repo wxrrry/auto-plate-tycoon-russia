@@ -28,6 +28,7 @@ type RegionMatchEntry = {
 	digits: string,
 }
 
+local Progression=require(ConfigFolder.ClubProgression)
 local PlateGenerator = {}
 
 local rng = Random.new()
@@ -394,6 +395,7 @@ function PlateGenerator.generateForRarity(
 		digits = finalDigits,
 		region = finalRegion,
 		rarity = verifiedEval.rarity,
+		luck=Progression.plateLuck[verifiedEval.rarity],
 		priceVariance = priceVariance,
 		rolledAt = rolledAt,
 		locked = false,

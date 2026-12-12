@@ -189,6 +189,7 @@ function BasementService.syncPlayerBasement(player: Player)
 end
 
 local function isPlatePlacedOnGarage(profile: PlayerProfile, plate: PlateRecord): boolean
+	for _,id in profile.drive.mounts do if plate.id==id then return true end end
 	if plate.placement ~= nil then
 		return true
 	end

@@ -161,12 +161,7 @@ local function executeRollInternal(player: Player, explicitCount: number?, useSe
 
 		local now = os.time()
 		local mods = EconomyService.getCombinedModifiers(profile, now)
-		local nightMult = if BasementConfig.isNightHour(BasementConfig.getMoscowClockTime())
-			then BasementConfig.NIGHT_LUCK_MULTIPLIER
-			else 1.0
-		local rareMult = mods.rareLuckMultiplier * nightMult
-		local eliteMult = mods.eliteLuckMultiplier * nightMult
-		local batch, nextSeq = PlateGenerator.generateBatch(profile.nextPlateSeq, count, now, rareMult, eliteMult)
+		local batch, nextSeq = PlateGenerator.generateBatch(profile.nextPlateSeq, count, now, mods.rareLuckMultiplier, mods.eliteLuckMultiplier)
 		profile.nextPlateSeq = nextSeq
 		profile.stats.totalRolled += count
 
@@ -181,6 +176,7 @@ local function executeRollInternal(player: Player, explicitCount: number?, useSe
 		unlockedMilestones = unlocked
 
 		for _, plate in batch do
+			if profile.drive.boostAllowed and profile.drive.boostUntil>now then plate.bound=true end
 			if shouldAutoSellNewPlate(profile, plate) then
 				local creditOk, credited, creditErr = EconomyService.applySaleCreditToProfile(profile, plate, true)
 				if not creditOk or not credited then

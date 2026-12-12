@@ -104,12 +104,17 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 
 	LaptopAssets.createShadowedText(listHeader, "Title", {
 		font = Enum.Font.GothamBlack,
-		text = "УЛУЧШЕНИЯ ОБОРУДОВАНИЯ И ГАРАЖА",
+		text = "МАСТЕРСКАЯ",
 		color = Color3.fromRGB(255, 255, 255),
 		textSize = 15,
 		zIndex = 7,
 	})
 
+	local toTree=require(UIFolder.Views.DashboardKit).button(listHeader,0,-2,148,44,"Тюнинг авто",Theme.Colors.Primary,function()
+		require(UIFolder.Parent.Controllers.DriveController).show("Tree")
+	end)
+	toTree.Position=UDim2.new(1,-152,0,-2)
+	toTree.ZIndex=10
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "UpgradeScroll"
 	scroll.BackgroundTransparency = 1
@@ -442,8 +447,9 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 		scroll.AutomaticCanvasSize=Enum.AutomaticSize.None
 		scroll.CanvasPosition=Vector2.zero
 		scroll.CanvasSize=UDim2.fromOffset(0,h)
-		move(scroll,page,0,Theme.Layout.Row,w,h)
-		page.CanvasSize=UDim2.fromOffset(0,h+Theme.Layout.Row)
+		move(toTree,page,2,Theme.Layout.Row,w-4,Theme.Layout.Touch)
+		move(scroll,page,0,Theme.Layout.Row*2,w,h)
+		page.CanvasSize=UDim2.fromOffset(0,h+Theme.Layout.Row*2)
 	end)
 end
 

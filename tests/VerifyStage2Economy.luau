@@ -21,6 +21,8 @@ local TypesFolder = Shared:WaitForChild("Types")
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local LevelConfig = require(ConfigFolder:WaitForChild("LevelConfig") :: ModuleScript)
+local Calendar=require(ConfigFolder.ClubProgression)
+local Basement=require(ConfigFolder.BasementConfig)
 local ShopConfig = require(ConfigFolder:WaitForChild("ShopConfig") :: ModuleScript)
 
 local ServerFolder = ServerScriptService:WaitForChild("Server")
@@ -28,6 +30,7 @@ local ServicesFolder = ServerFolder:WaitForChild("Services")
 
 local EconomyService = require(ServicesFolder:WaitForChild("EconomyService") :: ModuleScript)
 local LeaderboardService = require(ServicesFolder:WaitForChild("LeaderboardService") :: ModuleScript)
+local DriveProgress=require(ServicesFolder.DriveProgress)
 local ShopService = require(ServicesFolder:WaitForChild("ShopService") :: ModuleScript)
 
 type ProfileSnapshot = GameTypes.ProfileSnapshot
@@ -191,6 +194,8 @@ do
 	local now = 1_700_000_000
 	local mockProfile: ProfileSnapshot = {
 		dataVersion = 2,
+		drive=DriveProgress.clean(nil),
+		luckInfo={},
 		balance = 50_000,
 		xp = 100,
 		level = 50,
@@ -226,7 +231,10 @@ do
 
 	local mods = EconomyService.getCombinedModifiers(mockProfile, now)
 	-- Level 50: luckBonus=0.05, sellBonus=0.05, rollDiscount=0.05, wallIncomeBonus=0.05
-	check(approxEqual(mods.rareLuckMultiplier, 2.05), `Combined rareLuck expected 2.05, got {mods.rareLuckMultiplier}`)
+	local night=if Basement.isNightHour(((now+10800)%86400)/3600) then Basement.NIGHT_LUCK_MULTIPLIER else 1
+	local season=Calendar.season(now)
+	local expected=(2.05+Calendar.seasons[season].luck)*night
+	check(approxEqual(mods.rareLuckMultiplier,expected), "Combined tea, level, season and night mismatch")
 	check(approxEqual(mods.sellBonusMultiplier, 0.30), `Combined sellBonus expected 0.30, got {mods.sellBonusMultiplier}`)
 	check(approxEqual(mods.rollCostMultiplier, (1 - 0.05 - 0.30) * 0.8), `Combined rollCostMultiplier mismatch: {mods.rollCostMultiplier}`)
 	check(approxEqual(mods.autoRollSpeedMultiplier, (1 - 0.35) * 0.8), `Combined autoRollSpeedMultiplier mismatch: {mods.autoRollSpeedMultiplier}`)
@@ -244,6 +252,8 @@ do
 	local now = 1_700_000_000
 	local profile: ProfileSnapshot = {
 		dataVersion = 2,
+		drive=DriveProgress.clean(nil),
+		luckInfo={},
 		balance = 0,
 		xp = 0,
 		level = 1,

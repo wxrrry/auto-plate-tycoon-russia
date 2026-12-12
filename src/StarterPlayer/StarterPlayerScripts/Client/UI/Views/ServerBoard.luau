@@ -106,7 +106,7 @@ return function(hud:ScreenGui)
 			local aa,bb=read(a,sort),read(b,sort)
 			return if aa==bb then a.UserId<b.UserId else aa>bb
 		end)
-		local step=if small then 94 else 68
+		local step=if small then 142 else 108
 		for i,p in group do
 			local mine=p==me
 			local row=K.box(list,2,(i-1)*step+2,inner-4,step-7,if mine then Color3.fromHex("214866") else K.base,9,if mine then K.ice else nil)
@@ -120,10 +120,22 @@ return function(hud:ScreenGui)
 			K.text(row,x,y,unit,32,if ready then "УР. "..read(p,"BoardLevel") else "-",K.gold,16,true)
 			K.text(row,x+unit,y,unit,32,if ready then tostring(read(p,"BoardCount")) else "-",K.ice,16,true)
 			K.text(row,x+unit*2,y,unit,32,if ready then Theme.formatCurrency(read(p,"BoardCash")) else "-",K.mint,17,true)
+			if not mine then
+				K.button(row,8,step-56,inner-20,Theme.Layout.Touch,"Пригласить в обмен",Theme.Colors.Primary,function()
+					local result=require(script.Parent.Parent.Parent.Controllers.LaptopApi).club("invite",p.Name)
+					if result.ok then close() end
+					Notices.showToast({tag="ОБМЕН",title=p.DisplayName,message=if result.ok then "Приглашение отправлено" else result.error or "Игрок недоступен",accentColor=K.gold,iconKey="club"})
+				end)
+			else
+				K.button(row,8,step-56,inner-20,Theme.Layout.Touch,"Мой гараж",K.raised,function()
+					close()
+					require(script.Parent.Parent.Parent.Controllers.DriveController).show("Garage")
+				end)
+			end
 		end
 		list.CanvasSize=UDim2.fromOffset(0,step*#group)
 	end
-	local switch=K.button(panel,496,11,178,43,"",K.raised,function()
+	local switch=K.button(panel,496,11,178,44,"",K.raised,function()
 		log=not log
 		list.CanvasPosition=Vector2.zero
 		refresh()

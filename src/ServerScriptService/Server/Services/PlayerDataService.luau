@@ -16,6 +16,7 @@ local ConfigFolder = Shared:WaitForChild("Config")
 local GameTypes = require(TypesFolder:WaitForChild("GameTypes") :: ModuleScript)
 local EconomyConfig = require(ConfigFolder:WaitForChild("EconomyConfig") :: ModuleScript)
 local ProfileConfig = require(ConfigFolder:WaitForChild("ProfileConfig") :: ModuleScript)
+local Progress = require(script.Parent.DriveProgress)
 local ProfileSchema = require(script.Parent:WaitForChild("ProfileSchema") :: ModuleScript)
 
 local VendorFolder = script.Parent.Parent:WaitForChild("Vendor")
@@ -30,6 +31,7 @@ type ProfileSignal = {
 
 type ProfileObject = {
 	Data: PlayerProfile,
+	LastSavedData: PlayerProfile,
 	OnSessionEnd: ProfileSignal,
 	OnSave: ProfileSignal,
 	OnAfterSave: ProfileSignal,
@@ -444,6 +446,8 @@ function PlayerDataService.updateProfile(
 		return false, "InvalidBalanceInvariant"
 	end
 
+	local valid,invariant=Progress.finish(profile.Data,workingCopy,os.time())
+	if not valid then return false,invariant end
 	profile.Data = workingCopy
 	emitChanged(player, profile.Data)
 	scheduleDebouncedSave(player)
@@ -462,7 +466,7 @@ function PlayerDataService.swapOffers(a:Player,b:Player,first:any,second:any):bo
 		local items:{GameTypes.PlateRecord}={}
 		for _,p in offer.items do
 			for i,v in profile.plates do
-				if v.id==p.id and not v.locked and not v.placement and v.letters==p.letters and v.digits==p.digits and v.region==p.region and v.rarity==p.rarity then
+				if v.id==p.id and not v.paid and not v.bound and not v.locked and not v.placement and v.letters==p.letters and v.digits==p.digits and v.region==p.region and v.rarity==p.rarity then
 					table.insert(items,table.remove(profile.plates,i))
 					break
 				end
@@ -486,12 +490,32 @@ function PlayerDataService.swapOffers(a:Player,b:Player,first:any,second:any):bo
 	end
 	if not deposit(left,y,second.cash) or not deposit(right,x,first.cash) then return false end
 	-- Both copies are checked before either session changes. No yields until commit.
+	if not Progress.finish(pa.Data,left,os.time()) or not Progress.finish(pb.Data,right,os.time()) then return false end
 	pa.Data,pb.Data=left,right
 	emitChanged(a,left)
 	emitChanged(b,right)
 	scheduleDebouncedSave(a)
 	scheduleDebouncedSave(b)
 	return true
+end
+
+-- Roblox may replay a receipt while a save is in flight. Acknowledge only
+-- after ProfileStore has returned the matching marker from durable storage.
+function PlayerDataService.saveReceipt(player:Player,key:string):boolean
+	local profile=profiles[player]
+	if not profile or not profile:IsActive() then return false end
+	local function saved():boolean
+		local data=profile.LastSavedData
+		return data~=nil and data.receipts~=nil and data.receipts[key]==true
+	end
+	if saved() then return true end
+	profile:Save()
+	local deadline=os.clock()+15
+	repeat
+		task.wait(.25)
+		if saved() then return true end
+	until not profile:IsActive() or os.clock()>=deadline
+	return false
 end
 
 function PlayerDataService.forceSave(player: Player): boolean

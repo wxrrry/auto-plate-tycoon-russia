@@ -18,7 +18,7 @@ export type MenuViewHandle = {
 local MainMenuView = {}
 
 
-function MainMenuView.mount(onPlayClicked:()->()):MenuViewHandle
+function MainMenuView.mount(onPlayClicked:(string?)->()):MenuViewHandle
 	local me=Players.LocalPlayer
 	local playerGui=me:WaitForChild("PlayerGui")
 	local old=playerGui:FindFirstChild("MainMenuGui")
@@ -38,7 +38,7 @@ function MainMenuView.mount(onPlayClicked:()->()):MenuViewHandle
 	gradient.Transparency=NumberSequence.new({
 		NumberSequenceKeypoint.new(0,.01),NumberSequenceKeypoint.new(.24,.18),
 		NumberSequenceKeypoint.new(.55,.95),NumberSequenceKeypoint.new(.82,1),NumberSequenceKeypoint.new(1,.28)})
-	local panel=K.box(gui,0,0,476,388,ink)
+	local panel=K.box(gui,0,0,476,468,ink)
 	panel.Name="Title"
 	panel.BackgroundTransparency=1
 	panel.ZIndex=4
@@ -52,7 +52,7 @@ function MainMenuView.mount(onPlayClicked:()->()):MenuViewHandle
 		return line
 	end
 	for i,c in {K.white,Color3.fromHex("378CFF"),Color3.fromHex("FF464C")} do stripe(brand,16*i,6,11,20,c) end
-	K.text(brand,76,2,365,27,"РОССИЯ    /    ГАРАЖНЫЙ КЛУБ",cyan,16)
+	K.text(brand,76,2,365,27,"ГСК-ТЮНИНГ    /    РОССИЯ",cyan,16)
 	local function headline(y:number,w:number,word:string,top:Color3,bottom:Color3)
 		for _,depth in {7,0} do
 			local t=K.text(brand,depth,y+depth,w,108,word,if depth==0 then K.white else ink,103)
@@ -71,7 +71,7 @@ function MainMenuView.mount(onPlayClicked:()->()):MenuViewHandle
 	for i=1,3 do stripe(brand,326+i*26,53,14,54,if i==3 then amber else cyan).BackgroundTransparency=(3-i)*.25 end
 	K.box(brand,7,213,440,4,amber,2)
 	K.text(panel,8,238,445,29,"Собирай номера. Прокачивай гараж.",K.white,18)
-	local play=K.button(panel,6,284,360,76,"",Theme.Colors.Success,onPlayClicked)
+	local play=K.button(panel,6,284,360,76,"",Theme.Colors.Success,function() onPlayClicked(nil) end)
 	play.Name="Play"
 	Theme.addCorner(play,Theme.Radii.Large)
 	local rim=Theme.addStroke(play,K.mint,Theme.Layout.Stroke,.25)
@@ -105,7 +105,15 @@ function MainMenuView.mount(onPlayClicked:()->()):MenuViewHandle
 	slash.Rotation=-45
 	slash.ZIndex=7
 	refreshMusic()
-	local hint=K.text(panel,12,365,350,22,"ENTER   /   ПРОБЕЛ",K.muted,12,true)
+	local destinations={}
+	for i,item in {{"Garage","ГАРАЖ","garage"},{"Inventory","НОМЕРА","number"},{"Store","МАГАЗИН","cart"},{"Progress","СЕЗОН","pass"}} do
+		local tile=K.button(panel,6+(i-1)*114,372,106,74,"",K.base,function() onPlayClicked(item[1]) end)
+		tile.Name=item[1]
+		art(tile,item[3],28,3,50,45,6)
+		K.text(tile,3,48,100,20,item[2],K.white,14,true).ZIndex=6
+		table.insert(destinations,tile)
+	end
+	local hint=K.text(panel,12,448,444,20,"ENTER   /   ПРОБЕЛ",K.muted,12,true)
 	hint.Visible=not game:GetService("UserInputService").TouchEnabled
 	local curtain=K.box(gui,0,0,1,1,ink)
 	curtain.Size=UDim2.fromScale(1,1)
@@ -132,7 +140,7 @@ function MainMenuView.mount(onPlayClicked:()->()):MenuViewHandle
 		gradient.Rotation=if portrait then -90 else 0
 		panel.AnchorPoint=if portrait then Vector2.new(.5,1) else Vector2.new(0,.5)
 		target=if portrait then UDim2.new(.5,0,1,-18) else UDim2.fromScale(.067,.51)
-		scale.Scale=if portrait then math.min(v.X/525,math.max(.6,v.Y/870)) else math.max(.6,math.min(v.X/1080,(v.Y-48)/433,1.58))
+		scale.Scale=if portrait then math.min(v.X/525,math.max(.6,v.Y/920)) else math.max(.6,math.min(v.X/1080,(v.Y-32)/485,1.58))
 		if move then move:Cancel() end
 		panel.Position=if entered then target else target+UDim2.fromOffset(-88,26)
 	end)
@@ -155,7 +163,8 @@ function MainMenuView.mount(onPlayClicked:()->()):MenuViewHandle
 		setButtonBusy=function(busy:boolean)
 			play.Interactable=not busy
 			music.Interactable=not busy
-			playText.Text=if busy then "В ГАРАЖ..." else "ИГРАТЬ"
+			for _,v in destinations do v.Interactable=not busy end
+			playText.Text=if busy then "ВХОД В КЛУБ" else "ИГРАТЬ"
 		end,
 		tweenCurtain=fade,
 		destroy=function()
