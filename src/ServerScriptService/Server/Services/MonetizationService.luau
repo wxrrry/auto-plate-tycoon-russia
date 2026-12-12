@@ -32,6 +32,10 @@ function Service.grant(p:any,item:Catalog.Item,receipt:string,now:number):(boole
  if p.receipts[receipt] then return false,"Duplicate" end
  local d=p.drive
  if item.key=="tokens" then d.tokens+=item.amount
+ elseif item.key=="pro" then d.parts+=item.amount d.stars+=60
+ elseif item.key=="parts" then d.parts+=item.amount
+ elseif item.key=="stars" then d.stars+=item.amount
+ elseif item.key=="starter" then d.parts+=item.amount d.stars+=3
  elseif item.key=="bundle" then
   d.tokens+=Catalog.bundleTokens
   d.parts+=item.amount

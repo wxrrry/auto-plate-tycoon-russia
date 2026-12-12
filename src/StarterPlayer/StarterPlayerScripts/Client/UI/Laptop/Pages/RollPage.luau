@@ -37,21 +37,21 @@ export type RollCallbacks = {
 }
 
 local SAMPLE_PLATES: { { letters: string, digits: string, region: string, rarity: string } } = {
-	{ letters = "ХХХ", digits = "001", region = "77", rarity = "Rare" },
-	{ letters = "ЕКХ", digits = "777", region = "77", rarity = "Mythic" },
+	{ letters = "ВРК", digits = "418", region = "77", rarity = "Common" },
+	{ letters = "АВК", digits = "101", region = "77", rarity = "Uncommon" },
 	{ letters = "МСУ", digits = "341", region = "199", rarity = "Common" },
-	{ letters = "ООО", digits = "007", region = "77", rarity = "Epic" },
-	{ letters = "ААА", digits = "777", region = "77", rarity = "Legendary" },
+	{ letters = "АКВ", digits = "586", region = "78", rarity = "Common" },
+	{ letters = "ВКМ", digits = "120", region = "77", rarity = "Common" },
 	{ letters = "ОЕК", digits = "342", region = "799", rarity = "Common" },
-	{ letters = "ТЕМ", digits = "777", region = "190", rarity = "Rare" },
-	{ letters = "МММ", digits = "007", region = "99", rarity = "Epic" },
+	{ letters = "АВК", digits = "300", region = "77", rarity = "Uncommon" },
+	{ letters = "ААВ", digits = "112", region = "77", rarity = "Common" },
 }
 
 local RARITY_BANNER_INFO: { [string]: { label: string, tint: Color3 } } = {
 	Common = { label = "ОБЫЧНЫЙ (COMMON)", tint = Color3.fromRGB(186, 198, 214) },
 	Uncommon = { label = "НЕОБЫЧНЫЙ (UNCOMMON)", tint = Color3.fromRGB(134, 239, 172) },
 	Rare = { label = "РЕДКИЙ (RARE)", tint = Color3.fromRGB(125, 211, 252) },
-	Epic = { label = "ЗЕРКАЛЬНЫЙ (EPIC)", tint = Color3.fromRGB(216, 180, 254) },
+	Epic = { label = "ЭПИЧЕСКИЙ (EPIC)", tint = Color3.fromRGB(216, 180, 254) },
 	Legendary = { label = "ЛЕГЕНДАРНЫЙ (БЛАТНОЙ)", tint = Color3.new(1, 1, 1) },
 	Mythic = { label = "СПЕЦСЕРИЯ / ЕКХ (MYTHIC)", tint = Color3.fromRGB(165, 243, 252) },
 }
@@ -211,17 +211,18 @@ local function computeEffectiveCostMultiplier(snapshot: ProfileSnapshot): number
 			end
 		end
 	end
-	return math.max(0.35, (1 - lvlBonuses.rollDiscount - shopDiscount - Workshop.get(snapshot,"floor")) * preserveCostMult)
+	return math.max(0.35, (1 - lvlBonuses.rollDiscount - shopDiscount - Workshop.discount(snapshot)) * preserveCostMult)
 end
 
 local function findNextRecommendedUpgrade(snapshot: ProfileSnapshot): (string, number?)
+	local bestTitle,bestPrice="Все улучшения макс.",math.huge
 	for _, upgradeId in UpgradeConfig.UPGRADE_ORDER do
 		local info = UpgradeConfig.getStatusForProfile(snapshot :: any, upgradeId)
 		if info and info.isUnlocked and not info.isMaxLevel and info.nextCost then
-			return info.title, info.nextCost
+			if info.nextCost<bestPrice then bestTitle,bestPrice=info.title,info.nextCost end
 		end
 	end
-	return "Все улучшения макс.", nil
+	return bestTitle, if bestPrice<math.huge then bestPrice else nil
 end
 
 function RollPage.mount(parent:ScrollingFrame,cb:RollCallbacks)
@@ -245,7 +246,7 @@ function RollPage.mount(parent:ScrollingFrame,cb:RollCallbacks)
 	wash.Rotation=90
 	accent=K.box(stage,205,0,278,3,K.gold,2)
 	banner=K.text(stage,18,6,652,28,"ПРИМЕР НОМЕРА",K.gold,16,true)
-	hero=GostPlateWidget.create({width=396,height=108,letters="ААА",digits="777",region="77",rarity="Legendary",
+	hero=GostPlateWidget.create({width=396,height=108,letters="ВРК",digits="418",region="77",rarity="Common",
 		showStarBadge=false,showFooter=true,footerText="РОССИЙСКАЯ ФЕДЕРАЦИЯ",zIndex=5})
 	hero.root.AnchorPoint=Vector2.new(.5,.5)
 	hero.root.Position=UDim2.fromOffset(344,99)
@@ -301,8 +302,7 @@ function RollPage.mount(parent:ScrollingFrame,cb:RollCallbacks)
 	K.button(side,15,227,302,48,"Улучшить оборудование",Theme.Colors.Primary,cb.onOpenUpgrades)
 	local sales=action(side,15,285,302,48,function()
 		if busy then return end
-		if not sellUnlocked then cb.onOpenUpgrades()
-		elseif cb.onToggleAutoSell then cb.onToggleAutoSell(not sell) end
+		require(script.Parent.Parent.Parent.Parent.Controllers.DriveController).show("Sales")
 	end)
 	local storage=K.box(side,15,347,302,96,K.base,9,K.line)
 	art(storage,"clover",8,0,42,38,2)
@@ -371,7 +371,7 @@ function RollPage.mount(parent:ScrollingFrame,cb:RollCallbacks)
 			if near then Theme.Colors.Success else Theme.Colors.Primary,K.white,nil,not pending and (not near or ready))
 		automate.setStyle(if active then "ОСТАНОВИТЬ АВТО" elseif unlocked then "АВТОКРУТКА" else "ОТКРЫТЬ АВТОКРУТКУ",
 			if active then Theme.Colors.Danger else K.gold,if active then K.white else K.base,nil,not pending)
-		sales.setStyle(if sell then "Автопродажа включена" elseif sellUnlocked then "Автопродажа выключена" else "Открыть автопродажу",
+		sales.setStyle(if sell then "Автопродажа  /  Вкл.  •  Настроить" elseif sellUnlocked then "Автопродажа  /  Выкл.  •  Настроить" else "Открыть автопродажу",
 			if sell then Theme.Colors.Success else K.raised,K.white,K.line,not pending)
 		hint.Text=if not near then "Выдача доступна за компьютером в своём гараже" elseif space<chosen then "Освободите место в коллекции" elseif not enough then "Не хватает "..Theme.formatCurrency(cost-snapshot.balance) elseif maximum<5 then "Доступно до x"..maximum.." за раз. Улучшите пресс для большей партии." else "Пресс улучшен до максимума"
 		local name,price=findNextRecommendedUpgrade(snapshot)

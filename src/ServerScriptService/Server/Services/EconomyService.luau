@@ -139,7 +139,7 @@ function EconomyService.getCombinedModifiers(
 		rareLuckMultiplier = luck.total,
 		eliteLuckMultiplier = luck.elite,
 		sellBonusMultiplier = Workshop.saleBonus(profile,now),
-		rollCostMultiplier = math.max(0.35, (1 - levelBonuses.rollDiscount - shopDiscount - Workshop.get(profile,"floor")) * preserveCostMult),
+		rollCostMultiplier = math.max(0.35, (1 - levelBonuses.rollDiscount - shopDiscount - Workshop.discount(profile)) * preserveCostMult),
 		autoRollSpeedMultiplier = math.max(0.30, (1 - shopSpeed) * preserveSpeedMult),
 		wallIncomeMultiplier = Workshop.wallMultiplier(profile),
 	}

@@ -12,16 +12,9 @@ local data:any
 local inventory:any
 local event:RemoteEvent
 local function probabilities(rare:number,elite:number):{[string]:number}
- local total=0
- local weights:{[string]:number}={}
- for _,id in Economy.RARITY_ORDER do
-  local factor=if id=="Rare" then rare elseif (Economy.RARITY_RANK[id] or 0)>=4 then elite else 1
-  local weight=Economy.RARITIES[id].weight*factor
-  weights[id]=weight
-  total+=weight
- end
- for id,weight in weights do weights[id]=100*weight/total end
- return weights
+ local odds=Economy.drawCounts(rare,elite)
+ for id,n in odds do odds[id]=100*n/Economy.DRAW_SIZE end
+ return odds
 end
 function Luck.calculate(profile:any,now:number):any
  local drive=profile.drive
@@ -58,11 +51,12 @@ function Luck.calculate(profile:any,now:number):any
  local daily=if drive.dailyUntil>now then Progress.dailyBonus else 0
  local night=if Basement.isNightHour(((now+10800)%86400)/3600) then Basement.NIGHT_LUCK_MULTIPLIER else 1
  local boost=if drive.boostAllowed and drive.boostUntil>now then 2 else 1
+ local scanner=Economy.equipmentBonus(profile,"scanner")
  local lighting=Workshop.get(profile,"light")
- local sum=1+car+wall+sets+tea+level+daily+seasonBonus+mastery+lighting
+ local sum=1+car+wall+sets+tea+level+daily+seasonBonus+mastery+lighting+scanner
  local rare=(sum+rareJar)*night
  local elite=(sum+eliteJar)*night
- return {base=1,lighting=lighting,wall=wall,car=car,sets=sets,tea=tea,level=level,jar=rareJar,eliteJar=eliteJar,
+ return {base=1,scanner=scanner,lighting=lighting,wall=wall,car=car,sets=sets,tea=tea,level=level,jar=rareJar,eliteJar=eliteJar,
   season=seasonBonus,mastery=mastery,daily=daily,night=night,boost=boost,total=rare*boost,elite=elite*boost,
   odds=probabilities(rare*boost,elite*boost),boostedOdds=probabilities(rare*2,elite*2),time=now}
 end

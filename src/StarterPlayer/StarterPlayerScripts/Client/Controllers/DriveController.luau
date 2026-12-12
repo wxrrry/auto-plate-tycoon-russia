@@ -14,7 +14,7 @@ local audio=require(script.Parent.AudioController)
 local notices=require(ui.Views.NotificationsView)
 local garage=require(folder.Showroom)
 local progress=require(folder.Progress)
-local views:{[string]:(any)->number}={Garage=garage,Workshop=require(folder.Workshop),Tree=garage,Inventory=require(folder.Inventory),Store=require(folder.Premium),Progress=progress,Luck=progress}
+local views:{[string]:(any)->number}={Sales=require(folder.Sales),Garage=garage,Workshop=require(folder.Workshop),Tree=garage,Store=require(folder.Premium),Progress=progress,Luck=progress}
 local Drive={}
 local gui:ScreenGui
 local shade:Frame
@@ -28,7 +28,7 @@ local queued=false
 local initial=false
 local reset=false
 local changed=false
-local q:any={car=1,branch=1,category=1,sort=1,filter=1,index=1}
+local q:any={car=1,branch=1,category=0,sort=1,filter=1,index=1}
 local function toast(ok:boolean,msg:string)
  notices.showToast({tag="ГСК",title=if ok then "ГСК-Тюнинг" else "Внимание",message=msg,accentColor=if ok then K.mint else K.gold,iconKey="club"})
  audio.cue(if ok then "win" else "error")
@@ -95,16 +95,16 @@ local function travel()
   return res
  end,"Ты в своём гараже")
 end
-local function ensureDesk():boolean
+local function ensureDesk(sales:boolean?):boolean
  local nearby=require(script.Parent.ProximityController)
  nearby.refresh()
  if nearby.isNearComputer() then return true end
- confirm("Номера снимают и вешают на стену у компьютера. Перейти в свой гараж?",function()
+ confirm(if sales then "Настройки сохраняются у компьютера. Перейти в гараж?" else "Номера снимают и вешают на стену у компьютера. Перейти в свой гараж?",function()
   run(function()
    local res=api.teleportToGarage()
    if res.ok then nearby.refresh() end
    return res
-  end,"Теперь выбери действие с номером")
+  end,if sales then "Нажми «Сохранить» у компьютера" else "Теперь выбери действие с номером")
  end)
  return false
 end
@@ -116,7 +116,7 @@ local function nav(id:string,item:string?)
  if id=="Tea" then require(script.Parent.ShopController).open()
  elseif id=="Equipment" then require(script.Parent.LaptopController).openToPage("Upgrade")
  elseif id=="Quests" then require(script.Parent.ClubController).show(id)
- elseif id=="Grid" then
+ elseif id=="Grid" or id=="Inventory" then
   if item then require(ui.Laptop.Pages.InventoryPage).focusPlate(item) end
   require(script.Parent.LaptopController).openToPage("Inventory")
  end
@@ -140,7 +140,7 @@ local function shell()
  K.text(main,12,5,math.min(192,span),44,"ГСК-Тюнинг",K.white,25)
  if span>320 then
   T.stripes(main,192,15,2)
-  K.text(main,242,5,span-238,44,({Garage="ГАРАЖ",Workshop="МОЙ БОКС",Tree="ТЮНИНГ",Inventory="ИНВЕНТАРЬ",Store="МАГАЗИН",Progress="СЕЗОН",Luck="УДАЧА"})[page],K.gold,21)
+  K.text(main,242,5,span-238,44,({Sales="АВТОПРОДАЖА",Garage="ГАРАЖ",Workshop="МОЙ БОКС",Tree="ТЮНИНГ",Inventory="ИНВЕНТАРЬ",Store="ДОНАТ",Progress="СЕЗОН",Luck="УДАЧА"})[page],K.gold,21)
  end
  local cash=K.box(main,width-wallet-62,6,wallet,44,T.Club.Ink,L.Gap)
  A.art(cash,"icon_coin_rub",4,8,28,28,2)
@@ -148,7 +148,7 @@ local function shell()
  button(main,width-52,6,44,L.Touch,"X",A.c.Danger,nil,Drive.close)
  for i,t in A.tabs do
   local active=t[1]==page
-  local b=button(main,12+(i-1)%cols*step,L.Header+math.floor((i-1)/cols)*L.Row,step-6,L.Touch,t[2],if active then K.gold else K.raised,if step>=114 then t[3] else nil,function() nav(t[1]) end)
+  local b=button(main,12+(i-1)%cols*step,L.Header+math.floor((i-1)/cols)*L.Row,step-6,L.Touch,t[2],if active then K.gold else K.raised,if step>=114 and t[1]~="Inventory" then t[3] else nil,function() nav(t[1]) end)
   if active then T.addStroke(b,T.Club.Highlight,1.4) end
  end
  scroll=Instance.new("ScrollingFrame")
@@ -183,7 +183,10 @@ local function draw(top:boolean?,rebuild:boolean?)
  end)
 end
 function Drive.show(id:string)
+ if id=="Inventory" then nav("Grid") return end
  if not views[id] then return end
+ if id=="Sales" then q.sales=nil end
+ if id=="Store" and page=="" then q.category=0 q.feature=nil end
  if id=="Workshop" then q.before=false end
  dismiss()
  if page=="" then
@@ -243,8 +246,15 @@ function Drive.init()
  state.onStateChanged(function(s)
   if page=="" then return end
   if balance and balance.Parent then balance.Text=A.cash(s.balance) end
+  if page=="Sales" then
+   if q.salesInfo and q.salesInfo.Parent then
+    q.salesInfo.Text="Продано  "..s.stats.autoSold.."    /    "..A.cash(s.stats.autoRevenue)
+   end
+   if q.sales and q.sales.level~=s.upgrades.autoSell then q.sales=nil draw() end
+   return
+  end
   local components:any={page=page,drive=s.drive}
-  if page=="Inventory" or page=="Progress" then
+  if page=="Progress" then
    components.items=s.shopInventory components.plates=s.plates components.rolls=s.stats.totalRolled
    components.crates=s.basementCrates
   end

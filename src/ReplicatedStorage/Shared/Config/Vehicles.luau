@@ -7,9 +7,9 @@ export type Build={paint:number,levels:{[string]:number}}
 export type Garage={selected:string,cars:{[string]:Build},parts:number,stars:number}
 V.cars={
  {id="classic",title="Классика 07",icon="sedan",rarity="Common",cost=1200,paint=1,base={148,56,48,1060},body="sedan"},
- {id="sport",title="Спутник GT",icon="hatch",rarity="Rare",cost=38500,paint=4,base={182,72,65,950},body="hatch"},
- {id="trail",title="Тайга 4×4",icon="suv",rarity="Epic",cost=97000,paint=5,base={162,81,61,1250},body="suv"},
- {id="touring",title="Волна RS",icon="sedan",rarity="Legendary",cost=285000,paint=2,base={218,85,87,1170},body="touring"},
+ {id="sport",title="Спутник GT",icon="hatch",rarity="Rare",cost=98000,paint=4,base={182,72,65,950},body="hatch"},
+ {id="trail",title="Тайга 4×4",icon="suv",rarity="Epic",cost=1250000,paint=5,base={162,81,61,1250},body="suv"},
+ {id="touring",title="Волна RS",icon="sedan",rarity="Legendary",cost=8900000,paint=2,base={218,85,87,1170},body="touring"},
  {id="rally",title="Спутник R",icon="hatch",rarity="Epic",cost=0,paint=6,base={190,76,72,955},body="rally",product="rally"},
 } :: {Car}
 V.paints={"D93424","E4EAF4","19212D","1862C4","367043","ECA724","A951CE"}
@@ -18,7 +18,7 @@ V.stats={"Скорость","Управление","Ускорение","Мас�
 V.units={" км/ч"," бал."," бал."," кг"}
 V.maxStats={320,152,152,1500}
 V.tierNames={"I","II","III","IV","V","VI"}
-V.factors={1,2.1,4,7.5,13,22}
+V.factors={1,3,11,45,165,620}
 V.parts={0,1,3,6,10,16}
 V.stars={0,0,0,0,1,2}
 V.branches={

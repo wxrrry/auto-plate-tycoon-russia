@@ -50,6 +50,7 @@ export type UpgradeStatusInfo = {
 local UpgradeConfig = {}
 
 local UPGRADE_ORDER: { UpgradeKind } = {
+	"supply", "appraisal", "contracts", "scanner",
 	"multiRoll",
 	"autoRoll",
 	"autoSell",
@@ -99,7 +100,7 @@ local DEFINITIONS: { [UpgradeKind]: UpgradeDefinition } = {
 			end
 			local spec = EconomyConfig.AUTO_ROLL_LEVELS[level]
 			local interval = if spec and spec.intervalSeconds then spec.intervalSeconds else 4.0
-			return string.format("Активна · интервал %.1f сек", interval)
+			return string.format("Активна · интервал %.2f сек", interval)
 		end,
 	}),
 	autoSell = table.freeze({
@@ -119,6 +120,34 @@ local DEFINITIONS: { [UpgradeKind]: UpgradeDefinition } = {
 				local pct = if spec then math.round(spec.bonusMultiplier * 100) else 0
 				return `Фильтр: до Редких · +{pct}% к автопродаже`
 			end
+		end,
+	}),
+	scanner = table.freeze({
+		id = "scanner" :: UpgradeKind, title = "Сканер удачи", description = "Повышает шанс редких номеров",
+		minLevel = 0, maxLevel = #EconomyConfig.EQUIPMENT.scanner.values, unlockRequirement = nil,
+		describeLevel = function(level:number):string
+			return "+"..(EconomyConfig.EQUIPMENT.scanner.values[level] or 0).."% к удаче"
+		end,
+	}),
+	supply = table.freeze({
+		id = "supply" :: UpgradeKind, title = "Снабжение", description = "экономии на крутке",
+		minLevel = 0, maxLevel = #EconomyConfig.EQUIPMENT.supply.values, unlockRequirement = nil,
+		describeLevel = function(level:number):string
+			return tostring(EconomyConfig.EQUIPMENT.supply.values[level] or 0).."% экономии на крутке"
+		end,
+	}),
+	appraisal = table.freeze({
+		id = "appraisal" :: UpgradeKind, title = "Оценщик", description = "к продаже",
+		minLevel = 0, maxLevel = #EconomyConfig.EQUIPMENT.appraisal.values, unlockRequirement = nil,
+		describeLevel = function(level:number):string
+			return tostring(EconomyConfig.EQUIPMENT.appraisal.values[level] or 0).."% к продаже"
+		end,
+	}),
+	contracts = table.freeze({
+		id = "contracts" :: UpgradeKind, title = "Контракты ГСК", description = "к доходу стены",
+		minLevel = 0, maxLevel = #EconomyConfig.EQUIPMENT.contracts.values, unlockRequirement = nil,
+		describeLevel = function(level:number):string
+			return tostring(EconomyConfig.EQUIPMENT.contracts.values[level] or 0).."% к доходу стены"
 		end,
 	}),
 	rackSections = table.freeze({

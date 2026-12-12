@@ -98,7 +98,7 @@ local function refreshHud()
 	end
 
 	local preserveCostMult = if preserveSpec then preserveSpec.rollCostMultiplier else 1.0
-	local costMult = math.max(0.35, (1 - levelBonuses.rollDiscount - shopDiscount - Workshop.get(snapshot,"floor")) * preserveCostMult)
+	local costMult = math.max(0.35, (1 - levelBonuses.rollDiscount - shopDiscount - Workshop.discount(snapshot)) * preserveCostMult)
 	local rollCost = EconomyConfig.getRollCost(selectedCount, costMult) or (EconomyConfig.ROLL_COST * selectedCount)
 	local hasEnoughMoney = snapshot.balance >= rollCost
 

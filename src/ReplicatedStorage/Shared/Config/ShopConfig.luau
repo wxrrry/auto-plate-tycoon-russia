@@ -2,7 +2,7 @@
 --[[
 	ShopConfig: Configuration for the Tea Shop ("Чайная лавка") near the KPP barrier.
 	Defines restock cadence (2h 13m), tiered consumable buffs, rare guaranteed-rarity
-	tickets (Epic/Legendary/Mythic priced above tier sell averages to prevent exploit),
+	legacy tickets (redeemable only from existing inventories),
 	per-restock server stock generation, and buff formatting helpers.
 ]]
 
@@ -242,8 +242,8 @@ local ITEMS: { [string]: ShopItemSpec } = {
 		tier = 2,
 		badgeText = "БИЛЕТ EPIC",
 		accentColor = Color3.fromRGB(168, 85, 247),
-		price = 10000,
-		appearChance = 0.50,
+		price = 10000000,
+		appearChance = 0,
 		minStock = 2,
 		maxStock = 4,
 		targetRarity = "Epic" :: RarityId,
@@ -257,8 +257,8 @@ local ITEMS: { [string]: ShopItemSpec } = {
 		tier = 3,
 		badgeText = "БИЛЕТ LEGENDARY",
 		accentColor = Color3.fromRGB(245, 176, 38),
-		price = 30000,
-		appearChance = 0.20,
+		price = 90000000,
+		appearChance = 0,
 		minStock = 1,
 		maxStock = 2,
 		targetRarity = "Legendary" :: RarityId,
@@ -272,8 +272,8 @@ local ITEMS: { [string]: ShopItemSpec } = {
 		tier = 4,
 		badgeText = "БИЛЕТ MYTHIC",
 		accentColor = Color3.fromRGB(255, 72, 98),
-		price = 140000,
-		appearChance = 0.05,
+		price = 600000000,
+		appearChance = 0,
 		minStock = 1,
 		maxStock = 1,
 		targetRarity = "Mythic" :: RarityId,
@@ -312,7 +312,7 @@ function ShopConfig.generateRestockOffers(rngOverride: Random?): { ShopOffer }
 
 	for _, itemId in ITEM_ORDER do
 		local spec = ITEMS[itemId]
-		if spec and rng:NextNumber() <= spec.appearChance then
+		if spec and spec.kind=="Buff" and rng:NextNumber() <= spec.appearChance then
 			local stock = rng:NextInteger(spec.minStock, spec.maxStock)
 			included[itemId] = true
 			table.insert(offers, {

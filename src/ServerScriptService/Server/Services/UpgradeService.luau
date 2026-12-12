@@ -58,6 +58,7 @@ export type UpdateSettingsResult = {
 
 local MAX_COMPUTER_DISTANCE_STUDS = 22
 
+local AutoSale = require(game:GetService("ReplicatedStorage").Shared.Config.AutoSale)
 local UpgradeService = {}
 
 local actionLimiter = RateLimiter.new(6, 2.0)
@@ -151,7 +152,7 @@ function UpgradeService.purchaseUpgrade(player: Player, upgradeId: UpgradeKind |
 			profile.unlocks.autoRoll = true
 		elseif upgradeId == "autoSell" then
 			profile.unlocks.autoSell = true
-			if next(profile.automation.autoSellRarities) == nil then
+			if currentLevel == 0 and next(profile.automation.autoSellRarities) == nil then
 				profile.automation.autoSellRarities.Common = true
 			end
 		end
@@ -238,57 +239,10 @@ function UpgradeService.updateAutomationSettings(player: Player, rawSettings: un
 			profile.automation.selectedRollCount = validCount
 		end
 
-		if input.autoSellEnabled ~= nil then
-			if typeof(input.autoSellEnabled) ~= "boolean" then
-				return false, "InvalidAutoSellEnabled"
-			end
-			if input.autoSellEnabled == true and (not profile.unlocks.autoSell or profile.upgrades.autoSell < 1) then
-				return false, "AutoSellLocked"
-			end
-			profile.automation.autoSellEnabled = input.autoSellEnabled :: boolean
-		end
-
-		if input.autoSellRarities ~= nil then
-			if typeof(input.autoSellRarities) ~= "table" then
-				return false, "InvalidAutoSellRarities"
-			end
-			if not profile.unlocks.autoSell or profile.upgrades.autoSell < 1 then
-				return false, "AutoSellLocked"
-			end
-
-			local levelSpec = EconomyConfig.AUTO_SELL_LEVELS[profile.upgrades.autoSell]
-			if not levelSpec then
-				return false, "AutoSellLocked"
-			end
-
-			local nextRarities: { [string]: boolean } = {}
-			for rarityKey, enabledVal in input.autoSellRarities :: { [unknown]: unknown } do
-				if typeof(rarityKey) ~= "string" or typeof(enabledVal) ~= "boolean" then
-					return false, "InvalidAutoSellRarities"
-				end
-				local raritySpec = EconomyConfig.RARITIES[rarityKey]
-				if not raritySpec then
-					return false, "UnknownRarity"
-				end
-				if enabledVal == true then
-					if not raritySpec.autoSellAllowed then
-						return false, "RarityProtectedFromAutoSell"
-					end
-					if levelSpec.allowedRarities[rarityKey] ~= true then
-						return false, "AutoSellLevelTooLowForRarity"
-					end
-					nextRarities[rarityKey] = true
-				end
-			end
-
-			profile.automation.autoSellRarities = nextRarities
-		end
-
-		updatedSettings = {
-			selectedRollCount = profile.automation.selectedRollCount,
-			autoSellEnabled = profile.automation.autoSellEnabled,
-			autoSellRarities = table.clone(profile.automation.autoSellRarities),
-		}
+		local valid, problem = AutoSale.apply(profile.automation, if profile.unlocks.autoSell then profile.upgrades.autoSell else 0, input)
+		if not valid then return false, problem end
+		updatedSettings = table.clone(profile.automation)
+		updatedSettings.autoSellRarities = table.clone(profile.automation.autoSellRarities)
 		return true, nil
 	end)
 

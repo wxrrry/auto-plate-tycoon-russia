@@ -22,6 +22,7 @@ export type UpgradeKind =
 	| "preserves"
 	| "collectionCrates"
 	| "secondFloor"
+	| "scanner" | "supply" | "appraisal" | "contracts"
 
 export type SlotKind = "Rack" | "Wall"
 
@@ -65,6 +66,7 @@ export type UpgradeLevels = {
 	preserves: number,
 	collectionCrates: number,
 	secondFloor: number,
+	scanner: number, supply: number, appraisal: number, contracts: number,
 }
 
 export type PlayerUnlocks = {
@@ -75,6 +77,7 @@ export type PlayerUnlocks = {
 export type AutomationSettings = {
 	selectedRollCount: number,
 	autoSellEnabled: boolean,
+	autoSellLimit: number, keepPatterns: boolean, keepRegion: string,
 	autoSellRarities: { [string]: boolean },
 }
 
@@ -153,6 +156,7 @@ export type PlayerStats = {
 	totalEarned: number,
 	totalSpent: number,
 	totalSold: number,
+	autoSold: number, autoRevenue: number,
 	createdAt: number,
 	lastLoginAt: number,
 }

@@ -16,7 +16,7 @@ local function luck(c:any):number
   {"Базовая удача",mult(info.base)},{"Номера на стене  ×1",boost(info.wall)},{"Номера на авто  ×2",boost(info.car)},
   {"Коллекции",boost(info.sets)},{"Уровень и мастерство",boost(info.level+info.mastery)},
   {"Усиление чаем",boost(info.tea)},{"Подвал  /  редкие и выше",boost(info.jar).." / "..boost(info.eliteJar)},
-  {"Свет в боксе",boost(info.lighting or 0)},{"Сезон",boost(info.season)},{"Ежедневные задания",boost(info.daily)},{"Ночной множитель",mult(info.night)},
+  {"Сканер удачи",boost(info.scanner or 0)},{"Свет в боксе",boost(info.lighting or 0)},{"Сезон",boost(info.season)},{"Ежедневные задания",boost(info.daily)},{"Ночной множитель",mult(info.night)},
   {"Буст удачи",mult(info.boost)},
  }
  local y=100

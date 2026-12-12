@@ -30,6 +30,7 @@ export type ApiResponse = {
 export type AutomationPatch = {
 	selectedRollCount: number?,
 	autoSellEnabled: boolean?,
+	autoSellLimit: number?, keepPatterns: boolean?, keepRegion: string?,
 	autoSellRarities: { [string]: boolean }?,
 }
 

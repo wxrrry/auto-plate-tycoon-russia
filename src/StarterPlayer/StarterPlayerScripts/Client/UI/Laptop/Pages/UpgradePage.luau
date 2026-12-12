@@ -136,9 +136,9 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 	Theme.stripes(listHeader,164,8,9)
 	local listLayout = Instance.new("UIGridLayout")
 	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	listLayout.CellSize=UDim2.fromOffset(216,189)
+	listLayout.CellSize=UDim2.fromOffset(160,189)
 	listLayout.CellPadding=UDim2.fromOffset(8,8)
-	listLayout.FillDirectionMaxCells=3
+	listLayout.FillDirectionMaxCells=4
 	listLayout.Parent = scroll
 
 	table.clear(rowHandles)
@@ -155,15 +155,15 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 		card.ZIndex = 7
 		LaptopAssets.applySlice(card, "status_pill_9s", 0.75)
 		card.Parent = scroll
-		local illustration=({"roll","icon_auto_turbo","money","illus_empty_rack","bench","cellar","clover","rewards","garage"})[idx] or "tune"
-		art(card,illustration,5,28,206,64,8)
+		local illustration=({"crate","number","passport","electronics","roll","icon_auto_turbo","money","illus_empty_rack","bench","cellar","clover","rewards","garage"})[idx] or "tune"
+		art(card,illustration,5,28,150,64,8)
 		Theme.addCorner(card,Theme.Radii.Medium)
 		Theme.addStroke(card,Theme.Colors.BorderLight,1,.12)
 
 		local titleLbl = Instance.new("TextLabel")
 		titleLbl.BackgroundTransparency = 1
 		titleLbl.Position = UDim2.fromOffset(6,4)
-		titleLbl.Size = UDim2.fromOffset(204,21)
+		titleLbl.Size = UDim2.fromOffset(148,21)
 		titleLbl.TextScaled=true
 		titleLbl.Font = Enum.Font.GothamBlack
 		titleLbl.Text = def.title
@@ -176,7 +176,7 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 		local lvlLbl = Instance.new("TextLabel")
 		lvlLbl.BackgroundTransparency = 1
 		lvlLbl.Position = UDim2.fromOffset(9,115)
-		lvlLbl.Size = UDim2.fromOffset(200,20)
+		lvlLbl.Size = UDim2.fromOffset(142,20)
 		lvlLbl.Font = Enum.Font.GothamBold
 		lvlLbl.Text = `Ур. {def.minLevel}/{def.maxLevel}`
 		lvlLbl.TextColor3 = COLOR_GOLD
@@ -188,7 +188,7 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 		local effectLbl = Instance.new("TextLabel")
 		effectLbl.BackgroundTransparency = 1
 		effectLbl.Position = UDim2.fromOffset(8,92)
-		effectLbl.Size = UDim2.fromOffset(200,24)
+		effectLbl.Size = UDim2.fromOffset(144,24)
 		effectLbl.TextScaled=true
 		effectLbl.Font = Enum.Font.GothamMedium
 		effectLbl.Text = def.description
@@ -203,8 +203,8 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 		local buyBtn = Instance.new("ImageButton")
 		buyBtn.Name = "BuyButton"
 		buyBtn.AnchorPoint = Vector2.new(1, 0.5)
-		buyBtn.Position = UDim2.fromOffset(209,161)
-		buyBtn.Size = UDim2.fromOffset(202,44)
+		buyBtn.Position = UDim2.fromOffset(155,161)
+		buyBtn.Size = UDim2.fromOffset(150,44)
 		buyBtn.AutoButtonColor = false
 		buyBtn.ZIndex = 8
 		LaptopAssets.applySlice(buyBtn, "btn_green_9s", 0.58)
@@ -215,7 +215,7 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 			text = "УЛУЧШИТЬ",
 			color = Color3.fromRGB(255, 255, 255),
 			textSize = 12,
-			truncate = Enum.TextTruncate.AtEnd,
+			textScaled = true,
 			zIndex = 9,
 		})
 
@@ -391,7 +391,7 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 
 	local asM, asS = LaptopAssets.createShadowedText(asBtn, "Label", {
 		font = Enum.Font.GothamBlack,
-		text = "АВТОПРОДАЖА: ВЫКЛ",
+		text = "НАСТРОИТЬ  /  ВЫКЛ",
 		color = Color3.fromRGB(255, 255, 255),
 		textSize = 13,
 		zIndex = 8,
@@ -400,9 +400,7 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 	autoSellBtnSh = asS
 
 	asBtn.Activated:Connect(function()
-		if callbacks and not cachedBusy and cachedAutoSellUnlocked then
-			callbacks.onToggleAutoSell(not cachedAutoSellEnabled)
-		end
+		if not cachedBusy then require(UIFolder.Parent.Controllers.DriveController).show("Sales") end
 	end)
 
 	-- Back to Roll Button
@@ -433,7 +431,7 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 	listLayout.HorizontalAlignment=Enum.HorizontalAlignment.Center
 	window.responsive("Upgrade",function(page,w,move)
 		if w==0 then
-			listLayout.FillDirectionMaxCells=3
+			listLayout.FillDirectionMaxCells=4
 			scroll.ScrollingEnabled=true
 			scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
 			scroll.ScrollBarThickness=6
@@ -443,7 +441,7 @@ function UpgradePage.mount(parentFrame: ScrollingFrame, cb: UpgradeCallbacks)
 		end
 		jump.Visible=true
 		move(jump,page,2,2,w-4,Theme.Layout.Touch)
-		local cols=if w>=456 then 2 else 1
+		local cols=math.clamp(math.floor((w+8)/168),1,4)
 		listLayout.FillDirectionMaxCells=cols
 		local h=math.ceil(#rowHandles/cols)*197
 		scroll.ScrollingEnabled=false
@@ -486,7 +484,7 @@ function UpgradePage.render(
 				track=Instance.new("Frame")
 				track.Name="Track"
 				track.Position=UDim2.fromOffset(82,6)
-				track.Size=UDim2.fromOffset(113,8)
+				track.Size=UDim2.fromOffset(63,8)
 				track.BackgroundColor3=Theme.Colors.Background
 				track.ZIndex=9
 				Theme.addCorner(track,Theme.Radii.Pill)
@@ -500,8 +498,7 @@ function UpgradePage.render(
 			end
 			local progress=track:FindFirstChild("Fill") :: Frame
 			progress.Size=UDim2.fromScale(info.currentLevel/math.max(info.maxLevel,1),1)
-			local nextLine = if info.nextEffectText then ` -> След: {info.nextEffectText}` else ""
-			handle.effectLabel.Text = `{info.currentEffectText}{nextLine}`
+			handle.effectLabel.Text = if info.nextEffectText then `Далее  {info.nextEffectText}` else info.currentEffectText
 
 			handle.buyBtn.Interactable=not isBusy and info.isUnlocked and not info.isMaxLevel and (not cachedNearComputer or snapshot.balance>=(info.nextCost or math.huge))
 			if info.isMaxLevel then
@@ -519,7 +516,7 @@ function UpgradePage.render(
 				LaptopAssets.setShadowedText(
 					handle.buyBtnLabel,
 					handle.buyBtnShadow,
-					if cachedNearComputer then "УЛУЧШИТЬ   "..Theme.formatCurrency(info.nextCost) else "К КОМПЬЮТЕРУ",
+					if cachedNearComputer then "Купить  "..Theme.formatCurrency(info.nextCost) else "К КОМПЬЮТЕРУ",
 					if canAfford or not cachedNearComputer then Theme.Colors.TextPrimary else Theme.Club.Gold
 				)
 			end
@@ -572,19 +569,19 @@ function UpgradePage.render(
 			autoSellStatusLbl.Text = "Автопродажа: нужен Ур. 1"
 			LaptopAssets.applySlice(autoSellBtn, "tab_inactive_9s", 0.65)
 			autoSellBtn.BackgroundTransparency = 0.4
-			LaptopAssets.setShadowedText(autoSellBtnLbl, autoSellBtnSh, "ЗАБЛОКИРОВАНО")
+			LaptopAssets.setShadowedText(autoSellBtnLbl, autoSellBtnSh, "НАСТРОИТЬ СБЫТ")
 		elseif cachedAutoSellEnabled then
 			autoSellStatusLbl.Text = "Автопродажа: активна (Эпик+ защищён)"
 			autoSellStatusLbl.TextColor3 = COLOR_EMERALD
 			LaptopAssets.applySlice(autoSellBtn, "btn_green_9s", 0.65)
 			autoSellBtn.BackgroundTransparency = 0
-			LaptopAssets.setShadowedText(autoSellBtnLbl, autoSellBtnSh, "АВТОПРОДАЖА: ВКЛ")
+			LaptopAssets.setShadowedText(autoSellBtnLbl, autoSellBtnSh, "НАСТРОИТЬ  /  ВКЛ")
 		else
 			autoSellStatusLbl.Text = "Автопродажа: отключена"
 			autoSellStatusLbl.TextColor3 = Color3.fromRGB(203, 213, 225)
 			LaptopAssets.applySlice(autoSellBtn, "btn_blue_9s", 0.65)
 			autoSellBtn.BackgroundTransparency = 0
-			LaptopAssets.setShadowedText(autoSellBtnLbl, autoSellBtnSh, "АВТОПРОДАЖА: ВЫКЛ")
+			LaptopAssets.setShadowedText(autoSellBtnLbl, autoSellBtnSh, "НАСТРОИТЬ  /  ВЫКЛ")
 		end
 	end
 end

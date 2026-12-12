@@ -111,6 +111,7 @@ function ProfileSchema.createDefault(now: number): PlayerProfile
 			preserves = 0,
 			collectionCrates = 0,
 			secondFloor = 0,
+			scanner=0, supply=0, appraisal=0, contracts=0,
 		},
 		unlocks = {
 			autoRoll = false,
@@ -119,6 +120,7 @@ function ProfileSchema.createDefault(now: number): PlayerProfile
 		automation = {
 			selectedRollCount = 1,
 			autoSellEnabled = false,
+			autoSellLimit=0, keepPatterns=false, keepRegion="",
 			autoSellRarities = {
 				Common = true,
 			},
@@ -129,6 +131,7 @@ function ProfileSchema.createDefault(now: number): PlayerProfile
 			totalEarned = 0,
 			totalSpent = 0,
 			totalSold = 0,
+			autoSold=0, autoRevenue=0,
 			createdAt = now,
 			lastLoginAt = now,
 		},
@@ -549,6 +552,10 @@ function ProfileSchema.reconcileAndSanitize(raw: unknown, now: number): PlayerPr
 			preserves = preservesLevel,
 			collectionCrates = collectionCratesLevel,
 			secondFloor = secondFloorLevel,
+			scanner = sanitizeNumber(rawUpgrades.scanner,0,0,#EconomyConfig.EQUIPMENT.scanner.values,true),
+			supply = sanitizeNumber(rawUpgrades.supply,0,0,#EconomyConfig.EQUIPMENT.supply.values,true),
+			appraisal = sanitizeNumber(rawUpgrades.appraisal,0,0,#EconomyConfig.EQUIPMENT.appraisal.values,true),
+			contracts = sanitizeNumber(rawUpgrades.contracts,0,0,#EconomyConfig.EQUIPMENT.contracts.values,true),
 		},
 		unlocks = {
 			autoRoll = autoRollUnlocked,
@@ -557,6 +564,9 @@ function ProfileSchema.reconcileAndSanitize(raw: unknown, now: number): PlayerPr
 		automation = {
 			selectedRollCount = selectedRollCount,
 			autoSellEnabled = autoSellEnabled,
+			autoSellLimit = sanitizeNumber(rawAutomation.autoSellLimit,0,0,10000000,true),
+			keepPatterns = rawAutomation.keepPatterns == true,
+			keepRegion = if type(rawAutomation.keepRegion)=="string" and string.match(rawAutomation.keepRegion,"^%d%d%d?$") then rawAutomation.keepRegion else "",
 			autoSellRarities = autoSellRarities,
 		},
 		achievements = sanitizeIntMap(src.achievements, 64),
@@ -564,6 +574,8 @@ function ProfileSchema.reconcileAndSanitize(raw: unknown, now: number): PlayerPr
 			totalRolled = sanitizeNumber(rawStats.totalRolled, 0, 0, 1_000_000_000, true),
 			totalEarned = sanitizeNumber(rawStats.totalEarned, 0, 0, EconomyConfig.MAX_BALANCE, true),
 			totalSpent = sanitizeNumber(rawStats.totalSpent, 0, 0, EconomyConfig.MAX_BALANCE, true),
+			autoSold = sanitizeNumber(rawStats.autoSold,0,0,1000000000,true),
+			autoRevenue = sanitizeNumber(rawStats.autoRevenue,0,0,EconomyConfig.MAX_BALANCE,true),
 			totalSold = sanitizeNumber(rawStats.totalSold, 0, 0, 1_000_000_000, true),
 			createdAt = createdAt,
 			lastLoginAt = now,

@@ -4,6 +4,10 @@ local Shop={}
 export type Item={key:string,category:number,icon:string,title:string,description:string,id:number,kind:string,amount:number,badge:string?}
 Shop.categories={"Валюта","Авто","Косметика","Номера","Бусты","Пропуск","Наборы"}
 Shop.items={
+ {key="starter",category=7,icon="crate",title="Набор новичка",description="25 деталей и 3 звезды для первых улучшений автомобиля.",id=0,kind="Product",amount=25},
+ {key="parts",category=7,icon="engine",title="Ящик деталей",description="250 деталей для дерева тюнинга. Не заменяет рубли и звёзды.",id=0,kind="Product",amount=250},
+ {key="stars",category=7,icon="trophy",title="Звёзды мастера",description="30 звёзд для старших ступеней тюнинга.",id=0,kind="Product",amount=30},
+ {key="pro",category=7,icon="special",title="Набор PRO",description="600 деталей и 60 звёзд для тюнинга. Не включает автомобиль.",id=0,kind="Product",amount=600},
  {key="tokens",category=1,icon="money",title="100 жетонов",description="Для особой краски в гараже. Жетоны нельзя тратить на розыгрыши.",id=0,kind="Product",amount=100},
  {key="rally",category=2,icon="hatch",title="Спутник R",description="Постоянный доступ к раллийному хэтчбеку и его дереву.",id=0,kind="Pass",amount=1},
  {key="paint",category=3,icon="spray",title="Аметист",description="Постоянный цвет кузова для всех машин.",id=0,kind="Pass",amount=1},
@@ -12,6 +16,7 @@ Shop.items={
  {key="pass",category=6,icon="pass",title="Клубный пропуск",description="Постоянный доступ к премиальным наградам каждого сезона.",id=0,kind="Pass",amount=1},
  {key="bundle",category=7,icon="rewards",title="Набор механика",description="80 деталей, 10 звёзд и 50 жетонов покраски.",id=0,kind="Product",amount=80},
 } :: {Item}
+Shop.planned = {starter=39,parts=249,stars=179,pro=599,tokens=29,rally=349,paint=149,plate=299,boost=59,pass=449,bundle=129}
 Shop.bundleStars=10
 Shop.bundleTokens=50
 Shop.paintPrice=50

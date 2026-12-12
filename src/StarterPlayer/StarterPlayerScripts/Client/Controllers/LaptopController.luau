@@ -825,9 +825,12 @@ function LaptopController.init()
 		elseif actionId=="Leaderboard" or actionId=="Quests" or actionId=="Settings" or actionId=="Trade" then
 			club.show(actionId)
 			return
-		elseif actionId=="Shop" or actionId=="Garage" or actionId=="Luck" or actionId=="Collection" then
+		elseif actionId=="Collection" then
+			LaptopController.openToPage("Inventory")
+			return
+		elseif actionId=="Shop" or actionId=="Garage" or actionId=="Luck" then
 			local drive=require(script.Parent.DriveController)
-			drive.show(if actionId=="Shop" then "Store" elseif actionId=="Collection" then "Inventory" else actionId)
+			drive.show(if actionId=="Shop" then "Store" else actionId)
 			return
 		end
 		if actionId == "Roll" or actionId == "Upgrade" or actionId == "Inventory" then

@@ -42,7 +42,7 @@ export type AutoSellLevelSpec = {
 EconomyConfig.CURRENCY_NAME = "Рубли"
 EconomyConfig.CURRENCY_SYMBOL = "₽"
 
-EconomyConfig.STARTING_BALANCE = 5000
+EconomyConfig.STARTING_BALANCE = 25000
 EconomyConfig.MAX_BALANCE = 1_000_000_000_000
 
 EconomyConfig.ROLL_COST = 1000
@@ -55,8 +55,8 @@ EconomyConfig.PRICE_TOP_DIGITS_BONUS = 0.25
 EconomyConfig.PRICE_REGION_MATCH_BONUS = 0.20
 
 EconomyConfig.MAX_MULTI_ROLL_LEVEL = 5
-EconomyConfig.MAX_AUTO_ROLL_LEVEL = 5
-EconomyConfig.MAX_AUTO_SELL_LEVEL = 3
+EconomyConfig.MAX_AUTO_ROLL_LEVEL = 8
+EconomyConfig.MAX_AUTO_SELL_LEVEL = 6
 
 EconomyConfig.SLOTS_PER_RACK_SECTION = 25
 EconomyConfig.MAX_RACK_SECTIONS = 5
@@ -89,17 +89,17 @@ local RARITIES: { [string]: RarityEconomySpec } = {
 	Common = table.freeze({
 		id = "Common",
 		displayName = "Обычный",
-		weight = 60.0,
-		minSellPrice = 300,
-		maxSellPrice = 650,
-		sellPrice = 475,
+		weight = 79.999445,
+		minSellPrice = 820,
+		maxSellPrice = 970,
+		sellPrice = 895,
 		wallIncomePerSecond = 2,
 		autoSellAllowed = true,
 	}),
 	Uncommon = table.freeze({
 		id = "Uncommon",
 		displayName = "Необычный",
-		weight = 24.0,
+		weight = 19,
 		minSellPrice = 850,
 		maxSellPrice = 1300,
 		sellPrice = 1075,
@@ -109,62 +109,92 @@ local RARITIES: { [string]: RarityEconomySpec } = {
 	Rare = table.freeze({
 		id = "Rare",
 		displayName = "Редкий",
-		weight = 10.0,
-		minSellPrice = 1800,
-		maxSellPrice = 3200,
-		sellPrice = 2500,
+		weight = 1,
+		minSellPrice = 18500,
+		maxSellPrice = 36500,
+		sellPrice = 27500,
 		wallIncomePerSecond = 15,
 		autoSellAllowed = true,
 	}),
 	Epic = table.freeze({
 		id = "Epic",
 		displayName = "Эпический",
-		weight = 4.5,
-		minSellPrice = 4500,
-		maxSellPrice = 8000,
-		sellPrice = 6250,
+		weight = 0.0005,
+		minSellPrice = 1800000,
+		maxSellPrice = 4200000,
+		sellPrice = 3000000,
 		wallIncomePerSecond = 45,
 		autoSellAllowed = false,
 	}),
 	Legendary = table.freeze({
 		id = "Legendary",
 		displayName = "Легендарный",
-		weight = 1.3,
-		minSellPrice = 12000,
-		maxSellPrice = 25000,
-		sellPrice = 18500,
+		weight = 0.00005,
+		minSellPrice = 14000000,
+		maxSellPrice = 32000000,
+		sellPrice = 23000000,
 		wallIncomePerSecond = 160,
 		autoSellAllowed = false,
 	}),
 	Mythic = table.freeze({
 		id = "Mythic",
 		displayName = "Мифический",
-		weight = 0.2,
-		minSellPrice = 50000,
-		maxSellPrice = 120000,
-		sellPrice = 85000,
+		weight = 0.000005,
+		minSellPrice = 95000000,
+		maxSellPrice = 210000000,
+		sellPrice = 152500000,
 		wallIncomePerSecond = 500,
 		autoSellAllowed = false,
 	}),
 }
 EconomyConfig.RARITIES = table.freeze(RARITIES)
 
+-- One allocation for server rolls and displayed odds. At x1 the top three
+-- bands occupy exactly 5000, 500 and 50 equally likely integers.
+EconomyConfig.DRAW_SIZE = 1000000000
+function EconomyConfig.drawCounts(rare:number?,elite:number?):{[string]:number}
+	local counts:{[string]:number}={}
+	local remaining=EconomyConfig.DRAW_SIZE
+	for rank=6,2,-1 do
+		local id=RARITY_ORDER[rank]
+		local factor=if rank>=4 then elite elseif rank==3 then rare else 1
+		local multiplier=if factor and factor>0 then factor else 1
+		local n=math.min(remaining,math.round(RARITIES[id].weight*10000000*multiplier))
+		counts[id]=n
+		remaining-=n
+	end
+	counts.Common=remaining
+	return counts
+end
+
+function EconomyConfig.drawTier(value:number,counts:{[string]:number}):string
+	for rank=6,2,-1 do
+		local id=RARITY_ORDER[rank]
+		if value<=counts[id] then return id end
+		value-=counts[id]
+	end
+	return "Common"
+end
+
 local MULTI_ROLL_LEVELS: { [number]: MultiRollLevelSpec } = {
 	[1] = table.freeze({ level = 1, count = 1, cost = 0 }),
 	[2] = table.freeze({ level = 2, count = 2, cost = 15000 }),
 	[3] = table.freeze({ level = 3, count = 3, cost = 60000 }),
-	[4] = table.freeze({ level = 4, count = 4, cost = 200000 }),
-	[5] = table.freeze({ level = 5, count = 5, cost = 650000 }),
+	[4] = table.freeze({ level = 4, count = 4, cost = 460000 }),
+	[5] = table.freeze({ level = 5, count = 5, cost = 3200000 }),
 }
 EconomyConfig.MULTI_ROLL_LEVELS = table.freeze(MULTI_ROLL_LEVELS)
 
 local AUTO_ROLL_LEVELS: { [number]: AutoRollLevelSpec } = {
 	[0] = table.freeze({ level = 0, intervalSeconds = nil, cost = 0 }),
-	[1] = table.freeze({ level = 1, intervalSeconds = 4.0, cost = 25000 }),
+	[1] = table.freeze({ level = 1, intervalSeconds = 4.0, cost = 18500 }),
 	[2] = table.freeze({ level = 2, intervalSeconds = 3.0, cost = 50000 }),
 	[3] = table.freeze({ level = 3, intervalSeconds = 2.2, cost = 120000 }),
 	[4] = table.freeze({ level = 4, intervalSeconds = 1.6, cost = 300000 }),
-	[5] = table.freeze({ level = 5, intervalSeconds = 1.1, cost = 750000 }),
+	[5] = table.freeze({ level = 5, intervalSeconds = 1.1, cost = 950000 }),
+	[6] = table.freeze({ level = 6, intervalSeconds = 0.95, cost = 3600000 }),
+	[7] = table.freeze({ level = 7, intervalSeconds = 0.80, cost = 14000000 }),
+	[8] = table.freeze({ level = 8, intervalSeconds = 0.65, cost = 96000000 }),
 }
 EconomyConfig.AUTO_ROLL_LEVELS = table.freeze(AUTO_ROLL_LEVELS)
 
@@ -179,13 +209,13 @@ local AUTO_SELL_LEVELS: { [number]: AutoSellLevelSpec } = {
 		level = 1,
 		bonusMultiplier = 0,
 		allowedRarities = table.freeze({ Common = true, Uncommon = true }),
-		cost = 35000,
+		cost = 8500,
 	}),
 	[2] = table.freeze({
 		level = 2,
 		bonusMultiplier = 0.10,
 		allowedRarities = table.freeze({ Common = true, Uncommon = true, Rare = true }),
-		cost = 120000,
+		cost = 65000,
 	}),
 	[3] = table.freeze({
 		level = 3,
@@ -193,6 +223,12 @@ local AUTO_SELL_LEVELS: { [number]: AutoSellLevelSpec } = {
 		allowedRarities = table.freeze({ Common = true, Uncommon = true, Rare = true }),
 		cost = 400000,
 	}),
+	[4] = table.freeze({level=4, bonusMultiplier=0.25, cost=2150000,
+		allowedRarities=table.freeze({Common=true, Uncommon=true, Rare=true})}),
+	[5] = table.freeze({level=5, bonusMultiplier=0.3, cost=9200000,
+		allowedRarities=table.freeze({Common=true, Uncommon=true, Rare=true})}),
+	[6] = table.freeze({level=6, bonusMultiplier=0.36, cost=72000000,
+		allowedRarities=table.freeze({Common=true, Uncommon=true, Rare=true})}),
 }
 EconomyConfig.AUTO_SELL_LEVELS = table.freeze(AUTO_SELL_LEVELS)
 
@@ -200,8 +236,8 @@ local RACK_SECTION_LEVELS: { [number]: { level: number, sections: number, slots:
 	[1] = table.freeze({ level = 1, sections = 1, slots = 25, cost = 0 }),
 	[2] = table.freeze({ level = 2, sections = 2, slots = 50, cost = 12000 }),
 	[3] = table.freeze({ level = 3, sections = 3, slots = 75, cost = 35000 }),
-	[4] = table.freeze({ level = 4, sections = 4, slots = 100, cost = 90000 }),
-	[5] = table.freeze({ level = 5, sections = 5, slots = 125, cost = 220000 }),
+	[4] = table.freeze({ level = 4, sections = 4, slots = 100, cost = 315000 }),
+	[5] = table.freeze({ level = 5, sections = 5, slots = 125, cost = 1750000 }),
 }
 EconomyConfig.RACK_SECTION_LEVELS = table.freeze(RACK_SECTION_LEVELS)
 
@@ -210,8 +246,8 @@ local WALL_SLOT_LEVELS: { [number]: { level: number, slots: number, cost: number
 	[2] = table.freeze({ level = 2, slots = 2, cost = 10000 }),
 	[3] = table.freeze({ level = 3, slots = 3, cost = 25000 }),
 	[4] = table.freeze({ level = 4, slots = 4, cost = 60000 }),
-	[5] = table.freeze({ level = 5, slots = 5, cost = 140000 }),
-	[6] = table.freeze({ level = 6, slots = 6, cost = 300000 }),
+	[5] = table.freeze({ level = 5, slots = 5, cost = 620000 }),
+	[6] = table.freeze({ level = 6, slots = 6, cost = 2650000 }),
 }
 EconomyConfig.WALL_SLOT_LEVELS = table.freeze(WALL_SLOT_LEVELS)
 
@@ -232,13 +268,13 @@ local COLLECTION_CRATE_LEVELS: { [number]: { level: number, crates: number, cost
 	[1] = table.freeze({ level = 1, crates = 1, cost = 20000 }),
 	[2] = table.freeze({ level = 2, crates = 2, cost = 45000 }),
 	[3] = table.freeze({ level = 3, crates = 3, cost = 95000 }),
-	[4] = table.freeze({ level = 4, crates = 4, cost = 180000 }),
+	[4] = table.freeze({ level = 4, crates = 4, cost = 1350000 }),
 }
 EconomyConfig.COLLECTION_CRATE_LEVELS = table.freeze(COLLECTION_CRATE_LEVELS)
 
 local SECOND_FLOOR_LEVELS: { [number]: { level: number, cost: number } } = {
 	[0] = table.freeze({ level = 0, cost = 0 }),
-	[1] = table.freeze({ level = 1, cost = 120000 }),
+	[1] = table.freeze({ level = 1, cost = 4500000 }),
 }
 EconomyConfig.SECOND_FLOOR_LEVELS = table.freeze(SECOND_FLOOR_LEVELS)
 
@@ -384,10 +420,22 @@ function EconomyConfig.getPlateSellPrice(
 end
 
 --- Returns the cost for purchasing `targetLevel` of `upgradeKind`, or nil if invalid.
+local equipment: {[string]: {costs:{number}, values:{number}}} = {
+	scanner = {costs={32000,185000,980000,6800000,42000000}, values={2,4,7,10,15}},
+	supply = {costs={45000,240000,1250000,12500000,58000000}, values={2,4,6,8,10}},
+	appraisal = {costs={85000,420000,2100000,21500000,89000000}, values={3,6,9,12,16}},
+	contracts = {costs={120000,650000,3200000,28500000,125000000}, values={10,20,35,55,80}},
+}
+EconomyConfig.EQUIPMENT = table.freeze(equipment)
+function EconomyConfig.equipmentBonus(profile:any, id:string):number
+	return (equipment[id].values[(profile.upgrades and profile.upgrades[id]) or 0] or 0)/100
+end
+
 function EconomyConfig.getUpgradeCost(upgradeKind: string, targetLevel: number): number?
 	if typeof(targetLevel) ~= "number" or targetLevel ~= math.floor(targetLevel) then
 		return nil
 	end
+	if equipment[upgradeKind] then return equipment[upgradeKind].costs[targetLevel] end
 	if upgradeKind == "multiRoll" then
 		local spec = MULTI_ROLL_LEVELS[targetLevel]
 		return if spec and targetLevel >= 2 then spec.cost else nil

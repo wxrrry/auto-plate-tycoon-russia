@@ -8,7 +8,7 @@ local Config=game:GetService("ReplicatedStorage").Shared.Config
 local E=require(Config.EconomyConfig)
 local L=T.Layout
 local A={K=K,T=T,L=L,art=art,c=T.Colors,config=Config,cash=T.formatCurrency}
-A.tabs={{"Garage","Гараж","sedan"},{"Workshop","Бокс","garage"},{"Tree","Тюнинг","engine"},{"Inventory","Склад","bag"},{"Store","Магазин","cart"},{"Progress","Сезон","pass"},{"Luck","Удача","clover"}}
+A.tabs={{"Garage","Гараж","sedan"},{"Workshop","Бокс","garage"},{"Tree","Тюнинг","engine"},{"Inventory","Инвентарь","bag"},{"Sales","Сбыт","money"},{"Store","Донат","cart"},{"Progress","Сезон","pass"},{"Luck","Удача","clover"}}
 function A.rarity(id:string):string return E.RARITIES[id].displayName end
 function A.bar(parent:Instance,x:number,y:number,w:number,r:number,color:Color3)
  local bg=K.box(parent,x,y,w,L.Gap,T.Club.Ink,L.Gap)
@@ -54,13 +54,18 @@ function A.head(p:Instance,y:number,w:number,label:string,icon:string)
  art(p,icon,0,y,36,36,2)
  K.text(p,44,y,w-48,36,label,K.gold,T.Type.Action)
 end
+local function percent(n:number):string
+ local str=string.format("%.7f",n):gsub("0+$",""):gsub("%.$",""):gsub("%.",",")
+ return str.."%"
+end
 function A.odds(parent:Instance,y:number,w:number,info:any,both:boolean):number
  local f=K.surface(parent,0,y,w,40+#E.RARITY_ORDER*24)
  K.text(f,12,4,w-24,28,if both then "СЕРИЯ                      СЕЙЧАС         С БУСТОМ" else "ШАНС ВЫПАДЕНИЯ СЕРИИ",K.gold,14)
  for i,id in E.RARITY_ORDER do
   K.text(f,12,10+i*24,w*.38,22,A.rarity(id),T.getReadableRarityTextColor(id,K.base),15)
-  K.text(f,w*.41,10+i*24,w*.27,22,string.format("%.5g%%",info.odds[id]),K.white,15,true)
-  if both then K.text(f,w*.7,10+i*24,w*.28,22,string.format("%.5g%%",info.boostedOdds[id]),K.mint,15,true) end
+  K.text(f,w*.39,10+i*24,w*.29,22,percent(info.odds[id]),K.white,15,true)
+  if not both then K.text(f,w*.68,10+i*24,w*.31,22,if info.odds[id]>=10 or info.odds[id]<=0 then "" else "≈ 1 из "..math.round(100/info.odds[id]),K.gold,13,true) end
+  if both then K.text(f,w*.7,10+i*24,w*.28,22,percent(info.boostedOdds[id]),K.mint,15,true) end
  end
  return y+f.Size.Y.Offset+L.Gap
 end

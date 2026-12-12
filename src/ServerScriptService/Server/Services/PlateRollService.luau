@@ -93,25 +93,12 @@ local function emitRackPlaced(player: Player, slotIndex: number, plate: PlateRec
 	end
 end
 
+local AutoSale = require(ConfigFolder.AutoSale)
 local function shouldAutoSellNewPlate(profile: PlayerProfile, plate: PlateRecord): boolean
-	if not profile.unlocks.autoSell or profile.upgrades.autoSell < 1 then
-		return false
-	end
-	if not profile.automation.autoSellEnabled then
-		return false
-	end
-	if profile.automation.autoSellRarities[plate.rarity] ~= true then
-		return false
-	end
-	local raritySpec = EconomyConfig.RARITIES[plate.rarity]
-	if not raritySpec or not raritySpec.autoSellAllowed then
-		return false
-	end
-	local levelSpec = EconomyConfig.AUTO_SELL_LEVELS[profile.upgrades.autoSell]
-	if not levelSpec or levelSpec.allowedRarities[plate.rarity] ~= true then
-		return false
-	end
-	return true
+	if not profile.unlocks.autoSell or not profile.automation.autoSellEnabled then return false end
+	local level = profile.upgrades.autoSell
+	local price, rarity = EconomyService.getPlateSellPriceForRecord(plate, level, true, EconomyService.getCombinedModifiers(profile).sellBonusMultiplier)
+	return rarity == plate.rarity and AutoSale.accept(profile.automation,level,plate,price or 0)
 end
 
 local function executeRollInternal(player: Player, explicitCount: number?, useSelectedBatchCount: boolean): RollResponse
@@ -183,6 +170,8 @@ local function executeRollInternal(player: Player, explicitCount: number?, useSe
 					return false, creditErr or "AutoSellCreditFailed"
 				end
 				totalAutoSoldValue += credited
+				profile.stats.autoSold += 1
+				profile.stats.autoRevenue += credited
 				table.insert(autoSoldPlates, {
 					plate = plate,
 					soldPrice = credited,
